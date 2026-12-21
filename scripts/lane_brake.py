@@ -464,7 +464,11 @@ class Box:
     def given(self) -> dict[str, object]:
         """Each setting the file sets, as the director log holds it (a time as its UTC stamp)."""
         off = stamp(self.off) if self.off else None
-        v = {RESERVE_KEY: self.usage_reserve, LIMIT_KEY: self.lane_limit, OFF: off}
+        v: dict[str, object] = {
+            RESERVE_KEY: self.usage_reserve,
+            LIMIT_KEY: self.lane_limit,
+            OFF: off,
+        }
         v[POINTS] = self.compaction_points
         return {k: x for k, x in v.items() if x is not None}
 

@@ -98,7 +98,7 @@ def request(body: bytes) -> tuple[list[dict[str, Any]], bool] | str:
         return "a message that is no object"
     if not isinstance(tools, list):
         return "tools is no list"
-    return cast("list[dict[str, Any]]", msgs), bool(tools)
+    return cast("list[dict[str, Any]]", msgs), bool(cast("list[object]", tools))
 
 
 def recordings(d: str | None) -> dict[str, tuple[int, dict[str, str], bytes]]:
