@@ -47,16 +47,18 @@ one JSON line there, {"line": NAME, "cpu_s": its CPU building it}; the item's cp
 cpu_shared property ({NAME: seconds}, JSON; the trend step's cpu_shared) carries it. After the run the controller
 shows each item's CPU and wall seconds, each shared line, and names each item over test_cpu_seconds in the root's
 gate-budget.toml (its form: octo-feather-lane --help, report) but one carrying pytest's `e2e` marker (quality spec
-#acceptance-test-cpu-budget); an entry of its [test_cpu_seconds_for] table (a pytest node id or its file = seconds) is
-the budget of the items it names instead, each such item run named with it (`cpu budget: <s> for <node>
-(gate-budget.toml test_cpu_seconds_for)`). Such an item the change adds or changes (since the merge base with the default
-branch), as `octo-feather-gate changed` (when on PATH) names one, is measured again once, alone: after the run, in a
+#acceptance-test-cpu-budget); an entry of its [test_cpu_seconds_for] table (one exact pytest node id = seconds, never a
+file) is the budget of the item it names instead, each such item run named with it (`cpu budget: <s> for <node>
+(gate-budget.toml test_cpu_seconds_for)`); an entry that is not one (a key without `<file>::<test>`, a value not a
+number > 0) is named and fails the run, every other item judged as ever. An item over its budget the change adds or
+changes (since the merge base with the default branch), as `octo-feather-gate changed` (when on PATH) names one, is measured again once, alone: after the run, in a
 pytest of its own (-n 0 under xdist) from the same root and environment, GATE_CPU_AGAIN set there so it judges
 nothing and writes no trend line (one line per run). Over again (or no CPU measured), it fails the run, named with both CPU times and the budget; under, the run
 passes and names it over once, with both. One unchanged is reported only, as is a shared line; no item over the
 budget, no second run. Stdlib getrusage, not a plugin: pytest-monitor (last release
-2023) measures the pytest process only, into its own sqlite, without xdist; pytest-timing (new in 2026) records CPU into its own report, with no
-per-test budget.
+2023) measures the pytest process only, into its own sqlite, without xdist; pytest-timing (0.4.0, 2026) records each
+test's CPU with its live subprocesses under xdist, but its only budget (`pytest-timing compare`) caps a common test's
+increase over a baseline run, never an added test, with no absolute or per-node budget and no run alone again.
 
 Also copyable unchanged: every item runs with an empty scratch XDG_CONFIG_HOME, never the caller's (CONFIG_HOME).
 
@@ -464,7 +466,8 @@ class _CpuShown:
         self.failing: list[str] = []   # changed items over the budget twice: the run fails
         self.changed_why = ""
         (b, why), (named, bad) = self.budget(), self.budget_for()
-        self.budgets: tuple[float | None, dict[str, float], str] = (None, {}, bad) if bad else (b, named, why)
+        self.invalid = [] if os.environ.get(AGAIN) else bad   # a run measuring one item again judges nothing
+        self.budgets: tuple[float | None, dict[str, float], str] = (b, named, why)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         r = self.items.setdefault(report.nodeid, {"wall": 0.0, "cpu": None, "e2e": bool(report.keywords.get("e2e"))})
@@ -480,11 +483,9 @@ class _CpuShown:
                                                    if r["cpu"] is not None and not r["e2e"] and r["cpu"] > self.limit(n)[0]]
 
     def limit(self, node: str) -> tuple[float, bool]:
-        """NODE's budget, test_cpu_seconds read, and whether a [test_cpu_seconds_for] entry (its node id, else its
-        file) set it."""
+        """NODE's budget, test_cpu_seconds read, and whether a [test_cpu_seconds_for] entry (its node id) set it."""
         b, named, _ = self.budgets
-        key = next((k for k in (node, node.split("::", 1)[0]) if k in named), None)
-        return (named[key], True) if key else (b or 0.0, False)
+        return (named[node], True) if node in named else (b or 0.0, False)
 
     def changed(self) -> set[str] | None:
         """The changed test items as `octo-feather-gate changed` names them (pytest arguments), or None and why."""
@@ -517,6 +518,8 @@ class _CpuShown:
 
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
         over = self.over()
+        if self.invalid and session.exitstatus == 0:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
         if not over or os.environ.get(AGAIN):   # a run measuring one item again judges nothing
             return
         args = self.changed() or set[str]()
@@ -544,16 +547,28 @@ class _CpuShown:
             return None, f"{BUDGET}: {BUDGET_KEY} {v!r} is not a number > 0"
         return float(v), ""
 
-    def budget_for(self) -> tuple[dict[str, float], str]:
-        """[test_cpu_seconds_for] from the root's gate-budget.toml, or {} and why; a file budget() cannot read, {}."""
+    def budget_for(self) -> tuple[dict[str, float], list[str]]:
+        """[test_cpu_seconds_for] from the root's gate-budget.toml: each valid entry's budget, and a line naming each
+        invalid one (a file budget() cannot read: none). Stdlib checks, not a Pydantic model: this file is the kit's,
+        whose own Python stays stdlib-only (AGENTS.md Rules), and templates/python's runner is its byte copy
+        (scripts/check-templates, COPIES), one runner for both."""
         try:
             t: object = tomllib.loads((self.root / BUDGET).read_text()).get(BUDGET_FOR, {}) if tomllib else {}
         except (OSError, ValueError):
-            return {}, ""
-        named = cast("dict[str, object]", t) if isinstance(t, dict) else None
-        if named is None or any(isinstance(x, bool) or not isinstance(x, (int, float)) or x <= 0 for x in named.values()):
-            return {}, f"{BUDGET}: {BUDGET_FOR} {t!r} is not a table of numbers > 0"
-        return {k: float(cast("float", x)) for k, x in named.items()}, ""
+            return {}, []
+        if not isinstance(t, dict):
+            return {}, [f"{BUDGET}: {BUDGET_FOR} {t!r} is not a table"]
+        named: dict[str, float] = {}
+        bad: list[str] = []
+        for k, x in cast("dict[str, object]", t).items():
+            file, sep, test = k.partition("::")
+            if not (file and sep and test):
+                bad.append(f"{BUDGET}: {BUDGET_FOR} {k!r} is not one pytest node id (<file>::<test>), never a file")
+            elif isinstance(x, bool) or not isinstance(x, (int, float)) or x <= 0:
+                bad.append(f"{BUDGET}: {BUDGET_FOR} {k!r} = {x!r} is not a number > 0")
+            else:
+                named[k] = float(x)
+        return named, bad
 
     def applied(self, names: list[str]) -> list[str]:
         """A line for each of NAMES a [test_cpu_seconds_for] entry gives its budget."""
@@ -561,6 +576,7 @@ class _CpuShown:
                 if self.limit(n)[1]]
 
     def pytest_terminal_summary(self, terminalreporter: pytest.TerminalReporter) -> None:
+        terminalreporter.write("".join(f"cpu budget: {line}: the run fails\n" for line in self.invalid))
         shown = sorted(((n, r) for n, r in self.items.items() if r["cpu"] is not None), key=lambda x: -x[1]["cpu"])
         if not shown:
             return
