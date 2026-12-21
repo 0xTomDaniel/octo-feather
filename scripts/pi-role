@@ -91,6 +91,12 @@ never written (issue #3).
 Pi always gets --extension for the kit's extensions/resume-on-error.ts
 (docs/adr/0023) and extensions/spend-ledger.ts (spec spend#writer-agent), and
 --octo-feather-role <the role file's name> for the latter's purpose.
+Compaction point (spec roles#launch-compaction): Pi always gets --extension for the kit's
+extensions/compaction-point.ts with --octo-feather-compaction-points, each model's point in tokens
+keyed by vendor/id: the kit's list (COMPACTION_POINTS below) with the box settings file's
+[compaction_points] table over it (box.template.toml; scripts/box_config.py box_setting). A table
+the launch cannot use refuses it, naming the file and the fix. pi-role says, where it says overlay
+values, the role's model's point and its source (the kit's list or that file), or that it has none.
 Pi always gets --extension for the kit's extensions/skills-loaded.ts with
 --octo-feather-skills-loaded: every --skill folder and each other `Repo skills:`
 entry of the target's AGENTS.md (declared_skills), checked, never offered.
@@ -166,6 +172,14 @@ MERGE_DRIVER_KEY = "merge.octo-status.driver"
 READ_ONLY = ("code-reviewer",)
 # Roles whose contract never commits though they have edit and write (spec roles#general-purpose-workers).
 NO_COMMIT = ("general-worker",)
+# The kit's list of compaction points (pi-role --help, Compaction point; spec roles#launch-compaction), in tokens.
+# Astra's is 16,000 under 272,000, above which its input is priced higher: the point is checked as a turn ends, and
+# what joins the context between that check and the next request (a message to the agent among it) is not; 16,000 is
+# about Pi's own reserve against that overshoot. Opus's and Neon's are the vendors' own compaction targets.
+COMPACTION_POINTS = {"openai/gpt-6.3-astra": 256_000, "anthropic/claude-opus-5-5": 367_000, "google/gemini-4-neon": 512_000}
+COMPACTION_EXTENSION = "compaction-point.ts"
+COMPACTION_FLAG = "--octo-feather-compaction-points"
+COMPACTION_KEY = "compaction_points"  # the box settings file's table (schemas/box-settings.schema.json)
 # A box's role overlay (pi-role --help, Role overlay): its box config file and schema (scripts/box_config.py).
 OVERLAY_DIR = "agents"
 OVERLAY_SCHEMA = "role-overlay.schema.json"
@@ -373,6 +387,27 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool, log: bool = False) -> d
     return values
 
 
+def compaction_points(kit: str, name: str, model: str, *, say: bool) -> list[str]:
+    """The compaction point extension's args: each model's point, the kit's list with the box settings file's table
+    over it (pi-role --help, Compaction point); with SAY, MODEL's point and its source on stderr, or that it has none.
+    A table the launch cannot use refuses it, naming the file, what is wrong and the fix."""
+    f, table, why = scripts_module("box_config").box_setting(os.environ, COMPACTION_KEY)
+    if why:
+        sys.exit(f"pi-role: {name} not started: box settings file {f} {why}")
+    box = cast("dict[str, int]", table or {})
+    if say and model in box:
+        print(f"pi-role: {name}: compaction point {box[model]:,} tokens for {model} from box settings file {f}",
+              file=sys.stderr)
+    elif say and model in COMPACTION_POINTS:
+        print(f"pi-role: {name}: compaction point {COMPACTION_POINTS[model]:,} tokens for {model} from the kit's list "
+              f"({os.path.realpath(__file__)} COMPACTION_POINTS)", file=sys.stderr)
+    elif say:
+        print(f"pi-role: {name}: no compaction point for {model or 'its model'} (neither the kit's list nor {f}): "
+              "it compacts where Pi does on its own, at its window", file=sys.stderr)
+    points = json.dumps(COMPACTION_POINTS | box)
+    return ["--extension", os.path.join(kit, "extensions", COMPACTION_EXTENSION), COMPACTION_FLAG, points]
+
+
 def overlay_read(path: str) -> tuple[Path, dict[str, str], str]:
     """The box's role overlay for the role file at PATH: its file, the values it sets (none when there is no file),
     and '' ; or why the launch cannot honour it, with the fix (overlay_values)."""
@@ -534,7 +569,8 @@ def launch(path: str, *, to_file: bool = False, say: bool = False):
     roots = skill_roots(path)
     for e in EXTENSIONS:
         args += ["--extension", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "extensions", e)]
-    args += role_extensions(kit, path, fm.get("extensions", []))
+    args += role_extensions(kit, path, fm.get("extensions", [])) + compaction_points(
+        kit, fm.get("name", path), str(fm.get("model", "")), say=say)
     if web:
         args += ["--extension", os.path.join(kit, "extensions", WEB_EXTENSION),
                  "--octo-feather-web-servers", os.path.join(kit, WEB_LIST)]

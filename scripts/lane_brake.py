@@ -48,7 +48,7 @@ __all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main"]
 
 BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merge.kit_install)
 # The box's settings file over them (#lanes-start), and its template at the kit install's root.
-BOX = "box.toml"  # a box config file (box_config.path)
+BOX = box_config.BOX  # a box config file (box_config.path)
 TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
 LIMIT = 7  # the spec's default lane limit (#lanes-start)
@@ -395,10 +395,11 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
 
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
 LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
-KEYS = (RESERVE_KEY, LIMIT_KEY, OFF)  # the box's settings, the template's order (TEMPLATE)
+POINTS = "compaction_points"  # read by scripts/pi-role (box_config.box_setting), not the start
+KEYS = (RESERVE_KEY, LIMIT_KEY, OFF, POINTS)  # the box's settings, the template's order (TEMPLATE)
 # The box file's schema (quality spec #acceptance-edge-validated), checked by the box config
 # files' one loader (box_config.fault).
-BOX_SCHEMA = box_config.SCHEMAS / "box-settings.schema.json"
+BOX_SCHEMA = box_config.BOX_SCHEMA
 # What each setting must be, and the fix's example, as a refusal says them.
 FIX = {
     RESERVE_KEY: ("is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
@@ -406,6 +407,11 @@ FIX = {
     OFF: (
         "is no time (an ISO 8601 string or a TOML date-time, in UTC's range)",
         f'{OFF} = "2026-12-13T12:00:00Z"',
+    ),
+    POINTS: (
+        "is no table of compaction points (a model's vendor/id = a whole number of tokens, 1 or"
+        " more)",
+        f'[{POINTS}] "anthropic/claude-opus-5-5" = 367000',
     ),
 }
 
