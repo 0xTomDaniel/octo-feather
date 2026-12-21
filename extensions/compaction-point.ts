@@ -54,20 +54,32 @@ const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 const RESERVE = 16_384; // Pi's default compaction.reserveTokens (Pi docs compaction.md, Settings)
 export const COMPACTED = "octo-feather:compacted";
 
-function points(raw: unknown): Record<string, number> {
+// The flag's JSON, read once at its edge: each key a model, each value a whole number of tokens above 0; anything
+// else is said on stderr and dropped. Checked by hand, not by a schema library: the kit's extensions load no
+// package of their own (package.json has none at run time), and pi-role, which writes it, is the kit's own.
+function points(raw: unknown): Map<string, number> {
+  const out = new Map<string, number>();
+  let got: unknown = {};
   try {
-    const got: unknown = typeof raw === "string" ? JSON.parse(raw) : {};
-    return typeof got === "object" && got !== null ? got as Record<string, number> : {};
-  } catch {
-    return {};
+    got = typeof raw === "string" ? JSON.parse(raw) : {};
+  } catch (e) {
+    process.stderr.write(`compaction-point: --${FLAG} is no JSON (${e instanceof Error ? e.message : String(e)}): no point\n`);
   }
+  if (typeof got !== "object" || got === null || Array.isArray(got)) return out;
+  for (const [model, tokens] of Object.entries(got)) {
+    if (Number.isSafeInteger(tokens) && typeof tokens === "number" && tokens > 0) out.set(model, tokens);
+    else process.stderr.write(`compaction-point: --${FLAG} ${model}: ${JSON.stringify(tokens)} is no token count: dropped\n`);
+  }
+  return out;
 }
 
 export default function (pi: Pi): void {
   pi.registerFlag(FLAG, { description: "each model's compaction point, JSON {vendor/id: tokens} (scripts/pi-role)", type: "string" });
+  let table: Map<string, number> | undefined; // the flag's, read at the first turn's end (flags: after the factory)
   pi.on("turn_end", async (event, ctx) => {
     const model = ctx.model;
-    const point = model ? points(pi.getFlag(FLAG))[`${model.provider}/${model.id}`] : undefined;
+    table ??= points(pi.getFlag(FLAG));
+    const point = model ? table.get(`${model.provider}/${model.id}`) : undefined;
     const tokens = ctx.getContextUsage()?.tokens ?? null;
     if (!model || typeof point !== "number" || tokens === null || tokens <= point || event.outcome !== "completed") {
       return undefined;

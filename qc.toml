@@ -613,6 +613,33 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/implementer.m
 # test is the record. Covers: the launch's commands, the overlay's loader and schema, the item's own files.
 [demo."roles#acceptance-overlay-family"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/code-reviewer.md", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
+
+# Proven by its tagged test tests/gate/kit/test_compaction_point.py::test_compaction_point (the scratch box settings file
+# setting the implementer's model's point at 1,000 tokens, its window 100,000: pi-role agents/implementer.md -p on real Pi
+# against the testkit provider, 300 tokens a message, compacts once, right after the second turn's message (1,200
+# tokens), keeping it, not after the first (600); one summary request; pi-role's stderr naming the point and the file):
+# no command, the gate's capture of that test is the record. Covers: the launch, the extension, the box file's reader
+# and schema, plus the item's own files.
+[demo."roles#acceptance-compaction-point"]
+covers = ["agents/implementer.md", "extensions/compaction-point.ts", "extensions/skills-loaded.ts", "pi-version", "schemas/box-settings.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/compaction_point.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_compaction_point.py::test_compaction_defaults (no box settings file, the
+# code reviewer's overlay setting google/gemini-4-neon, thinking medium: pi-role --json agents/implementer.md, then
+# agents/code-reviewer.md, each exit 0, the reviewer's --model Google's, each stderr naming its model's point from the
+# kit's list, 367,000 and 512,000): no command, the gate's capture of that test is the record. The same launches are the
+# role-launch drive's compaction cases (verify-octo-feather features/role-launch.md). Covers: the launch, the overlay's
+# loader and schema, plus the item's own files.
+[demo."roles#acceptance-compaction-defaults"]
+covers = ["agents/code-reviewer.md", "agents/implementer.md", "schemas/box-settings.schema.json", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/compaction_point.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/testkit/__init__.py"]
+
+# Proven by its tagged test tests/gate/kit/test_compaction_point.py::test_compaction_none (the point case's bench and
+# box file, the implementer's overlay setting anthropic/claude-sonnet-5-5, which neither the kit's list nor that file
+# gives a point: the same run reaches 1,200 tokens with no compaction and no summary request; pi-role's stderr saying the
+# model has no compaction point): no command, the gate's capture of that test is the record. Covers: the launch, the
+# extension, the box file's and the overlay's readers and schemas, plus the item's own files.
+[demo."roles#acceptance-compaction-none"]
+covers = ["agents/implementer.md", "extensions/compaction-point.ts", "extensions/skills-loaded.ts", "pi-version", "schemas/box-settings.schema.json", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/compaction_point.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test tests/gate/kit/test_role_overlay_eval.py::test_overlay_eval_records (octo-feather-qa runs an
 # implementer case in the qc sandbox under a scratch overlay setting thinking high, real Pi, the testkit provider: the
 # provider's first request at thinking high, result.json naming the model, thinking high and the overlay file): no
