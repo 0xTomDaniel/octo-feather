@@ -6,6 +6,7 @@ failing with the field it rejects, then typed; code past it takes the typed valu
   valid(text, schema, what)    TEXT's JSON once SCHEMA holds for it
   first_request(log, who)      the first request a real Pi sent the testkit's model provider
                                (provider.py --log LOG), a PiRequest; LOG then emptied
+  session(path, who)           the entries of a Pi session file a real Pi wrote, SessionEntry each
 
 A scenario run as its file's command by a python3 without jsonschema re-runs itself in the kit's
 locked environment (scripts/kit_env.py), as testkit/capture.py does."""
@@ -156,3 +157,117 @@ def first_request(log: Path, who: str) -> PiRequest:
         tuple(t["function"]["name"] for t in req.get("tools", [])),
         c if isinstance(c, str) else "".join(p["text"] for p in c),
     )
+
+
+# A Pi session file's entries as Pi at the kit's pin (pi-version) writes them, one JSON object a
+# line: each entry type's fields, unknown ones refused; a message's role and every field Pi
+# writes on a message of that version (system, user, assistant, tool result).
+_ID = {"type": "string", "minLength": 1}
+_PARENT = {"type": ["string", "null"]}
+_ENTRY_MESSAGE = {
+    "type": "object",
+    "required": ["role", "content", "timestamp"],
+    "additionalProperties": False,
+    "properties": {
+        "role": {"enum": ["system", "user", "assistant", "toolResult"]},
+        **{
+            k: {}
+            for k in (
+                "content", "timestamp", "sections", "toolsAdded", "api", "durationMs", "model",
+                "provider", "rawStopReason", "responseId", "responseModel", "stopReason",
+                "thinkingLevel", "usage", "errorMessage", "details", "isError", "toolCallId",
+                "toolName",
+            )
+        },
+    },
+}  # fmt: skip
+
+
+def _entry(kind: str, fields: dict[str, object]) -> dict[str, object]:
+    """One entry type's schema: TYPE, its id, parentId and timestamp, and FIELDS, all required."""
+    props = {
+        "type": {"const": kind},
+        "id": _ID,
+        "parentId": _PARENT,
+        "timestamp": {"type": "string"},
+    }
+    return {
+        "type": "object",
+        "required": [*props, *fields],
+        "additionalProperties": False,
+        "properties": props | fields,
+    }
+
+
+SESSION_ENTRY = {
+    "oneOf": [
+        {
+            "type": "object",
+            "required": ["type", "id", "timestamp", "version", "cwd"],
+            "additionalProperties": False,
+            "properties": {
+                "type": {"const": "session"},
+                "id": _ID,
+                "timestamp": {"type": "string"},
+                "version": {"type": "integer"},
+                "cwd": {"type": "string"},
+            },
+        },
+        _entry("model_change", {"provider": {"type": "string"}, "modelId": {"type": "string"}}),
+        _entry("thinking_level_change", {"thinkingLevel": {"type": "string"}}),
+        _entry("message", {"message": _ENTRY_MESSAGE}),
+        _entry(
+            "compaction",
+            {
+                "summary": {"type": "string"},
+                "firstKeptEntryId": _ID,
+                "tokensBefore": {"type": "integer"},
+                "fromHook": {"type": "boolean"},
+                "systemMessage": {},
+                "usage": {"type": "object"},
+            },
+        ),
+    ]
+}
+
+
+class _EntryMessage(TypedDict):
+    role: str
+
+
+class _Entry(TypedDict):
+    """SESSION_ENTRY's fields read, as validated."""
+
+    type: str
+    id: str
+    message: NotRequired[_EntryMessage]
+    summary: NotRequired[str]
+    firstKeptEntryId: NotRequired[str]
+
+
+class SessionEntry(NamedTuple):
+    """A Pi session entry's fields a scenario reads, as validated: its type and id; a message's
+    role, else ""; a compaction's summary and first kept entry, else ""."""
+
+    kind: str
+    id: str
+    role: str
+    summary: str
+    first_kept: str
+
+
+def session(path: Path, who: str) -> list[SessionEntry]:
+    """The entries of the Pi session file at PATH, WHO's, each validated against SESSION_ENTRY."""
+    out: list[SessionEntry] = []
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        e = cast("_Entry", valid(line, SESSION_ENTRY, f"{who}: {path.name} line {n}"))
+        out.append(
+            SessionEntry(
+                e["type"],
+                e["id"],
+                e["message"]["role"] if "message" in e else "",
+                e.get("summary", ""),
+                e.get("firstKeptEntryId", ""),
+            )
+        )
+    return out
