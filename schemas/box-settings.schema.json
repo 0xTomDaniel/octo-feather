@@ -9,6 +9,6 @@
     "usage_reserve": {"description": "The share of the weekly limit kept back", "type": "number", "minimum": 0, "exclusiveMaximum": 1},
     "lane_limit": {"description": "The box's working lanes at most", "type": "integer", "minimum": 0},
     "usage_brake_off_until": {"description": "The usage refusal off until this time: an ISO 8601 time, read by lane_brake.instant", "type": "string"},
-    "compaction_points": {"description": "Each model's compaction point in tokens, over the kit's list (scripts/pi-role COMPACTION_POINTS; roles spec #launch-compaction), keyed by the model as role files name it", "type": "object", "propertyNames": {"pattern": "^[a-z0-9-]+/[A-Za-z0-9._-]+$"}, "additionalProperties": {"type": "integer", "minimum": 1}}
+    "compaction_points": {"description": "Compaction points in tokens over the kit's list (scripts/pi-role COMPACTION_POINTS; roles spec #launch-compaction): keyed by a vendor (each model of it) or a model as role files name it, vendor/id (that model, over its vendor's)", "type": "object", "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$"}, "additionalProperties": {"type": "integer", "minimum": 1}}
   }
 }

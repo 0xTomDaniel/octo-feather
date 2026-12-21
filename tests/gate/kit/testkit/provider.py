@@ -14,7 +14,8 @@ recorded Date, no other) and body as recorded; one recorded for no request: 404,
 then the connection closes (the body cut short). With --header NAME=VALUE, an induced failure
 too: each answer that carries header NAME carries VALUE in its place. Each request is appended to
 FILE as one JSON line, {"request": "<METHOD> <path>"}.
-A POST that is no chat completions request (request()): 400, logged as {"refused": why}.
+A POST that is no chat completions request as Pi sends it (request(): an unknown field or role, a
+malformed message): 400, logged as {"refused": why}.
 
 Prints its port and a newline on stdout once it listens (the caller's readiness: wait for that
 line), then serves until killed. Each request body is appended to FILE as one JSON line. Every
@@ -38,27 +39,35 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
+
+
+class Asked(NamedTuple):
+    """The facts of one chat completions request the answer reads (request(), reply())."""
+
+    text: str  # each message's text, in order, one per line
+    tool_result: bool  # it holds a tool message: a tool's result is in
+    tools: bool  # it offers tools
+    messages: int  # its messages
 
 
 def reply(
-    msgs: list[dict[str, Any]], answer: str, code: str | None
+    asked: Asked, answer: str, code: str | None
 ) -> tuple[dict[str, Any], str, dict[str, int]]:
-    """The delta, finish reason and usage answering a request's messages (the header's rules)."""
-    text = json.dumps(msgs)
+    """The delta, finish reason and usage answering ASKED (the header's rules)."""
     usage = {"prompt_tokens": 150, "completion_tokens": 10, "total_tokens": 160}
-    fresh = not any(m.get("role") == "tool" for m in msgs)
-    if "use the tool" in text and fresh:
+    fresh = not asked.tool_result
+    if "use the tool" in asked.text and fresh:
         call = {"name": "nested_work", "arguments": "{}"}
         tool = {"index": 0, "id": "call_1", "type": "function", "function": call}
         usage = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}
         return {"role": "assistant", "tool_calls": [tool]}, "tool_calls", usage
-    if code and fresh:
+    if code and asked.tools and fresh:
         call = {"name": "codemode", "arguments": json.dumps({"code": code})}
         tool = {"index": 0, "id": "call_1", "type": "function", "function": call}
         return {"role": "assistant", "tool_calls": [tool]}, "tool_calls", usage
-    if qc := re.search(r"Repo: .*, head ([0-9a-f]{40})\.", text):
-        ids = re.findall(r"\\n- (acceptance-[a-z0-9-]+): ", text)
+    if qc := re.search(r"Repo: .*, head ([0-9a-f]{40})\.", asked.text):
+        ids = re.findall(r"^- (acceptance-[a-z0-9-]+): ", asked.text, re.MULTILINE)
         crit = [
             {"id": i, "verdict": "pass", "command": "demo", "output": "ok", "why": "shown"}
             for i in ids
@@ -78,12 +87,79 @@ def counted(usage: dict[str, int], messages: int, per: int | None) -> dict[str, 
     }
 
 
-def request(body: bytes) -> tuple[list[dict[str, Any]], bool] | str:
-    """A chat completions request BODY's messages and whether it offers tools, the two fields the
-    answer reads; or why it is no such request (no JSON object, no non-empty list of message
-    objects, tools no list). Checked by hand, not by the kit's jsonschema (testkit/edge.py): this
-    stand-in runs under whatever python3 a test starts it with (tests/*.sh: the box's, no kit
-    environment); a scenario reading what Pi sent validates it there."""
+# What Pi at the kit's pin (pi-version, api openai-completions) sends, every field of it: the
+# request's (as testkit/edge.py REQUEST), and each message's by its role. Any other field or role
+# is refused.
+FIELDS = {"model", "messages", "stream", "stream_options", "store", "max_completion_tokens",
+          "tools", "reasoning_effort"}  # fmt: skip
+ROLES = {
+    "system": {"role", "content"},
+    "developer": {"role", "content"},
+    "user": {"role", "content"},
+    "assistant": {"role", "content", "tool_calls"},
+    "tool": {"role", "content", "tool_call_id"},
+}
+
+
+def text_of(content: object, *, none: bool) -> str | None:
+    """A message's CONTENT as text: a string, or a list of {type: text, text} parts joined; None
+    when it is neither (NONE: a null content allowed, read as "", as an assistant's beside its
+    tool calls)."""
+    if isinstance(content, str):
+        return content
+    if content is None:
+        return "" if none else None
+    if not isinstance(content, list):
+        return None
+    out: list[str] = []
+    for part in cast("list[object]", content):
+        p = cast("dict[str, object]", part) if isinstance(part, dict) else {}
+        if set(p) != {"type", "text"} or p["type"] != "text" or not isinstance(p["text"], str):
+            return None
+        out.append(p["text"])
+    return "".join(out)
+
+
+def message(m: object, n: int) -> tuple[str, str] | str:
+    """Message N's role and text, or why it is no message Pi sends (ROLES)."""
+    if not isinstance(m, dict):
+        return f"message {n} is no object"
+    d = cast("dict[str, object]", m)
+    role = d.get("role")
+    if not isinstance(role, str) or role not in ROLES:
+        return f"message {n}: role {role!r} is none of {sorted(ROLES)}"
+    if extra := sorted(set(d) - ROLES[role]):
+        return f"message {n} ({role}): unknown field {extra[0]!r}"
+    text = text_of(d.get("content"), none=role == "assistant")
+    if text is None:
+        return f"message {n} ({role}): content is no text"
+    if not isinstance(d.get("tool_calls", []), list) or not isinstance(
+        d.get("tool_call_id", ""), str
+    ):
+        return f"message {n} ({role}): tool_calls no list or tool_call_id no string"
+    return role, text
+
+
+def messages(msgs: object) -> list[tuple[str, str]] | str:
+    """A request's messages, each its role and text (message()); or why they are not."""
+    if not isinstance(msgs, list) or not msgs:
+        return "no messages list, or an empty one"
+    seen: list[tuple[str, str]] = []
+    for n, m in enumerate(cast("list[object]", msgs)):
+        got = message(m, n)
+        if isinstance(got, str):
+            return got
+        seen.append(got)
+    return seen
+
+
+def request(body: bytes) -> Asked | str:
+    """A chat completions request BODY's facts (Asked), parsed once here; or why it is no
+    request Pi sends: no JSON object, an unknown field (FIELDS), no non-empty messages list, a
+    message of an unknown role or field (ROLES) or whose content is no text, tools no list.
+    Checked by hand, not by the kit's jsonschema (testkit/edge.py): this stand-in runs under
+    whatever python3 a test starts it with (tests/*.sh: the box's, outside the kit's
+    environment, so no jsonschema); a scenario reading what Pi sent validates it there."""
     try:
         req: object = json.loads(body)
     except ValueError as e:
@@ -91,14 +167,19 @@ def request(body: bytes) -> tuple[list[dict[str, Any]], bool] | str:
     if not isinstance(req, dict):
         return "no JSON object"
     r = cast("dict[str, object]", req)
-    msgs, tools = r.get("messages"), r.get("tools", [])
-    if not isinstance(msgs, list) or not msgs:
-        return "no messages list, or an empty one"
-    if not all(isinstance(m, dict) for m in cast("list[object]", msgs)):
-        return "a message that is no object"
+    if extra := sorted(set(r) - FIELDS):
+        return f"unknown field {extra[0]!r}"
+    seen, tools = messages(r.get("messages")), r.get("tools", [])
+    if isinstance(seen, str):
+        return seen
     if not isinstance(tools, list):
         return "tools is no list"
-    return cast("list[dict[str, Any]]", msgs), bool(cast("list[object]", tools))
+    return Asked(
+        "\n".join(t for _, t in seen),
+        any(role == "tool" for role, _ in seen),
+        bool(cast("list[object]", tools)),
+        len(seen),
+    )
 
 
 def recordings(d: str | None) -> dict[str, tuple[int, dict[str, str], bytes]]:
@@ -165,14 +246,13 @@ def main() -> None:
                 self.end_headers()
                 self.wfile.write(out)
                 return
-            msgs, tools = got
             append(log, json.loads(body))
             self.send_response(200)
             self.send_header("content-type", "text/event-stream")
             self.end_headers()
             base = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "fake"}
-            delta, stop, usage = reply(msgs, a.answer, a.code if tools else None)
-            usage = counted(usage, len(msgs), a.per_message)
+            delta, stop, usage = reply(got, a.answer, a.code)
+            usage = counted(usage, got.messages, a.per_message)
             for d, end in ((delta, None), ({}, stop)):
                 choice = {"index": 0, "delta": d, "finish_reason": end}
                 c: dict[str, Any] = {**base, "choices": [choice]}

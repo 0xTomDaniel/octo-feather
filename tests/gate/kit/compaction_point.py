@@ -14,11 +14,11 @@ pi-role's stderr says the point and the settings file.
 defaults (roles#acceptance-compaction-defaults, and the ticket's demo): no box settings file, the
 code reviewer's overlay `model: google/gemini-4-neon`, `thinking: medium`. `pi-role --json` for
 the implementer, then the code reviewer: both start (exit 0, their args), the reviewer's
---model google/gemini-4-neon; each stderr says its model's point from the kit's list, the
-spec's figures: 367,000 for anthropic/claude-opus-5-5, 512,000 for google/gemini-4-neon.
+--model google/gemini-4-neon; each stderr says its model's vendor's point from the kit's list, the
+spec's figures: 367,000 for anthropic, 512,000 for google.
 
 none (roles#acceptance-compaction-none): point's bench and box file, the implementer's overlay
-`model: anthropic/claude-sonnet-5-5`, a model neither the kit's list nor that file gives a point:
+`model: xai/grok-5`, a model of a vendor neither the kit's list nor that file gives a point:
 the same run reaches 1,200 tokens, and the session holds no compaction and the provider answered
 two requests, the turns alone; pi-role's stderr says the model has no compaction point.
 
@@ -27,7 +27,6 @@ The bench (kit copy, target, real Pi at the kit's pin, model provider): tab_head
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -137,25 +136,23 @@ def defaults(s: Scratch) -> None:
     assert not (f.parent.parent / "box.toml").exists()
     f.write_text("---\nmodel: google/gemini-4-neon\nthinking: medium\n---\n")
     _, err = args_of(s, "implementer")
-    assert re.search(
-        r"compaction point 367,000 tokens for anthropic/claude-opus-5-5 from the kit's list", err
-    ), err
+    said = "compaction point 367,000 tokens for anthropic/claude-opus-5-5 from the kit's list"
+    assert f"{said}, its vendor anthropic's" in err, err
     args, err = args_of(s, "code-reviewer")
     assert flag(args, "--model") == "google/gemini-4-neon", args
     assert flag(args, "--thinking") == "medium", args
-    assert re.search(
-        r"compaction point 512,000 tokens for google/gemini-4-neon from the kit's list", err
-    ), err
+    said = "compaction point 512,000 tokens for google/gemini-4-neon from the kit's list"
+    assert f"{said}, its vendor google's" in err, err
 
 
 def none(s: Scratch) -> None:
     kit, _, target = bench(s)
     s.env |= tool_homes()
     f = box_file(s, "anthropic/claude-opus-5-5", POINT)
-    model = "anthropic/claude-sonnet-5-5"
+    model = "xai/grok-5"  # a vendor the kit's list lacks
     overlay(s, ROLE).write_text(f"---\nmodel: {model}\n---\n")
     err, entries, requests = headless(s, kit, target, model)
-    said = f"no compaction point for {model} (neither the kit's list nor {f})"
+    said = f"no compaction point for {model} (its vendor xai in neither the kit's list nor {f})"
     assert said in err, f"pi-role does not say {said!r}: {err!r}"
     words = shown(entries)
     sys.stdout.write(f"session: {words}\n")
