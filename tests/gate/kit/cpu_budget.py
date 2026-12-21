@@ -6,7 +6,8 @@ left out, its gate-budget.toml's test_cpu_seconds 0.1, and one item, heavy.sh, w
 are cut to one with just's own override (`just --set GATE_RECIPES check-dashes`). changed: new.sh
 added, burning the same, just fast fails naming new.sh, its CPU seconds, those of its run alone
 again and the budget, and names heavy.sh, unchanged, report-only; exempt.sh, added beside it
-burning the same, is named with its own budget, never over it. passes: one just fast with the
+burning the same, is named with its own budget, never over it; a [test_cpu_seconds_for] nan entry,
+added, named invalid, failing the run. passes: one just fast with the
 same new.sh marked e2e (`# gate: e2e`), skipped and never named over the budget; once.sh, added,
 burning only its first time (a scratch file it removes), named over once with both CPU times;
 heavy.sh report-only; the run passes. e2e: the same new.sh marked e2e, run (`just test NODE`), over
@@ -141,11 +142,18 @@ def over(out: str, name: str, verdict: str) -> tuple[float, float | None]:
 def changed(s: Scratch) -> None:
     """Changed and over, alone again too: fails, both CPU times named; unchanged and over:
     reported only; changed and under its own [test_cpu_seconds_for] budget: named with it, never
-    over."""
+    over; a TOML nan entry named invalid, failing the run, the others still judged."""
     k = kit_copy(s)
     script(k, "new")
     script(k, "exempt")
+    budget = tomlkit.parse((k / "gate-budget.toml").read_text())
+    named = budget["test_cpu_seconds_for"]
+    assert isinstance(named, Table), named
+    named[item("nan")] = float("nan")
+    (k / "gate-budget.toml").write_text(tomlkit.dumps(budget))
     out = gate(s, k, "fast", want=1).out
+    nan = f"test_cpu_seconds_for {item('nan')!r} = nan is not a finite number > 0: the run fails"
+    assert f"cpu budget: gate-budget.toml: {nan}" in out.splitlines(), out
     _, again = over(out, "new", "changed, over twice: the gate fails")
     assert again is not None, out
     assert 0.18 <= again < 3, out
