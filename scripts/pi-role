@@ -172,10 +172,8 @@ MERGE_DRIVER_KEY = "merge.octo-status.driver"
 READ_ONLY = ("code-reviewer",)
 # Roles whose contract never commits though they have edit and write (spec roles#general-purpose-workers).
 NO_COMMIT = ("general-worker",)
-# The kit's list of compaction points (pi-role --help, Compaction point; spec roles#launch-compaction), in tokens.
-# Astra's is 16,000 under 272,000, above which its input is priced higher: the point is checked as a turn ends, and
-# what joins the context between that check and the next request (a message to the agent among it) is not; 16,000 is
-# about Pi's own reserve against that overshoot. Opus's and Neon's are the vendors' own compaction targets.
+# The kit's list of compaction points in tokens (pi-role --help, Compaction point): the figures, and Astra's margin
+# under its pricing line with its reason, are spec roles#launch-compaction's.
 COMPACTION_POINTS = {"openai/gpt-6.3-astra": 256_000, "anthropic/claude-opus-5-5": 367_000, "google/gemini-4-neon": 512_000}
 COMPACTION_EXTENSION = "compaction-point.ts"
 COMPACTION_FLAG = "--octo-feather-compaction-points"
