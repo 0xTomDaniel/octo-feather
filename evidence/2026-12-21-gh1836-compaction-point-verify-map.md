@@ -11,3 +11,8 @@ Smoke: .agents/skills/verify-octo-feather/features/README.md (the role-launch li
 - `verify-octo-feather run role-overlay`: PASS applies, show, show-parses, show-none; evidence record 20261221T202400Z-dab8b369.
 
 No live Herdr, GitHub or model route.
+
+## Rerun after the owner's rulings (points per vendor, any vendor/id model), commit 88e5c12b4
+
+- `verify-octo-feather run role-launch`: PASS compaction-implementer and compaction-code-reviewer (each stderr naming its model's vendor's point from the kit's list); evidence record 20261221T225212Z-359fd6b1. The same three cases as before fail, unrelated.
+- `verify-octo-feather run role-overlay`: PASS applies, show, show-parses, show-none; evidence record 20261221T225216Z-44625da9.
