@@ -6816,8 +6816,8 @@ SPEC_PR_V2 = "9beb7ff92e817947ef4b7a4241d7cddf36d24f84c00cbe00058240d1610c7a86"
 
 
 def drive_spec_pr(f: Feature) -> None:
-    """octo-feather-spec-pr as the director runs it in a shaping branch's worktree, offline: a scratch target refused
-    off spec/<slug> and on a main git cannot merge alone (gh answering only the open PR list, from the realcase's
+    """octo-feather-spec-pr as the github-pr skill's Spec PR section runs it in a shaping branch's worktree,
+    offline: a scratch target refused off spec/<slug> and on a main git cannot merge alone (gh answering only the open PR list, from the realcase's
     recorded reads); then the realcase demos (PR #73 a new spec whose main moved, and its rerun; PR #58 its revision)
     replayed, each ending at the validator (SPEC_PR_UNVALIDATED): origin a bare
     repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the

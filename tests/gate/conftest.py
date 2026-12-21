@@ -78,7 +78,7 @@ OCTO_FEATHER_GATE_ITEMS=FILE (octo-feather-gate select, with --collect-only): th
 collected item there as JSON, {node id: {"e2e": whether it carries pytest's e2e marker}}, so one collection names the
 items and their tier.
 """
-import datetime, functools, json, os, re, shutil, subprocess, sys, tempfile
+import datetime, functools, json, math, os, re, shutil, subprocess, sys, tempfile
 try:
     import resource
 except ImportError:   # not POSIX: no CPU measure
@@ -543,8 +543,8 @@ class _CpuShown:
             return None, f"{BUDGET}: {e}"
         if v is None:
             return None, f"{BUDGET}: no {BUDGET_KEY}"
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
-            return None, f"{BUDGET}: {BUDGET_KEY} {v!r} is not a number > 0"
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            return None, f"{BUDGET}: {BUDGET_KEY} {v!r} is not a finite number > 0"
         return float(v), ""
 
     def budget_for(self) -> tuple[dict[str, float], list[str]]:
@@ -564,8 +564,8 @@ class _CpuShown:
             file, sep, test = k.partition("::")
             if not (file and sep and test):
                 bad.append(f"{BUDGET}: {BUDGET_FOR} {k!r} is not one pytest node id (<file>::<test>), never a file")
-            elif isinstance(x, bool) or not isinstance(x, (int, float)) or x <= 0:
-                bad.append(f"{BUDGET}: {BUDGET_FOR} {k!r} = {x!r} is not a number > 0")
+            elif isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or x <= 0:
+                bad.append(f"{BUDGET}: {BUDGET_FOR} {k!r} = {x!r} is not a finite number > 0")
             else:
                 named[k] = float(x)
         return named, bad
