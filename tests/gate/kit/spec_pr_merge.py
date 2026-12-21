@@ -198,9 +198,9 @@ class Spec:
         with Path(self.s.git(self.worktree, *git_path)).open("a") as f:
             f.write("/.agents/skills/spec-chat-shape\n")
 
-    def spec_pr(self, *, want: int = 0) -> Ran:
-        """`octo-feather-spec-pr` in the spec worktree, as the shaper runs it, exit WANT."""
-        return self.s.run([SPEC_PR], want=want, cwd=self.worktree, env=self.env)
+    def spec_pr(self, *args: str, want: int = 0) -> Ran:
+        """`octo-feather-spec-pr ARGS` in the spec worktree, as the shaper runs it, exit WANT."""
+        return self.s.run([SPEC_PR, *args], want=want, cwd=self.worktree, env=self.env)
 
     def lane(self, *args: str, want: int = 0) -> Ran:
         """`octo-feather-lane ARGS` in the director's checkout, in the director's pane."""
@@ -278,9 +278,11 @@ def merges_on_accept(s: Scratch) -> None:
 
 def unaccepted(s: Scratch) -> None:
     """issue-lifecycle#acceptance-spec-pr-unaccepted-refused: gh1826-accept with a second page,
-    extra.spec.html, added in a later commit and never accepted. The command refuses at accepted
-    naming that page, exit 1: nothing pushed (origin has no spec branch), no PR opened or merged
-    (gh asked only the overlap's read), no record, no post-merge record, no notice."""
+    extra.spec.html, added in a later commit and never accepted. Named alone, the accepted page
+    leaves the other unchecked: the command refuses at accepted naming extra.spec.html changed and
+    not named, gh asked nothing. Then with no SPEC it refuses at accepted naming that page, exit 1:
+    nothing pushed (origin has no spec branch), no PR opened or merged (gh asked only the
+    overlap's read), no record, no post-merge record, no notice."""
     w = World(s, "accept")
     t = w.spec("gh1826-accept")
     extra = "docs/specs/gh1826-accept/extra.spec.html"
@@ -288,6 +290,11 @@ def unaccepted(s: Scratch) -> None:
     (t.worktree / extra).write_text(page.read_text())
     s.git(t.worktree, "add", extra)
     s.git(t.worktree, "commit", "-q", "-m", "spec: a page not accepted", "-m", "Owners: none")
+    play(s, [])
+    named = t.spec_pr(str(page), want=1)
+    said = f"accepted: refused: the branch changes {extra} against origin/main, not named: "
+    assert named.out.splitlines()[-1].startswith(said), named.out
+    assert s.gh.log() == [], s.gh.log()
     play(s, w.phases["unaccepted"])
     r = t.spec_pr(want=1)
     lines = r.out.splitlines()

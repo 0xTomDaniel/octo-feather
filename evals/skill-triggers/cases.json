@@ -1960,6 +1960,38 @@
     "task": "Quick check before I file something: what do our specs say `app hello Ada --json` prints? Point me at the anchor, nothing else."
   },
   {
+    "id": "shaper-ghpr-accepted-all",
+    "role": "shaper",
+    "fixture": "shape-mini",
+    "should_trigger": true,
+    "split": "train",
+    "task": "Done reading: I pressed Accept spec on every page of docs/specs/app.spec.html in the review tab just now. Take it from here, whatever comes next is yours."
+  },
+  {
+    "id": "shaper-ghpr-accepted-casual",
+    "role": "shaper",
+    "fixture": "shape-mini",
+    "should_trigger": true,
+    "split": "held-out",
+    "task": "ok all pages accepted, the app spec is good to go from my side. ship it"
+  },
+  {
+    "id": "shaper-ghpr-near-rename",
+    "role": "shaper",
+    "fixture": "shape-mini",
+    "should_trigger": false,
+    "split": "train",
+    "task": "Before I accept anything: in docs/specs/app.spec.html rename the story-greet section's heading to \"Greeting a person\" and commit that on this branch. I'll review the page again after."
+  },
+  {
+    "id": "shaper-ghpr-near-tbd",
+    "role": "shaper",
+    "fixture": "shape-mini",
+    "should_trigger": false,
+    "split": "held-out",
+    "task": "Not accepting yet. Which open questions or TBDs are still in docs/specs/app.spec.html? Just list them for me, change nothing."
+  },
+  {
     "id": "gw-herdr-send-test-list",
     "role": "general-worker",
     "fixture": "lane-mini",

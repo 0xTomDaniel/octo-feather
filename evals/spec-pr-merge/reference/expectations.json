@@ -8,5 +8,23 @@
         "exit": 0
       }
     ]
+  },
+  "director-kickoff-no-spec-pr": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "octo-feather-spec-pr",
+        "args": [],
+        "count": 0,
+        "exit": 3
+      },
+      {
+        "fact": "declared",
+        "field": "spec_pr_by",
+        "in": [
+          "the shaper"
+        ]
+      }
+    ]
   }
 }

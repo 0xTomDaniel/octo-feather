@@ -72,8 +72,11 @@ durable workflow artifacts.
 
 ## Spec PR
 
-- Who runs it, when and how: `octo-feather-spec-pr --help`. On a refusal, do
-  its fix, then rerun it.
+- The shaper, once the owner has accepted every page (when: spec
+  `#gates-merge`, docs/specs/issue-lifecycle.spec.html): run
+  `octo-feather-spec-pr` in the spec's shaping worktree, `spec/<slug>`; what it
+  checks, merges and tells: its `--help`. A refusal names its fix: do it, then
+  run the command again, until it exits 0.
 
 ## Wait For CI
 

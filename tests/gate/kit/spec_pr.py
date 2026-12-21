@@ -3,8 +3,9 @@
 spec/<slug> to an open, ready spec PR (issue-lifecycle #acceptance-spec-pr; #1304, #1305, #1306,
 design #275). These demos' tapes end at the PR's publication (recorded before the command merged,
 #1826): each run here stops at the validator step, Spec Chat not linked in their targets
-(`validator: refused: ...`, nothing merged); the merge, its checks and its routine:
-tests/gate/kit/spec_pr_merge.py.
+(`validator: refused: ...`, nothing merged), but the live-loop's, which stops before it at holds
+(its test fix, a commit no page's own, disclosed in the body and not allowed to merge); the merge,
+its checks and its routine: tests/gate/kit/spec_pr_merge.py.
 
 Driven only as a command, in a scratch clone of a bare local origin (git's remote). The owner's
 Accept is a fixture in a scratch Spec Chat state dir (XDG_STATE_HOME), as tests/accepted.sh
@@ -681,9 +682,10 @@ LIVE_PR = "https://github.com/0xTomDaniel/octo-feather-realcase/pull/90"
 def publish(t: Target, extra: tuple[str, ...] = ()) -> tuple[Ran, list[str]]:
     """The live-loop branch in T published as recorded (evidence/gh1612-pages/record-live-loop-pr:
     the command run for real on 0xTomDaniel/octo-feather-realcase, PR #90 based on its
-    live-loop-base): `octo-feather-spec-pr --notes notes.md`, gh replaying that tape, ending at the
-    validator (unvalidated), each of EXTRA's requests answered once first by the tape's own
-    recording (an earlier run's read). The run and the body gh pr create sent."""
+    live-loop-base): `octo-feather-spec-pr --notes notes.md`, gh replaying that tape, ending at
+    holds (its test fix, TEST_FIX, a file no spec PR may hold), nothing merged, each of EXTRA's
+    requests answered once first by the tape's own recording (an earlier run's read). The run and
+    the body gh pr create sent."""
     tape = json.loads(LIVE_TAPE.read_text())
     first = [next(r for r in tape if r["request"] == x) for x in extra]
     kept = [r for r in tape if not str(r["request"]).startswith((WORKFLOWS, "run "))]
@@ -693,8 +695,9 @@ def publish(t: Target, extra: tuple[str, ...] = ()) -> tuple[Ran, list[str]]:
     t.identity(AUTHOR=f"t\nt@example.com\n{date}", COMMITTER=f"t\nt@example.com\n{date}")
     (t.s.root / "live-notes.md").write_text(LIVE_NOTES)
     r = t.run(1, "--notes", str(t.s.root / "live-notes.md"))
-    oks(r.out, STEPS)
-    unvalidated(r.out)
+    oks(r.out, STEPS[:-1])
+    assert r.out.splitlines()[-1].startswith(f"holds: refused: the PR holds {TEST_FIX} "), r.out
+    assert "\nmerge: " not in r.out, r.out
     made = [x for x in t.s.gh.log() if x.startswith("pr create ")]
     assert len(made) == 1, t.s.gh.log()
     assert made[0].startswith("pr create --base live-loop-base --head spec/live-loop "), made
@@ -705,7 +708,7 @@ def publish(t: Target, extra: tuple[str, ...] = ()) -> tuple[Ran, list[str]]:
 def pages_accepted(s: Scratch) -> None:
     """issue-lifecycle#acceptance-spec-pr-page-accepted on Spec Chat #25's shape (live_loop): 19
     pages accepted at A, mockups at A+1, each on its own row at its real base, published (publish:
-    the recorded realcase PR #90). Every step ok in order up to the validator's refusal; the pr
+    the recorded realcase PR #90). Every step ok in order up to holds' refusal (publish); the pr
     line names #90, opened,
     open, ready, at HEAD, body as written; origin's spec/live-loop reads HEAD, the head the
     recording's PR read; each page at HEAD as at its own accepted commit; each status file's
@@ -753,7 +756,8 @@ def other_commit(s: Scratch) -> None:
     spec/live-loop at HEAD, every page as accepted, and the body gh pr create sent names each
     commit after an acceptance that is no page's own with the files it changes, oldest first: the
     test fix (tests/test_directions.sh) and the skill hold (skills/live-loop/SKILL.md), then the
-    notes."""
+    notes. Disclosed, not allowed: the run refuses at holds naming the test fix's file with its
+    commit, nothing merged (issue-lifecycle#acceptance-spec-pr-check-refused)."""
     t = Target(s, "spec/live-loop")
     a, a1, fix, hold = live_loop(t)
     edited = t.commit("mockups edited after its Accept", {MOCKUPS: page("acceptance-x|Then x.")})
@@ -782,6 +786,8 @@ def other_commit(s: Scratch) -> None:
         f"Commit {hold} after the acceptance at {a1}, no page's own, changes {SKILL}{tail}",
     ], body
     assert body[-1] == LIVE_NOTES.rstrip("\n"), body
+    said = f"holds: refused: the PR holds {TEST_FIX} (commit {fix[:12]}, named in the body), "
+    assert r.out.splitlines()[-1].startswith(said), r.out
 
 
 class Realcase(Target):

@@ -5,12 +5,10 @@ docs/adr/0038; design: #275, #1826).
 
   octo-feather-spec-pr [SPEC...] [--notes FILE] [--title TITLE] [--dry-run]
 
-Who runs it: the shaper, in the worktree of the spec's shaping branch, spec/<slug> (any other name
-refuses), once the owner pressed Accept spec on every page (roles #role-shaper): the owner's Accept
-of every page is the spec PR's merge word, so the command merges it with no merge ask and no
-relay; the director merges nothing. Until the Accept press itself reaches the kit (issue #1778),
-the merge follows the shaper's run of this command, not the press. SPEC defaults to every
-docs/specs/*.spec.html the branch changes against origin's default branch. Each step prints one
+Who runs it and when, and why it merges with no merge ask: issue-lifecycle #gates-merge. It runs
+in the worktree of the spec's shaping branch, spec/<slug> (any other name refuses). SPEC defaults
+to every docs/specs/*.spec.html the branch changes against origin's default branch; named, it must
+name each of them (accepted). Each step prints one
 line, `<step>: ok ...`, or `<step>: refused: <why>; fix: <what>` and exits 1 there, nothing merged.
 Every step is a no-op when already done, so the fix is: do it, then rerun; a run on a spec PR
 already merged changes nothing and exits 0. The steps, in order:
@@ -26,7 +24,9 @@ already merged changes nothing and exits 0. The steps, in order:
             --write-tree): `overlap: ok #N <branch> clean` or `... conflicts: <files>`, else
             `overlap: ok none ...`. Printed and in the body, never acted on; never refuses on
             what it finds.
-  accepted  octo-feather-accepted SPEC --slug <slug> exits 0 per SPEC (the owner's Accept spec
+  accepted  every page the branch changes is a SPEC: one it changes that SPEC... leaves out
+            refuses naming it, nothing pushed. Then octo-feather-accepted SPEC --slug <slug> exits
+            0 per SPEC (the owner's Accept spec
             at an exact commit, on that slug's review row; at a prototype candidate, a target
             repository that allows merge commits: octo-feather-accepted --help, Merge mode).
   spec      each SPEC is identical to its own accepted commit (its review row's base, as
@@ -114,11 +114,12 @@ already merged changes nothing and exits 0. The steps, in order:
   each status file matching its spec (status above, octo-feather-spec-status check), every
   anchor the kit cites still in its spec (anchors above), and:
   holds     every file the PR changes (git diff --name-only <main>...HEAD) is one a spec PR may
-            hold: a status file (status), a file a commit the spec step named changes (a later
-            commit no page's own), or a file a shaper's commit under an acceptance may change,
-            docs/specs/** (but *.status.json and *.calls.jsonl), docs/adr/** and GLOSSARY.md
-            (scripts/check-owner-field's rule, Who owes it); any other refuses naming each such
-            file, nothing merged (#acceptance-spec-pr-check-refused).
+            hold: a status file (status) or a file a shaper's commit under an acceptance may
+            change, docs/specs/** (but *.status.json and *.calls.jsonl), docs/adr/** and
+            GLOSSARY.md (scripts/check-owner-field's rule, Who owes it); any other refuses naming
+            each such file, nothing merged (#acceptance-spec-pr-check-refused). A commit the
+            spec step named (no page's own) is disclosed in the body, never allowed by it: a file
+            it changes that a spec PR may not hold refuses here too, named with that commit.
   validator Spec Chat's validator on each SPEC, the one the shaper validates with: the repo's
             .agents/skills/spec-chat-shape/scripts/validate-style.py (octo-feather-spec-chat
             installs it), `python3 <it> . SPEC <merge base of main and HEAD>`; not there, or
@@ -397,13 +398,22 @@ def default_branch() -> str:
 
 
 def pick_specs(given: list[str], main: str) -> list[str]:
-    if given:
-        return [str(Path(g).relative_to(Path.cwd().resolve())) for g in given]
+    """SPEC... as given, else every page the branch changes; a page the branch changes that SPEC...
+    leaves out refuses, so each changed page is checked accepted."""
     names = git("diff", "--name-only", f"{main}...HEAD", "--", "docs/specs/*.spec.html").split()
-    if not names:
-        why = f"the branch changes no spec against {main}"
-        refuse("spec", why, "name the specs: octo-feather-spec-pr SPEC...")
-    return names
+    if not given:
+        if not names:
+            why = f"the branch changes no spec against {main}"
+            refuse("spec", why, "name the specs: octo-feather-spec-pr SPEC...")
+        return names
+    specs = [str(Path(g).relative_to(Path.cwd().resolve())) for g in given]
+    if left := [n for n in names if n not in specs]:
+        why = (
+            f"the branch changes {', '.join(left)} against {main}, not named: every page it "
+            "changes is checked accepted, nothing pushed or merged"
+        )
+        refuse("accepted", why, "name it too, or run with no SPEC (every changed page), rerun")
+    return specs
 
 
 def accepted(spec: str, slug: str) -> Acceptance:
@@ -963,13 +973,15 @@ VALIDATOR = Path(".agents/skills/spec-chat-shape/scripts/validate-style.py")
 
 def holds(accs: list[tuple[str, Acceptance]], statuses: list[str], main: str) -> None:
     """Every file the PR changes is one a spec PR may hold (--help, holds), else a refusal."""
-    named = {f for _, _, files in others(accs, set(statuses), main) for f in files}
+    by = {f: r for r, _, fs in reversed(others(accs, set(statuses), main)) for f in fs}
     files = git("diff", "--name-only", f"{main}...HEAD").splitlines()
-    bad = [f for f in files if f not in set(statuses) | named and not SHAPED.fullmatch(f)]
+    bad = [f for f in files if f not in statuses and not SHAPED.fullmatch(f)]
     if bad:
+        held = [f"{f} (commit {short(by[f])}, named in the body)" if f in by else f for f in bad]
         why = (
-            f"the PR holds {', '.join(bad)}, which a spec PR may not hold (status files, pages, "
-            "ADRs, the glossary, and what a later commit no page's own changes): nothing merged"
+            f"the PR holds {', '.join(held)}, which a spec PR may not hold (status files, pages, "
+            "ADRs and the glossary; a commit named in the body is disclosed, not allowed): "
+            "nothing merged"
         )
         fix = "remove it from the shaping branch (a lane builds it), then rerun"
         refuse("holds", why, fix)
@@ -1013,7 +1025,7 @@ def merge(n: int, head: str) -> str:
     what = f"gh pr view {n} --json state,headRefOid,mergeCommit"
     said = gh("merge", "pr", "view", str(n), "--json", "state,headRefOid,mergeCommit")
     d = checked("merge", what, parsed("merge", what, said), MERGED)
-    m = checked("merge", f"{what} mergeCommit", d["mergeCommit"], {"oid": str}, extra=True)["oid"]
+    m = checked("merge", f"{what} mergeCommit", d["mergeCommit"], {"oid": str})["oid"]
     if d["state"] != "MERGED" or d["headRefOid"] != head:
         why = (
             f"#{n} reads {d['state']} at {short(str(d['headRefOid']))}, not MERGED at {short(head)}"
