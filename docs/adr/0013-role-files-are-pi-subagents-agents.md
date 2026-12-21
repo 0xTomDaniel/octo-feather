@@ -10,7 +10,7 @@ The Models decision above is amended in place by the owner-delegated ruling reco
 
 ## Model form ruling, 2026-12-21
 
-The unknown-model check above is amended in place by the owner's ruling on #1835 ("We must be able to add new models without a merge"), recorded as the weakens call of lane gh1835 in roles.calls.jsonl: a role file's or overlay's model is accepted by its form, vendor/id (roles#fm-model), its vendor its family; tools and skills are checked as before.
+The unknown-model check above is amended in place by the owner's ruling on #1835 ("We must be able to add new models without a merge"), recorded as the weakens call of lane gh1835 in roles.calls.jsonl. What a model must be is owned by [fm-model](../specs/roles.spec.html#fm-model).
 
 ## Considered options
 
