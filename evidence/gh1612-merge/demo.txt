@@ -1,0 +1,131 @@
+$ scripts/octo-feather-spec-pr --notes $DIR/rec/ll/notes.md  # publish, exit 1
+overlap: ok none: no other open PR touches docs/specs/mockups.calls.jsonl, docs/specs/mockups.spec.html, docs/specs/mockups.status.json, docs/specs/p01.calls.jsonl, docs/specs/p01.spec.html, docs/specs/p01.status.json, docs/specs/p02.calls.jsonl, docs/specs/p02.spec.html, docs/specs/p02.status.json, docs/specs/p03.calls.jsonl, docs/specs/p03.spec.html, docs/specs/p03.status.json, docs/specs/p04.calls.jsonl, docs/specs/p04.spec.html, docs/specs/p04.status.json, docs/specs/p05.calls.jsonl, docs/specs/p05.spec.html, docs/specs/p05.status.json, docs/specs/p06.calls.jsonl, docs/specs/p06.spec.html, docs/specs/p06.status.json, docs/specs/p07.calls.jsonl, docs/specs/p07.spec.html, docs/specs/p07.status.json, docs/specs/p08.calls.jsonl, docs/specs/p08.spec.html, docs/specs/p08.status.json, docs/specs/p09.calls.jsonl, docs/specs/p09.spec.html, docs/specs/p09.status.json, docs/specs/p10.calls.jsonl, docs/specs/p10.spec.html, docs/specs/p10.status.json, docs/specs/p11.calls.jsonl, docs/specs/p11.spec.html, docs/specs/p11.status.json, docs/specs/p12.calls.jsonl, docs/specs/p12.spec.html, docs/specs/p12.status.json, docs/specs/p13.calls.jsonl, docs/specs/p13.spec.html, docs/specs/p13.status.json, docs/specs/p14.calls.jsonl, docs/specs/p14.spec.html, docs/specs/p14.status.json, docs/specs/p15.calls.jsonl, docs/specs/p15.spec.html, docs/specs/p15.status.json, docs/specs/p16.calls.jsonl, docs/specs/p16.spec.html, docs/specs/p16.status.json, docs/specs/p17.calls.jsonl, docs/specs/p17.spec.html, docs/specs/p17.status.json, docs/specs/p18.calls.jsonl, docs/specs/p18.spec.html, docs/specs/p18.status.json, docs/specs/p19.calls.jsonl, docs/specs/p19.spec.html, docs/specs/p19.status.json
+accepted: ok docs/specs/mockups.spec.html at 220e6147c924 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/mockups.spec.html)
+accepted: ok docs/specs/p01.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p01.spec.html)
+accepted: ok docs/specs/p02.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p02.spec.html)
+accepted: ok docs/specs/p03.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p03.spec.html)
+accepted: ok docs/specs/p04.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p04.spec.html)
+accepted: ok docs/specs/p05.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p05.spec.html)
+accepted: ok docs/specs/p06.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p06.spec.html)
+accepted: ok docs/specs/p07.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p07.spec.html)
+accepted: ok docs/specs/p08.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p08.spec.html)
+accepted: ok docs/specs/p09.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p09.spec.html)
+accepted: ok docs/specs/p10.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p10.spec.html)
+accepted: ok docs/specs/p11.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p11.spec.html)
+accepted: ok docs/specs/p12.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p12.spec.html)
+accepted: ok docs/specs/p13.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p13.spec.html)
+accepted: ok docs/specs/p14.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p14.spec.html)
+accepted: ok docs/specs/p15.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p15.spec.html)
+accepted: ok docs/specs/p16.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p16.spec.html)
+accepted: ok docs/specs/p17.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p17.spec.html)
+accepted: ok docs/specs/p18.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p18.spec.html)
+accepted: ok docs/specs/p19.spec.html at 3bfa84049cf3 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p19.spec.html)
+spec: ok docs/specs/mockups.spec.html identical to the accepted commit 220e6147c924
+spec: ok docs/specs/p01.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p02.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p03.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p04.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p05.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p06.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p07.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p08.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p09.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p10.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p11.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p12.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p13.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p14.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p15.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p16.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p17.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p18.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok docs/specs/p19.spec.html identical to the accepted commit 3bfa84049cf3
+spec: ok commit 2880a8ef8be8 after the acceptance at 220e6147c924, no page's own, changes tests/test_directions.sh; named in the body
+spec: ok commit 166a9e0f343a after the acceptance at 220e6147c924, no page's own, changes skills/live-loop/SKILL.md; named in the body
+main: ok origin/live-loop-base 15fd4d81d8c8 already in HEAD
+commit: ok 24ebf9cfa474 spec status: live-loop accepted at 3bfa8404, 220e6147, 21 new criteria planned (committed; the only commit after the accepted one changing docs/specs/mockups.status.json, docs/specs/p01.status.json, docs/specs/p02.status.json, docs/specs/p03.status.json, docs/specs/p04.status.json, docs/specs/p05.status.json, docs/specs/p06.status.json, docs/specs/p07.status.json, docs/specs/p08.status.json, docs/specs/p09.status.json, docs/specs/p10.status.json, docs/specs/p11.status.json, docs/specs/p12.status.json, docs/specs/p13.status.json, docs/specs/p14.status.json, docs/specs/p15.status.json, docs/specs/p16.status.json, docs/specs/p17.status.json, docs/specs/p18.status.json, docs/specs/p19.status.json, them alone)
+push: ok origin/spec/live-loop at 24ebf9cfa474 (already there)
+pr: ok #90 https://github.com/0xTomDaniel/octo-feather-realcase/pull/90 (already open; open, ready, head 24ebf9cfa474, body as written)
+pr: ok record $DIR/rec/ll/xdg/octo-feather/spec-prs/live-loop.toml (#90 at 24ebf9cfa474 in 0xTomDaniel/octo-feather-realcase, written)
+ci: refused: no run on 24ebf9cfa474 in 0xTomDaniel/octo-feather-realcase after 180 s; fix: check the workflows' pull_request triggers, then rerun
+$ gh pr edit 90 --body-file - -R 0xTomDaniel/octo-feather-realcase  # edit, exit 0
+https://github.com/0xTomDaniel/octo-feather-realcase/pull/90
+$ scripts/octo-feather-lane merge 90 24ebf9cfa474 --repo 0xTomDaniel/octo-feather-realcase  # refused, exit 1
+octo-feather-lane merge: PR #90 at 24ebf9cfa474: its merge waits for the owner, and no relay of its merge is on record (Tier: 3; - Owner decision: publish the 20 pages of Spec Chat #25's shape as accepted; Waits for: the owner): nothing merged, PR #90 stays open; send up the section `octo-feather-lane merge-ask 90` prints, as printed (herdr-say --parent), then rerun this merge once the director says it relayed it
+$ scripts/octo-feather-lane relay 90 24ebf9cfa474 --repo 0xTomDaniel/octo-feather-realcase  # relay, exit 0
+relayed: PR #90 at head 24ebf9cfa474 (spec PR live-loop); recorded in $DIR/rec/ll/xdg/octo-feather/director.handoffs.jsonl
+approved head: 24ebf9cfa474 (HEAD itself: no --approved, no relay of PR #90 on record)
+$ scripts/octo-feather-lane merge 90 24ebf9cfa474 --repo 0xTomDaniel/octo-feather-realcase  # merge, exit 1
+merged: PR #90 at head 24ebf9cfa474 (spec PR live-loop)
+done: skipped: a spec PR has no parent issue
+step 1 merged: ok: PR #90 (spec/live-loop) merged into live-loop-base at head 24ebf9cfa474, merge commit 60738dc01b21
+step 2 main CI: ok: no CI: no workflow file under .github/workflows at merge commit 60738dc01b21 (gh api repos/0xTomDaniel/octo-feather-realcase/git/trees/60738dc01b21), so no push run can appear; nothing to wait for
+step 3 kit refresh: ok: kit install unchanged: PR in 0xTomDaniel/octo-feather-realcase, install is 0xTomDaniel/octo-feather
+step 4 checkout: stopped: checkout $DIR/rec/ll/w is dirty (?? docs/): commit, move or drop those changes there, nothing was changed; then rerun
+director told (w9:p99): post-merge spec-live-loop PR #90 stopped: step 4 checkout stopped: checkout $DIR/rec/ll/w is dirty (?? docs/): commit, move or drop those changes there, nothing was changed; then rerun; fix it, then rerun `octo-feather-lane post-merge 90 24ebf9cfa474 --lane spec-live-loop --repo 0xTomDaniel/octo-feather-realcase`
+post-merge spec-live-loop PR #90: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout stopped; step 5 coverage map not run; step 6 stale agents not run; step 7 tell supervisors not run; step 8 teardown not run
+allowed: PR #90 at 24ebf9cfa474 on the director's relay of that head, its merge ask (Tier: 3; - Owner decision: publish the 20 pages of Spec Chat #25's shape as accepted; Waits for: the owner)
+$ scripts/octo-feather-lane post-merge 90 24ebf9cfa474 --lane spec-live-loop --repo 0xTomDaniel/octo-feather-realcase  # rerun, exit 0
+step 1 merged: ok: PR #90 (spec/live-loop) merged into live-loop-base at head 24ebf9cfa474, merge commit 60738dc01b21 (recorded 2026-12-08T10:46:54+00:00, not rerun)
+step 2 main CI: ok: no CI: no workflow file under .github/workflows at merge commit 60738dc01b21 (gh api repos/0xTomDaniel/octo-feather-realcase/git/trees/60738dc01b21), so no push run can appear; nothing to wait for (recorded 2026-12-08T10:46:58+00:00, not rerun)
+step 3 kit refresh: ok: kit install unchanged: PR in 0xTomDaniel/octo-feather-realcase, install is 0xTomDaniel/octo-feather (recorded 2026-12-08T10:47:00+00:00, not rerun)
+step 4 checkout: ok: checkout $DIR/rec/ll/w fast-forwarded 15fd4d81d8c8..60738dc01b21
+step 5 coverage map: skipped: coverage map: skipped: $DIR/rec/ll/w has no fast-map recipe (just --summary: error: No justfile found); parity pass: skipped: $DIR/rec/ll/w has no parity lever (tests/parity/lever.py) at 60738dc01b21
+step 6 stale agents: ok: unknown: w9:p99 director role unknown: no Pi launched with --session-id (started by hand); unknown: zt1:p1 spec role unknown: no Pi launched with --session-id (started by hand); unknown: zt2:p1 gh8 role unknown: no Pi launched with --session-id (started by hand); stale agents: 0 stale, 3 unknown, 0 current of 3 live
+step 7 tell supervisors: ok: merge 60738dc01b21 of 0xTomDaniel/octo-feather-realcase, rule files: docs/specs/mockups.spec.html, docs/specs/mockups.status.json, docs/specs/p01.spec.html, docs/specs/p01.status.json, docs/specs/p02.spec.html, docs/specs/p02.status.json, docs/specs/p03.spec.html, docs/specs/p03.status.json, docs/specs/p04.spec.html, docs/specs/p04.status.json, docs/specs/p05.spec.html, docs/specs/p05.status.json, docs/specs/p06.spec.html, docs/specs/p06.status.json, docs/specs/p07.spec.html, docs/specs/p07.status.json, docs/specs/p08.spec.html, docs/specs/p08.status.json, docs/specs/p09.spec.html, docs/specs/p09.status.json, docs/specs/p10.spec.html, docs/specs/p10.status.json, docs/specs/p11.spec.html, docs/specs/p11.status.json, docs/specs/p12.spec.html, docs/specs/p12.status.json, docs/specs/p13.spec.html, docs/specs/p13.status.json, docs/specs/p14.spec.html, docs/specs/p14.status.json, docs/specs/p15.spec.html, docs/specs/p15.status.json, docs/specs/p16.spec.html, docs/specs/p16.status.json, docs/specs/p17.spec.html, docs/specs/p17.status.json, docs/specs/p18.spec.html, docs/specs/p18.status.json, docs/specs/p19.spec.html, docs/specs/p19.status.json; NOT told: none; told: gh8 zt2:p1; already told: none; not woken: none; gone: director to resume or archive: none
+step 8 teardown: ok: spec PR live-loop: record archived to $DIR/rec/ll/xdg/octo-feather/spec-prs/archive/live-loop-90.toml; no lane worktree, branch or space torn down (spec/live-loop and its worktree are the director's); no supervisor named in it
+director told (w9:p99): spec PR live-loop merged: PR #90 merged as 60738dc01b21; post-merge step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 coverage map skipped; step 6 stale agents ok; step 7 tell supervisors ok; step 8 teardown ok | done: skipped: a spec PR has no parent issue | main CI: no CI: no workflow file under .github/workflows at merge commit 60738dc01b21 (gh api repos/0xTomDaniel/octo-feather-realcase/git/trees/60738dc01b21), so no push run can appear; nothing to wait for | kit refresh: kit install unchanged: PR in 0xTomDaniel/octo-feather-realcase, install is 0xTomDaniel/octo-feather | tell supervisors: merge 60738dc01b21 of 0xTomDaniel/octo-feather-realcase, rule files: docs/specs/mockups.spec.html, docs/specs/mockups.status.json, docs/specs/p01.spec.html, docs/specs/p01.status.json, docs/specs/p02.spec.html, docs/specs/p02.status.json, docs/specs/p03.spec.html, docs/specs/p03.status.json, docs/specs/p04.spec.html, docs/specs/p04.status.json, docs/specs/p05.spec.html, docs/specs/p05.status.json, docs/specs/p06.spec.html, docs/specs/p06.status.json, docs/specs/p07.spec.html, docs/specs/p07.status.json, docs/specs/p08.spec.html, docs/specs/p08.status.json, docs/specs/p09.spec.html, docs/specs/p09.status.json, docs/specs/p10.spec.html, docs/specs/p10.status.json, docs/specs/p11.spec.html, docs/specs/p11.status.json, docs/specs/p12.spec.html, docs/specs/p12.status.json, docs/specs/p13.spec.html, docs/specs/p13.status.json, docs/specs/p14.spec.html, docs/specs/p14.status.json, docs/specs/p15.spec.html, docs/specs/p15.status.json, docs/specs/p16.spec.html, docs/specs/p16.status.json, docs/specs/p17.spec.html, docs/specs/p17.status.json, docs/specs/p18.spec.html, docs/specs/p18.status.json, docs/specs/p19.spec.html, docs/specs/p19.status.json; NOT told: none; told: gh8 zt2:p1; already told: none; not woken: none; gone: director to resume or archive: none | teardown: spec PR live-loop: record archived to $DIR/rec/ll/xdg/octo-feather/spec-prs/archive/live-loop-90.toml; no lane worktree, branch or space torn down (spec/live-loop and its worktree are the director's); no supervisor named in it
+post-merge spec-live-loop PR #90: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 coverage map skipped; step 6 stale agents ok; step 7 tell supervisors ok; step 8 teardown ok
+octo-feather-scratch: /tmp/of-1000/hlb8kmw0 left: in use (pid 4168015 (its TMPDIR); pid 4168035 (its TMPDIR); pid 4168068 (its TMPDIR)); a later sweep removes it once unused
+
+$ scripts/octo-feather-spec-pr docs/specs/gh1614-merge/gh1614-merge.spec.html  # publish, exit 0
+overlap: ok none: no other open PR touches docs/specs/gh1614-merge/gh1614-merge.calls.jsonl, docs/specs/gh1614-merge/gh1614-merge.spec.html, docs/specs/gh1614-merge/gh1614-merge.status.json
+accepted: ok docs/specs/gh1614-merge/gh1614-merge.spec.html at 02b238883878 (owner Accept 2026-12-08T03:01:00.000Z, id spec:gh1614-merge:p::docs/specs/gh1614-merge/gh1614-merge.spec.html)
+spec: ok docs/specs/gh1614-merge/gh1614-merge.spec.html identical to the accepted commit 02b238883878
+main: ok origin/main f3a4a1acbedc already in HEAD
+commit: ok f22674cce382 spec status: gh1614-merge accepted at 02b23888, 1 new criterion planned (committed; the only commit after the accepted one changing docs/specs/gh1614-merge/gh1614-merge.status.json, them alone)
+push: ok origin/spec/gh1614-merge at f22674cce382 (pushed)
+pr: ok #91 https://github.com/0xTomDaniel/octo-feather-realcase/pull/91 (opened; open, ready, head f22674cce382, body as written)
+pr: ok record $DIR/rec2/mn/xdg/octo-feather/spec-prs/gh1614-merge.toml (#91 at f22674cce382 in 0xTomDaniel/octo-feather-realcase, written)
+ci: ok check (pull_request) passed https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/48043455580
+$ gh pr edit 91 --body-file - -R 0xTomDaniel/octo-feather-realcase  # edit, exit 0
+https://github.com/0xTomDaniel/octo-feather-realcase/pull/91
+$ scripts/octo-feather-lane merge 91 f22674cce382 --repo 0xTomDaniel/octo-feather-realcase  # merge, exit 1
+octo-feather-lane merge: PR #91 at f22674cce382: its merge waits for the director's order (PR #44: its head conflicts with this head in docs/specs/gh275-demo.spec.html), and no relay of its merge is on record (Tier: 1; Waits for: the director's order (PR #44: its head conflicts with this head in docs/specs/gh275-demo.spec.html)): nothing merged, PR #91 stays open; send up the section `octo-feather-lane merge-ask 91` prints, as printed (herdr-say --parent), then rerun this merge once the director says it relayed it
+$ scripts/octo-feather-lane digest 2026-12-08 --repo 0xTomDaniel/octo-feather-realcase  # digest, exit 0
+Merge digest 2026-12-08 (0xTomDaniel/octo-feather-realcase, merged in [2026-12-08 00:00Z, 2026-12-09 00:00Z)): 0 merged
+
+Prior criteria on the default branch (0xTomDaniel/octo-feather-realcase, docs/specs/*.status.json; neither owed nor proven):
+  gh1491-prior-a: 2 prior
+  gh1491-prior-b: 1 prior
+  total: 3 prior in 2 of 6 specs
+
+sha256 d5316f63e39a
+$ scripts/octo-feather-lane relay 91 f22674cce382 --repo 0xTomDaniel/octo-feather-realcase  # relay, exit 0
+relayed: PR #91 at head f22674cce382 (spec PR gh1614-merge); recorded in $DIR/rec2/mn/xdg/octo-feather/director.handoffs.jsonl
+approved head: f22674cce382 (HEAD itself: no --approved, no relay of PR #91 on record)
+$ scripts/octo-feather-lane merge 91 f22674cce382 --repo 0xTomDaniel/octo-feather-realcase  # merge, exit 0
+merged: PR #91 at head f22674cce382 (spec PR gh1614-merge)
+done: skipped: a spec PR has no parent issue
+step 1 merged: ok: PR #91 (spec/gh1614-merge) merged into main at head f22674cce382, merge commit deee5611fca8
+step 2 main CI: ok: 1 push run on deee5611fca8 concluded success: check https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/48043595261
+step 3 kit refresh: ok: kit install unchanged: PR in 0xTomDaniel/octo-feather-realcase, install is 0xTomDaniel/octo-feather
+step 4 checkout: ok: checkout $DIR/rec2/mn/director fast-forwarded f3a4a1acbedc..deee5611fca8
+step 5 coverage map: skipped: coverage map: skipped: $DIR/rec2/mn/director has no fast-map recipe (just --summary: error: No justfile found); parity pass: skipped: $DIR/rec2/mn/director has no parity lever (tests/parity/lever.py) at deee5611fca8
+step 6 stale agents: ok: unknown: w9:p99 director role unknown: no Pi launched with --session-id (started by hand); unknown: zt1:p1 spec role unknown: no Pi launched with --session-id (started by hand); unknown: zt2:p1 gh8 role unknown: no Pi launched with --session-id (started by hand); stale agents: 0 stale, 3 unknown, 0 current of 3 live
+step 7 tell supervisors: ok: merge deee5611fca8 of 0xTomDaniel/octo-feather-realcase, rule files: docs/specs/gh1614-merge/gh1614-merge.spec.html, docs/specs/gh1614-merge/gh1614-merge.status.json; NOT told: none; told: gh8 zt2:p1; already told: none; not woken: none; gone: director to resume or archive: none
+step 8 teardown: ok: spec PR gh1614-merge: record archived to $DIR/rec2/mn/xdg/octo-feather/spec-prs/archive/gh1614-merge-91.toml; no lane worktree, branch or space torn down (spec/gh1614-merge and its worktree are the director's); no supervisor named in it
+director told (w9:p99): spec PR gh1614-merge merged: PR #91 merged as deee5611fca8; post-merge step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 coverage map skipped; step 6 stale agents ok; step 7 tell supervisors ok; step 8 teardown ok | done: skipped: a spec PR has no parent issue | main CI: 1 push run on deee5611fca8 concluded success: check https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/48043595261 | kit refresh: kit install unchanged: PR in 0xTomDaniel/octo-feather-realcase, install is 0xTomDaniel/octo-feather | tell supervisors: merge deee5611fca8 of 0xTomDaniel/octo-feather-realcase, rule files: docs/specs/gh1614-merge/gh1614-merge.spec.html, docs/specs/gh1614-merge/gh1614-merge.status.json; NOT told: none; told: gh8 zt2:p1; already told: none; not woken: none; gone: director to resume or archive: none | teardown: spec PR gh1614-merge: record archived to $DIR/rec2/mn/xdg/octo-feather/spec-prs/archive/gh1614-merge-91.toml; no lane worktree, branch or space torn down (spec/gh1614-merge and its worktree are the director's); no supervisor named in it
+post-merge spec-gh1614-merge PR #91: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 coverage map skipped; step 6 stale agents ok; step 7 tell supervisors ok; step 8 teardown ok
+allowed: PR #91 at f22674cce382 on the director's relay of that head, its merge ask (Tier: 1; Waits for: the director's order (PR #44: its head conflicts with this head in docs/specs/gh275-demo.spec.html))
+$ scripts/octo-feather-lane digest 2026-12-08 --repo 0xTomDaniel/octo-feather-realcase  # digest, exit 0
+Merge digest 2026-12-08 (0xTomDaniel/octo-feather-realcase, merged in [2026-12-08 00:00Z, 2026-12-09 00:00Z)): 1 merged
+
+#91 spec: gh1614-merge (tier 1, merged 10:49Z, on the director's relay 2026-12-08T10:49:06Z) https://github.com/0xTomDaniel/octo-feather-realcase/pull/91
+
+Prior criteria on the default branch (0xTomDaniel/octo-feather-realcase, docs/specs/*.status.json; neither owed nor proven):
+  gh1491-prior-a: 2 prior
+  gh1491-prior-b: 1 prior
+  total: 3 prior in 2 of 6 specs
+
+sha256 c141318adf3e

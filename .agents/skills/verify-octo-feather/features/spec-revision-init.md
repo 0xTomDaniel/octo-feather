@@ -22,7 +22,7 @@ Drive criterion: `issue-lifecycle#acceptance-revision-invalid`
 
 ## How to get to it (user POV)
 
-- The director, in the Spec PR step (`agents/director.md`), runs `octo-feather-spec-status init docs/specs/<slug>.spec.html <commit>` at the accepted commit. What init does over an existing status file: issue-lifecycle spec `#spec-status-file`; when it refuses: `octo-feather-spec-status` usage, the `init` paragraph.
+- The shaper's `octo-feather-spec-pr` (the `github-pr` skill, Spec PR) runs `octo-feather-spec-status init docs/specs/<slug>.spec.html <commit>` at the accepted commit (its `--help`, status). What init does over an existing status file: issue-lifecycle spec `#spec-status-file`; when it refuses: `octo-feather-spec-status` usage, the `init` paragraph.
 
 ## Driving it with verify-octo-feather
 

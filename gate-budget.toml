@@ -8,6 +8,12 @@ trend_runs = 5
 # it fails the gate when changed (octo-feather-gate changed), else is reported only (#1182; tests/gate/conftest.py);
 # provisional, from the CPU stability measurement in PR #605's Validation section.
 test_cpu_seconds = 10
+# [test_cpu_seconds_for]: a named test's own CPU budget in test_cpu_seconds' place (tests/gate/conftest.py), table
+# last below. check-gate-free.sh: owner ruling "a, budget for now" (#1612, issuecomment-7869984601; #1828): most of its
+# CPU is the justfile's per-run evaluation (guard backtick, caller_path mise calls) that #221's just pin bump (lazy
+# evaluation) removes. Measured alone on the factory's 8-vCPU box: 10.1 and 11.6 s (lane gh1612), 9.6, 8.7 and 9.3 s
+# (2026-12-21); 15.7 s once under a full gate, where a changed item over its budget is measured again alone. 13: the
+# worst alone reading plus about 12%. Goes when #221 lands.
 # heavy_items, heavy_slots, eval_slots: the box's run slots (#668), what each means: octo-feather-slot --help.
 heavy_items = 30
 # fast_workers: the fast tier's worker count (what it means: quality #recipes-static-first, #1210;
@@ -104,3 +110,5 @@ worker = 637224960
 supervisor = 1862164480
 director = 725411840
 shaper = 353029120
+[test_cpu_seconds_for]
+"tests/gate/test_gate.py::test_script[tests/check-gate-free.sh]" = 13

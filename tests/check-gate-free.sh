@@ -13,13 +13,13 @@ shopt -u patsub_replacement 2>/dev/null || true  # bash 5.2: a literal & in ${x/
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 J="$(command -v just)"
 t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.bin" "$t.pi"' EXIT
-(cd "$kit" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$t"
+(cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t"
 g() { git -C "$t" -c user.name=t -c user.email=t@t "$@"; }
 g init -q; g add -A; g commit -qm base
 orig="$(cat "$t/justfile")"; checkline="$(grep '^check:' "$t/justfile")"
 msg='just check stays deterministic and free'
 # Ordinary runs (outside a check run, so not under this test's own) are unaffected: qa runs (its --help, no case), qc resolves (dry run, no judge).
-# Every just run evaluates the guard first, so these also show the clean copy passes it (allow's check-dashes, a gate recipe, runs green).
+# Every just run evaluates the guard first, so these also show the clean copy passes it (allow's check-lane-dispatch, a gate recipe, runs green).
 set +e; out="$(cd "$t" && env -u OCTO_FEATHER_CHECK_RUN just qa --help 2>&1)"; rc=$?; set -e
 [[ "$rc" == 0 ]] && grep -qF 'octo-feather-qa [--suite NAME]' <<<"$out" || { echo "check-gate-free test: plain just qa changed" >&2; echo "$out" >&2; exit 1; }
 out="$(cd "$t" && just --dry-run qc x 1 a 2>&1)" && grep -qF 'octo-feather-qc' <<<"$out" || { echo "check-gate-free test: plain just qc blocked" >&2; echo "$out" >&2; exit 1; }
@@ -37,7 +37,7 @@ expect() {
 # allow EXTRA: appending EXTRA (wired into check) keeps the guard green.
 allow() {
   plant "${checkline/check:/check: check-zz}" "$1"
-  set +e; out="$(cd "$t" && just check-dashes 2>&1)"; rc=$?; set -e
+  set +e; out="$(cd "$t" && just check-lane-dispatch 2>&1)"; rc=$?; set -e
   printf '%s\n' "$orig" > "$t/justfile"
   [[ "$rc" == 0 ]] || { echo "check-gate-free test: harmless recipe failed: $1" >&2; echo "$out" >&2; exit 1; }
 }
@@ -57,7 +57,7 @@ allow $'check-zz: helper-zz\nhelper-zz:\n    echo QAZ'
 # From another working directory (backticks run there; the guard is the published command on PATH).
 w="$t.bin"; mkdir -p "$w"
 out="$(cd "$w" && PATH="$t/scripts:$PATH" just --justfile "$t/justfile" --working-directory "$w" --dry-run qc x 1 a 2>&1)" \
-  && out="$(cd "$w" && PATH="$t/scripts:$PATH" just --justfile "$t/justfile" --working-directory "$w" check-dashes 2>&1)" \
+  && out="$(cd "$w" && PATH="$t/scripts:$PATH" just --justfile "$t/justfile" --working-directory "$w" check-lane-dispatch 2>&1)" \
   || { echo "check-gate-free test: clean justfile failed from another working directory" >&2; echo "$out" >&2; exit 1; }
 plant "${c/check:/check: qa}" ""
 set +e; out="$(cd "$w" && PATH="$t/scripts:$PATH" CHECK_GATE_FREE_TEST_COPY=1 just --justfile "$t/justfile" --working-directory "$w" check 2>&1)"; rc=$?; set -e

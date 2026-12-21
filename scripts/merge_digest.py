@@ -53,7 +53,7 @@ import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
 from kit_env import kit_python
-from lane_cli import Refuse, director_only, state_dir
+from lane_cli import Refuse, SpecPrs, director_only, state_dir
 from merge_ask import SEVERE, VALIDATE
 from tracker_calls import KIT, gh, tracker
 
@@ -80,7 +80,8 @@ what, why, evidence, role, ruling, and denied when the owner denied it) and each
 behaviour-neutral opt-out (its commit and reason); a tier 3 in one line, `... (tier 3, merged
 HH:MMZ): owner approved, merged on the owner's answer merge, ask <id> <url>` (`on the
 director's relay <at>` for a tier 3 merged on a relay, before the merge read the owner's
-answer). A PR with no recorded ask
+answer); a spec PR merged on the owner's Accept of every page (octo-feather-spec-pr) in one line,
+`#<n> <title> (tier spec, owner accepted, merged HH:MMZ) <url>`. A PR with no recorded ask
 (merged before the merge recorded one, outside `merge`, or its record replaced by a later merge
 of the lane) prints `#<n> <title> (tier not recorded: <why>) <url>, merge <sha>`: never a tier,
 and the merge ask check is never rerun for it. A merge a post-merge record holds for DAY (its step 1
@@ -109,7 +110,9 @@ which no sent `digest` line of the director log ($(octo-feather-state)/director.
 names, counted from the oldest day a sent line names, or with none at all from the first day a
 record carries an ask, never all history. With --repo, only records whose lane record
 (lanes/<lane>.toml, or lanes/archive/) names that `repository` or none, and sent lines of that
-repo or null. No gh call: `merge` and `start` run this due check (one function, `due`). Known
+repo or null (a spec PR's merge, record spec-<slug>: its spec PR record's `repository`, as
+lane_cli.SpecPrs named finds it, #1614).
+No gh call: `merge` and `start` run this due check (one function, `due`). Known
 limit: a record's day is when step 1 recorded the merge, seconds after GitHub's mergedAt, so a
 merge in the last seconds of a day counts on the next; and a lane's record is replaced by its
 next merge.
@@ -615,7 +618,7 @@ def _held(
     step 1 recorded its merge ok, with that UTC day (HELP: the due days, and the merges a digest
     reads by number)."""
     lanes = state / "lanes"
-    mine = [r for r in recs if repo is None or _lane_repo(lanes, r.lane) in (repo, None)]
+    mine = [r for r in recs if repo is None or _lane_repo(lanes, r.lane, r.pr, err) in (repo, None)]
     return [(r, d) for r in mine if (d := _merged_day(r, state, err))]
 
 
@@ -655,15 +658,18 @@ def _sent_days(state: Path, repo: str | None, err: type[Exception]) -> set[dt.da
     return out
 
 
-def _lane_repo(lanes: Path, lane: str) -> str | None:
-    """The `repository` lane LANE's record names (open or archived); None when none does."""
+def _lane_repo(lanes: Path, lane: str, pr: int, err: type[Exception]) -> str | None:
+    """The `repository` lane LANE's record names (open or archived); with no lane record, the
+    repository of spec PR PR's record when LANE is its name, spec-<slug> (open or archived,
+    lane_cli.SpecPrs named; #1614); None when none does."""
     for p in (lanes / f"{lane}.toml", lanes / "archive" / f"{lane}.toml"):
         try:
             v = tomllib.loads(p.read_text(encoding="utf-8")).get("repository")
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
             continue
         return v if isinstance(v, str) and v else None
-    return None
+    spec = SpecPrs(lanes.parent, err).named(lane, pr)
+    return spec.repository if spec else None
 
 
 def _args(args: list[str], err: type[Exception]) -> tuple[dt.date | None, str | None]:
@@ -790,7 +796,7 @@ def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
             *told,
         ]
     line = f"#{p.number} {p.title} (tier {n}, merged {hhmm}{', ' + how if how else ''}) {p.url}"
-    if n == "1":
+    if n == "1" or a.allowed == "accepted":  # a spec PR's merge: one line, as tier 1's (HELP)
         return [line, *told]
     out = [line, f"  merged {p.at:%Y-%m-%dT%H:%M:%SZ}, head {p.head}, merge {p.merge}"]
     out += [f"  {t}" for t in a.tier]

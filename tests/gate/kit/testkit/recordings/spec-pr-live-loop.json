@@ -1,0 +1,314 @@
+[
+ {
+  "request": "pr list --state open --limit 1000 --json number,headRefName,files",
+  "out": "[{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/screen.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/screen.status.json\",\"additions\":5,\"deletions\":2,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1478-1483-ruled\",\"number\":75},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/screen.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/screen.status.json\",\"additions\":5,\"deletions\":2,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1478-1483-interface\",\"number\":74},{\"files\":[{\"path\":\"realcase/app/greet.py\",\"additions\":4,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"realcase/app/test_greet.sh\",\"additions\":2,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1459-promote-demo\",\"number\":65},{\"files\":[{\"path\":\"docs/specs/gh275-demo.spec.html\",\"additions\":2,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/gh275-demo.status.json\",\"additions\":5,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"spec/gh275-demo-rev\",\"number\":58},{\"files\":[{\"path\":\"docs/specs/.style/spec.css\",\"additions\":482,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/gh275-demo.spec.html\",\"additions\":36,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh275-other\",\"number\":44},{\"files\":[{\"path\":\"check.py\",\"additions\":6,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1285-declaration\",\"number\":43},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":0,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-drop\",\"number\":42},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1266-other2\",\"number\":41},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":4,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-refuse\",\"number\":29},{\"files\":[{\"path\":\"CODEOWNERS\",\"additions\":33,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"discovery/aws/ec2.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remote/client.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remote/otlptranslator/helper.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remotewrite.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"tsdb/agent/db.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"tsdb/head.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"web/ui/module/index.ts\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1260-real\",\"number\":28},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":2,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-owner\",\"number\":27},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-denied\",\"number\":26},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-unconfirmed\",\"number\":25},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-ruled\",\"number\":24},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-weakens\",\"number\":23},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-adds\",\"number\":22},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-clarify\",\"number\":21},{\"files\":[{\"path\":\"agents/demo-a.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"agents/demo-b.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-demo\",\"number\":19},{\"files\":[{\"path\":\"lib.py\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-decision\",\"number\":18},{\"files\":[{\"path\":\"agents/uncleared.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-uncleared\",\"number\":17},{\"files\":[{\"path\":\"agents/cleared.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-cleared\",\"number\":16},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1257-other\",\"number\":3},{\"files\":[{\"path\":\"docs/specs/demo2.spec.html\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/demo2.status.json\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1257-spec\",\"number\":2},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1257-tier\",\"number\":1}]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr list --state open --limit 1000 --json number,headRefName,files",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "repo view --json nameWithOwner --jq .nameWithOwner",
+  "out": "0xTomDaniel/octo-feather-realcase\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh repo view --json nameWithOwner --jq .nameWithOwner",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "pr list --head spec/live-loop --state open --json number,url,headRefOid,body,isDraft",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr list --head spec/live-loop --state open --json number,url,headRefOid,body,isDraft",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "pr create --base live-loop-base --head spec/live-loop --title spec: live-loop --body-file \"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/mockups.spec.html, commit 220e6147c924029bded087fee26c104b62c8f7da.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p01.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p02.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p03.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p04.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p05.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p06.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p07.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p08.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p09.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p10.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p11.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p12.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p13.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p14.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p15.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p16.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p17.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p18.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p19.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nCriteria: mockups: 2 new and 0 changed planned (acceptance-mock-one, acceptance-mock-commit); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p01: 1 new and 0 changed planned (acceptance-p00); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p02: 1 new and 0 changed planned (acceptance-p01); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p03: 1 new and 0 changed planned (acceptance-p02); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p04: 1 new and 0 changed planned (acceptance-p03); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p05: 1 new and 0 changed planned (acceptance-p04); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p06: 1 new and 0 changed planned (acceptance-p05); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p07: 1 new and 0 changed planned (acceptance-p06); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p08: 1 new and 0 changed planned (acceptance-p07); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p09: 1 new and 0 changed planned (acceptance-p08); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p10: 1 new and 0 changed planned (acceptance-p09); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p11: 1 new and 0 changed planned (acceptance-p10); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p12: 1 new and 0 changed planned (acceptance-p11); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p13: 1 new and 0 changed planned (acceptance-p12); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p14: 1 new and 0 changed planned (acceptance-p13); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p15: 1 new and 0 changed planned (acceptance-p14); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p16: 1 new and 0 changed planned (acceptance-p15); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p17: 1 new and 0 changed planned (acceptance-p16); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p18: 1 new and 0 changed planned (acceptance-p17); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p19: 1 new and 0 changed planned (acceptance-p18); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCommit 2880a8ef8be84c785aa8b815df70fbe2e351535f after the acceptance at 220e6147c924029bded087fee26c104b62c8f7da, no page's own, changes tests/test_directions.sh; every page stays as accepted.\\nCommit 166a9e0f343a4b9855238115b74aeaefc561d52a after the acceptance at 220e6147c924029bded087fee26c104b62c8f7da, no page's own, changes skills/live-loop/SKILL.md; every page stays as accepted.\\nOpen PRs on the same specs: none.\\n\\nBuild notes (the shaper's, not spec text): the live-loop fixture of #1613.\\n\"",
+  "out": "https://github.com/0xTomDaniel/octo-feather-realcase/pull/90\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr create --base live-loop-base --head spec/live-loop --title spec: live-loop --body-file \"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/mockups.spec.html, commit 220e6147c924029bded087fee26c104b62c8f7da.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p01.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p02.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p03.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p04.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p05.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p06.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p07.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p08.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p09.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p10.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p11.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p12.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p13.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p14.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p15.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p16.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p17.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p18.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p19.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nCriteria: mockups: 2 new and 0 changed planned (acceptance-mock-one, acceptance-mock-commit); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p01: 1 new and 0 changed planned (acceptance-p00); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p02: 1 new and 0 changed planned (acceptance-p01); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p03: 1 new and 0 changed planned (acceptance-p02); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p04: 1 new and 0 changed planned (acceptance-p03); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p05: 1 new and 0 changed planned (acceptance-p04); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p06: 1 new and 0 changed planned (acceptance-p05); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p07: 1 new and 0 changed planned (acceptance-p06); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p08: 1 new and 0 changed planned (acceptance-p07); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p09: 1 new and 0 changed planned (acceptance-p08); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p10: 1 new and 0 changed planned (acceptance-p09); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p11: 1 new and 0 changed planned (acceptance-p10); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p12: 1 new and 0 changed planned (acceptance-p11); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p13: 1 new and 0 changed planned (acceptance-p12); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p14: 1 new and 0 changed planned (acceptance-p13); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p15: 1 new and 0 changed planned (acceptance-p14); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p16: 1 new and 0 changed planned (acceptance-p15); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p17: 1 new and 0 changed planned (acceptance-p16); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p18: 1 new and 0 changed planned (acceptance-p17); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p19: 1 new and 0 changed planned (acceptance-p18); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCommit 2880a8ef8be84c785aa8b815df70fbe2e351535f after the acceptance at 220e6147c924029bded087fee26c104b62c8f7da, no page's own, changes tests/test_directions.sh; every page stays as accepted.\\nCommit 166a9e0f343a4b9855238115b74aeaefc561d52a after the acceptance at 220e6147c924029bded087fee26c104b62c8f7da, no page's own, changes skills/live-loop/SKILL.md; every page stays as accepted.\\nOpen PRs on the same specs: none.\\n\\nBuild notes (the shaper's, not spec text): the live-loop fixture of #1613.\\n\"",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "pr view https://github.com/0xTomDaniel/octo-feather-realcase/pull/90 --json number,url,headRefOid,body,isDraft,state",
+  "out": "{\"body\":\"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/mockups.spec.html, commit 220e6147c924029bded087fee26c104b62c8f7da.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p01.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p02.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p03.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p04.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p05.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p06.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p07.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p08.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p09.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p10.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p11.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p12.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p13.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p14.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p15.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p16.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p17.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p18.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nSpec acceptance: owner \\\"Accept spec\\\" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p19.spec.html, commit 3bfa84049cf3708a903b3353c3a69d95deaceb82.\\nCriteria: mockups: 2 new and 0 changed planned (acceptance-mock-one, acceptance-mock-commit); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p01: 1 new and 0 changed planned (acceptance-p00); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p02: 1 new and 0 changed planned (acceptance-p01); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p03: 1 new and 0 changed planned (acceptance-p02); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p04: 1 new and 0 changed planned (acceptance-p03); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p05: 1 new and 0 changed planned (acceptance-p04); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p06: 1 new and 0 changed planned (acceptance-p05); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p07: 1 new and 0 changed planned (acceptance-p06); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p08: 1 new and 0 changed planned (acceptance-p07); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p09: 1 new and 0 changed planned (acceptance-p08); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p10: 1 new and 0 changed planned (acceptance-p09); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p11: 1 new and 0 changed planned (acceptance-p10); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p12: 1 new and 0 changed planned (acceptance-p11); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p13: 1 new and 0 changed planned (acceptance-p12); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p14: 1 new and 0 changed planned (acceptance-p13); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p15: 1 new and 0 changed planned (acceptance-p14); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p16: 1 new and 0 changed planned (acceptance-p15); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p17: 1 new and 0 changed planned (acceptance-p16); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p18: 1 new and 0 changed planned (acceptance-p17); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCriteria: p19: 1 new and 0 changed planned (acceptance-p18); 0 prior; 0 existing rows kept as they were (0 built); removed: none.\\nCommit 2880a8ef8be84c785aa8b815df70fbe2e351535f after the acceptance at 220e6147c924029bded087fee26c104b62c8f7da, no page's own, changes tests/test_directions.sh; every page stays as accepted.\\nCommit 166a9e0f343a4b9855238115b74aeaefc561d52a after the acceptance at 220e6147c924029bded087fee26c104b62c8f7da, no page's own, changes skills/live-loop/SKILL.md; every page stays as accepted.\\nOpen PRs on the same specs: none.\\n\\nBuild notes (the shaper's, not spec text): the live-loop fixture of #1613.\\n\",\"headRefOid\":\"24ebf9cfa4740f6053256398df5ef562cac601cb\",\"isDraft\":false,\"number\":90,\"state\":\"OPEN\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/90\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr view https://github.com/0xTomDaniel/octo-feather-realcase/pull/90 --json number,url,headRefOid,body,isDraft,state",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "api repos/{owner}/{repo}/actions/workflows",
+  "out": "{\"total_count\":1,\"workflows\":[{\"id\":429588590,\"node_id\":\"W_kwDOV6oJUc4ZmwBu\",\"name\":\"check\",\"path\":\".github/workflows/check.yml\",\"state\":\"active\",\"created_at\":\"2026-11-24T21:38:12.000Z\",\"updated_at\":\"2026-11-24T21:47:43.000Z\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/actions/workflows/429588590\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/blob/main/.github/workflows/check.yml\",\"badge_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/workflows/check/badge.svg\"}]}",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh api repos/{owner}/{repo}/actions/workflows",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 24ebf9cfa4740f6053256398df5ef562cac601cb --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-08",
+   "caller": "implementer gh1612-1613, evidence/gh1612-pages/record-live-loop-pr: octo-feather-spec-pr on the live-loop fixture, 2026-12-08T07:59:04.468268+00:00"
+  }
+ }
+]

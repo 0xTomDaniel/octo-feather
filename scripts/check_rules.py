@@ -44,6 +44,33 @@ Interface:
         the err line `check-refs: PATH: binary file matches` after its lines: a finding in every
         scan, a retired word refused by name whatever the file's bytes (#1117). No finding: the
         out line `refs: ok (N files)`, N the files of scan 5, code 0.
+    check_anchors(root, tracked) -> Report
+        Every spec anchor the kit cites still exists (issue-lifecycle #gates-merge, the owner's
+        spec check 4; #1827): exact, it reads the citations and the anchors, no judgment. Kit-only:
+        it reads the kit's own citation forms in the kit's own files; a target cites no spec so.
+        Anchors: each docs/specs/<slug>.spec.html's data-anchor elements (spec_anchors.anchors);
+        docs/specs/index.spec.html's `./<slug>.spec.html#<anchor>` links map a bare anchor to its
+        spec. Citations, in TRACKED files of agents/*.md, scripts/ and the Skillfile's `local`
+        skill dirs (never a vendored skill: upstream text): `[<slug> ]spec [<slug> ]#<anchor>`
+        (the anchor in backticks or not), `<slug> #<anchor>`, `<slug>#<anchor>` and
+        `[...]<slug>.spec.html#<anchor>`, each followed by a list (`, #<anchor>`, ` and
+        #<anchor>`, ` or #<anchor>`, backticks or not) citing each listed anchor in the same spec;
+        in each spec, its <a> links `href="#<anchor>"` (its own) and
+        `href="./<slug>.spec.html#<anchor>"`, read by the kit's HTML reader
+        (spec_anchors.links: either quote, none in a comment).
+        <slug> a spec's file name; an anchor a lowercase word and dashes, so `#<anchor>` in help
+        text is no citation. A citation naming its spec resolves when that spec holds the anchor;
+        a bare one, when the index maps it to a spec holding it, or, unmapped, when any spec does.
+        Each unresolved one an out line `path:n: <citation>: <why>` (why: `no anchor <a> in
+        <slug>.spec.html`, `no spec <slug>.spec.html`, `no spec holds #<a>`), then the err line
+        asking for the fix, code 1. A file in scope that cannot be read as UTF-8: an err line
+        naming it, code 1 (fail closed). Else the out line `anchors: ok (N citations in M files)`,
+        code 0. ROOT with no docs/specs/index.spec.html: the out line `anchors: does not apply:
+        no docs/specs/index.spec.html`, code 0. Hand-written: lychee 0.24.2 (Apache-2.0 OR MIT,
+        the maintained link checker with fragment checks) checks URL links' fragments against
+        ids and headings, never prose citations (`spec #<anchor>`, `<slug>#<anchor>`) nor Spec
+        Chat's data-anchor attributes and the index's map; the anchors are read by the kit's one
+        reader, scripts/spec_anchors.py.
     check_home_paths(root, tracked) -> Report
         No absolute home path (/home/<user>/ or /Users/<user>/; #237, owner rulings 2026-10-27
         and 2026-11-19: paths that resolve on any box) in a tracked file, outside its exemptions,
@@ -81,6 +108,7 @@ Interface:
 __all__ = [
     "Report",
     "Stream",
+    "check_anchors",
     "check_dashes",
     "check_home_paths",
     "check_lane_dispatch",
@@ -312,6 +340,109 @@ HOME_PATHS_FIX = (
     b" state, <worktree>/... for a kit clone or worktree, ~/... for any other home path"
     b" (evidence/gh237/generalize_paths.py rewrites them)"
 )
+
+
+ANCHOR = r"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"
+ANCHORS_FIX = (
+    b"check-anchors: each citation above names an anchor its spec does not hold; cite one it"
+    b" holds, or keep the anchor in the spec (a spec call), then rerun"
+)
+
+
+def check_anchors(root: Path, tracked: Sequence[str]) -> Report:
+    """Every spec anchor the kit cites still exists (the module docstring)."""
+    from spec_anchors import anchors, links  # noqa: PLC0415  # the kit's one reader of a spec
+
+    if not (root / "docs" / "specs" / "index.spec.html").is_file():
+        return Report((("out", b"anchors: does not apply: no docs/specs/index.spec.html"),), 0)
+    pages = [p for p in tracked if re.fullmatch(r"docs/specs/[a-z0-9-]+\.spec\.html", p)]
+    texts = {p: read(root / p) for p in [*pages, *_cited_in(root, tracked)]}
+    lines: list[tuple[Stream, bytes]] = [
+        ("err", f"check-anchors: cannot read {p} ({e}): fix it".encode())
+        for p, e in texts.items()
+        if isinstance(e, OSError)
+    ]
+    text = {p: b.decode("utf-8", "replace") for p, b in texts.items() if isinstance(b, bytes)}
+    held = {_slug(p): set(anchors(text[p])) for p in pages if p in text}
+    index = text.get("docs/specs/index.spec.html", "")
+    mapped = {k.anchor: k.spec for k in links(index) if k.spec}
+    n = 0
+    for path, body in text.items():
+        if path in pages:
+            own = _slug(path)
+            found = [(k.line, f'href="{k.href}"', k.spec or own, k.anchor) for k in links(body)]
+        else:
+            found = list(_citations(body, held))
+        for at, cited, named, a in found:
+            n += 1
+            if why := _unresolved(named, a, held, mapped):
+                lines.append(("out", f"{path}:{at}: {cited}: {why}".encode()))
+    if any(s == "out" for s, _ in lines):
+        lines.append(("err", ANCHORS_FIX))
+    if not lines:
+        lines.append(("out", f"anchors: ok ({n} citations in {len(text)} files)".encode()))
+    return Report(tuple(lines), 1 if lines[-1][0] == "err" else 0)
+
+
+def _slug(page: str) -> str:
+    return Path(page).name.removesuffix(".spec.html")
+
+
+def _citations(body: str, held: dict[str, set[str]]) -> Iterator[tuple[int, str, str | None, str]]:
+    """Each citation in BODY, a role's, local skill's or script's text (check_anchors' forms): its
+    line, its text, the spec it names (None: bare) and its anchor. A list after a citation,
+    `` `#a`, `#b` `` or `#a and #b`, cites each of its anchors in the same spec; an anchor cited
+    by two forms at once counts once."""
+    slug = "|".join(sorted(held, key=len, reverse=True)) or "(?!)"
+    forms = (
+        re.compile(rf"(?:\b({slug}) )?\bspec (?:({slug}) )?`?#{ANCHOR}"),
+        re.compile(rf"(?<![\w./-])({slug}) `?#{ANCHOR}"),
+        re.compile(rf"(?<![\w./-])({slug})#{ANCHOR}"),
+        re.compile(rf"([a-z0-9-]+)\.spec\.html#{ANCHOR}"),
+    )
+    more = re.compile(rf"`?(?:,| and| or) `?#{ANCHOR}")
+    seen: set[int] = set()
+    for f in forms:
+        for m in f.finditer(body):
+            named = next((g for g in m.groups()[:-1] if g), None)
+            found = [(m.start(len(m.groups())), m.group(0), m.groups()[-1])]
+            end = m.end()
+            while n := more.match(body, end):
+                found.append((n.start(1), n.group(0).lstrip("`, "), n.group(1)))
+                end = n.end()
+            for at, cited, a in found:
+                if at not in seen:
+                    seen.add(at)
+                    yield body.count("\n", 0, at) + 1, cited, named, a
+
+
+def _unresolved(
+    named: str | None, a: str, held: dict[str, set[str]], mapped: dict[str, str]
+) -> str:
+    """Why anchor A, cited in spec NAMED (None: bare), resolves to no data-anchor; "" when it
+    resolves (check_anchors' rule)."""
+    spec = named or mapped.get(a)
+    if spec is None:
+        return "" if any(a in h for h in held.values()) else f"no spec holds #{a}"
+    if spec not in held:
+        return f"no spec {spec}.spec.html"
+    return "" if a in held[spec] else f"no anchor {a} in {spec}.spec.html"
+
+
+LOCAL = re.compile(r"local\s+\S+\s+\S+\s+(\S+)")  # a Skillfile `local` entry: its skill dir
+
+
+def _cited_in(root: Path, tracked: Sequence[str]) -> list[str]:
+    """The tracked files whose citations check_anchors reads: agents/*.md, scripts/ and the
+    Skillfile's `local` skill dirs."""
+    skillfile = root / "Skillfile"
+    text = skillfile.read_text(encoding="utf-8") if skillfile.is_file() else ""
+    local = tuple(f"{m.group(1)}/" for m in map(LOCAL.match, text.splitlines()) if m)
+    return [
+        p
+        for p in tracked
+        if re.fullmatch(r"agents/[^/]+\.md", p) or p.startswith(("scripts/", *local))
+    ]
 
 
 def check_home_paths(root: Path, tracked: Sequence[str]) -> Report:
