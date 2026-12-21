@@ -409,8 +409,7 @@ FIX = {
         f'{OFF} = "2026-12-13T12:00:00Z"',
     ),
     POINTS: (
-        "is no table of compaction points (a model's vendor/id = a whole number of tokens, 1 or"
-        " more)",
+        "is no table of compaction points (vendor/id = a whole number of tokens, 1 or more)",
         f'[{POINTS}] "anthropic/claude-opus-5-5" = 367000',
     ),
 }

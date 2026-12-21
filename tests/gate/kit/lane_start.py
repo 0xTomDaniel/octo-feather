@@ -1398,7 +1398,8 @@ def settings_bad(s: Scratch) -> None:
             "lane_limt = 12\n",
             (
                 f"refused (settings): {f}: unknown setting 'lane_limt'; nothing made: remove it or"
-                f" correct its name (usage_reserve, lane_limit, usage_brake_off_until), {keys}"
+                " correct its name (usage_reserve, lane_limit, usage_brake_off_until,"
+                f" compaction_points), {keys}"
             ),
         ),
         ("lane_limit = \n", f"refused (settings): {f} is no TOML settings file (TOMLDecodeError: "),
