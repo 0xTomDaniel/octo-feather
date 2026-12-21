@@ -33,7 +33,7 @@ Who runs it, its steps, the spec checks, the merge, the routine and the notice: 
 
 ## How to get to it (user POV)
 
-- Who runs it and when: issue-lifecycle `#gates-merge`. In the shaping worktree `spec/<slug>`: `octo-feather-spec-pr [SPEC...] [--notes notes.md]`; a refusal names its fix, then the same command again.
+- Who runs it and when: issue-lifecycle `#gates-merge`; how: the `github-pr` skill, Spec PR.
 - The owner reads the notice in the inbox (`octo-feather-inbox`); the director reads `octo-feather-lane digest`.
 
 ## Driving it with verify-octo-feather

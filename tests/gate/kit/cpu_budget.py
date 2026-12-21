@@ -1,19 +1,19 @@
 """The per-test CPU budget fails the gate on a changed integration test (quality
 #acceptance-test-cpu-budget; #1182, #687): `just fast` in a git copy of the kit with its own tests
 left out, its gate-budget.toml's test_cpu_seconds 0.1, and one item, heavy.sh, whose child burns
-0.2 s of CPU, committed on main, the default branch a change is judged against. The static checks
+0.2 s of CPU, committed on main, the default branch a change is judged against; its
+[test_cpu_seconds_for] gives exempt.sh 5 s, the kit's own entries kept. The static checks
 are cut to one with just's own override (`just --set GATE_RECIPES check-dashes`). changed: new.sh
 added, burning the same, just fast fails naming new.sh, its CPU seconds, those of its run alone
-again and the budget, and names heavy.sh, unchanged, report-only. passes: one just fast with the
+again and the budget, and names heavy.sh, unchanged, report-only; exempt.sh, added beside it
+burning the same, is named with its own budget, never over it. passes: one just fast with the
 same new.sh marked e2e (`# gate: e2e`), skipped and never named over the budget; once.sh, added,
 burning only its first time (a scratch file it removes), named over once with both CPU times;
 heavy.sh report-only; the run passes. e2e: the same new.sh marked e2e, run (`just test NODE`), over
 the budget: passes, shown as e2e, never named over it. One nested gate run per item, so each
 stays within the kit's own budget; the copy prepared once per gate run (Scratch.prepare, billed to
 its own line). The demo's revert (new.sh removed, just fast passes) is the passes item's unchanged
-over-budget test in a passing run. named: gate-budget.toml's [test_cpu_seconds_for] gives new.sh
-5 s, committed; new.sh and other.sh added, burning the same: just fast fails on other.sh alone,
-names new.sh's budget, never new.sh over it."""
+over-budget test in a passing run."""
 
 from __future__ import annotations
 
@@ -21,7 +21,9 @@ import re
 import subprocess
 from typing import TYPE_CHECKING
 
+import tomlkit
 from testkit import ROOT, Ran, Scratch, main, pnpm_store, tool_homes
+from tomlkit.items import Table
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -50,12 +52,12 @@ def script(k: Path, name: str, head: str = "", *, once: bool = False) -> None:
 
 
 def build(s: Scratch) -> None:
-    """The kit's files (tracked, and new ones git would track) but its tests, with heavy.sh and a
-    0.1 s budget, committed in a repo of its own at S/kit, with a copy of the kit's installed
-    node_modules (ignored by its git), so the copy's nested gate finds them current. A real copy,
-    never a link: the nested check-tests runs pnpm install in the copy, which writes in place, and
-    with CI set reinstalls a node_modules it judges not its own, through a link the kit's own (the
-    qc sandbox's srt gone for every concurrent item; CI red on 94953f6b)."""
+    """The kit's files (tracked, and new ones git would track) but its tests, with heavy.sh, a
+    0.1 s budget and exempt.sh's 5 s, committed in a repo of its own at S/kit, with a copy of the
+    kit's installed node_modules (ignored by its git), so the copy's nested gate finds them current.
+    A real copy, never a link: the nested check-tests runs pnpm install in the copy, which writes in
+    place, and with CI set reinstalls a node_modules it judges not its own, through a link the kit's
+    own (the qc sandbox's srt gone for every concurrent item; CI red on 94953f6b)."""
     k = s.root / "kit"
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],  # noqa: S607
@@ -73,10 +75,14 @@ def build(s: Scratch) -> None:
         check=True,
     )
     subprocess.run(["tar", "-xf", "-", "-C", str(k)], input=tar.stdout, check=True)  # noqa: S607
-    budget = (k / "gate-budget.toml").read_text()
-    (k / "gate-budget.toml").write_text(
-        re.sub(r"(?m)^test_cpu_seconds = .*$", "test_cpu_seconds = 0.1", budget)
-    )
+    budget = tomlkit.parse((k / "gate-budget.toml").read_text())
+    budget["test_cpu_seconds"] = 0.1
+    if "test_cpu_seconds_for" not in budget:
+        budget["test_cpu_seconds_for"] = tomlkit.table()
+    named = budget["test_cpu_seconds_for"]
+    assert isinstance(named, Table), named
+    named[item("exempt")] = 5
+    (k / "gate-budget.toml").write_text(tomlkit.dumps(budget))
     script(k, "heavy")
     if (ROOT / "node_modules").is_dir():  # a real copy, never a link: below
         subprocess.run(["cp", "-a", str(ROOT / "node_modules"), str(k)], check=True)  # noqa: S607
@@ -134,14 +140,19 @@ def over(out: str, name: str, verdict: str) -> tuple[float, float | None]:
 
 def changed(s: Scratch) -> None:
     """Changed and over, alone again too: fails, both CPU times named; unchanged and over:
-    reported only."""
+    reported only; changed and under its own [test_cpu_seconds_for] budget: named with it, never
+    over."""
     k = kit_copy(s)
     script(k, "new")
+    script(k, "exempt")
     out = gate(s, k, "fast", want=1).out
     _, again = over(out, "new", "changed, over twice: the gate fails")
     assert again is not None, out
     assert 0.18 <= again < 3, out
     assert over(out, "heavy", "report-only")[1] is None, out
+    applies = f"cpu budget: 5s for {item('exempt')} (gate-budget.toml test_cpu_seconds_for)"
+    assert applies in out.splitlines(), out
+    assert f"OVER CPU BUDGET: {item('exempt')}" not in out, out
     assert f"{LINE} 3 over, 1 changed over twice, FAIL" in out, out
 
 
@@ -180,23 +191,5 @@ def e2e(s: Scratch) -> None:
     assert f"{LINE} 0 over, report-only" in out, out
 
 
-def named(s: Scratch) -> None:
-    """A [test_cpu_seconds_for] entry is its named test's budget, and no other's."""
-    k = kit_copy(s)
-    budget = k / "gate-budget.toml"
-    table = r"(?ms)^\[test_cpu_seconds_for\]$.*?(?=^\[|\Z)"  # the kit's own entries, dropped
-    kept = re.sub(table, "", budget.read_text())
-    budget.write_text(kept + f'\n[test_cpu_seconds_for]\n"{item("new")}" = 5\n')
-    s.git(k, "commit", "-qam", "new.sh's budget")
-    script(k, "new")
-    script(k, "other")
-    out = gate(s, k, "fast", want=1).out
-    applies = f"cpu budget: 5s for {item('new')} (gate-budget.toml test_cpu_seconds_for)"
-    assert applies in out.splitlines(), out
-    assert f"OVER CPU BUDGET: {item('new')}" not in out, out
-    over(out, "other", "changed, over twice: the gate fails")
-    assert "1 changed over twice, FAIL" in out, out
-
-
 if __name__ == "__main__":
-    main(changed, passes, e2e, named)
+    main(changed, passes, e2e)
