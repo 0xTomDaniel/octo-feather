@@ -14,6 +14,7 @@ recorded Date, no other) and body as recorded; one recorded for no request: 404,
 then the connection closes (the body cut short). With --header NAME=VALUE, an induced failure
 too: each answer that carries header NAME carries VALUE in its place. Each request is appended to
 FILE as one JSON line, {"request": "<METHOD> <path>"}.
+A POST that is no chat completions request (request()): 400, logged as {"refused": why}.
 
 Prints its port and a newline on stdout once it listens (the caller's readiness: wait for that
 line), then serves until killed. Each request body is appended to FILE as one JSON line. Every
@@ -64,6 +65,40 @@ def reply(
         ]
         answer = "```json\n" + json.dumps({"head": qc.group(1), "criteria": crit}) + "\n```"
     return {"role": "assistant", "content": answer}, "stop", usage
+
+
+def counted(usage: dict[str, int], messages: int, per: int | None) -> dict[str, int]:
+    """USAGE, or with --per-message PER, PER tokens in for each of a request's MESSAGES."""
+    if not per:
+        return usage
+    return {
+        "prompt_tokens": per * messages,
+        "completion_tokens": 10,
+        "total_tokens": per * messages + 10,
+    }
+
+
+def request(body: bytes) -> tuple[list[dict[str, Any]], bool] | str:
+    """A chat completions request BODY's messages and whether it offers tools, the two fields the
+    answer reads; or why it is no such request (no JSON object, no non-empty list of message
+    objects, tools no list). Checked by hand, not by the kit's jsonschema (testkit/edge.py): this
+    stand-in runs under whatever python3 a test starts it with (tests/*.sh: the box's, no kit
+    environment); a scenario reading what Pi sent validates it there."""
+    try:
+        req: object = json.loads(body)
+    except ValueError as e:
+        return f"no JSON ({e})"
+    if not isinstance(req, dict):
+        return "no JSON object"
+    r = cast("dict[str, object]", req)
+    msgs, tools = r.get("messages"), r.get("tools", [])
+    if not isinstance(msgs, list) or not msgs:
+        return "no messages list, or an empty one"
+    if not all(isinstance(m, dict) for m in cast("list[object]", msgs)):
+        return "a message that is no object"
+    if not isinstance(tools, list):
+        return "tools is no list"
+    return cast("list[dict[str, Any]]", msgs), bool(tools)
 
 
 def recordings(d: str | None) -> dict[str, tuple[int, dict[str, str], bytes]]:
@@ -120,17 +155,24 @@ def main() -> None:
                 self.recorded()
                 return
             body = self.rfile.read(int(self.headers.get("content-length", 0)))
+            got = request(body)
+            if isinstance(got, str):  # refused, as a provider answers a malformed request
+                append(log, {"refused": got})
+                out = json.dumps({"error": {"message": f"stand-in: {got}"}}).encode()
+                self.send_response(400)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+                return
+            msgs, tools = got
             append(log, json.loads(body))
             self.send_response(200)
             self.send_header("content-type", "text/event-stream")
             self.end_headers()
             base = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "fake"}
-            req = json.loads(body)
-            msgs = req.get("messages", [])
-            delta, stop, usage = reply(msgs, a.answer, a.code if req.get("tools") else None)
-            if a.per_message:
-                n = a.per_message * len(msgs)
-                usage = {"prompt_tokens": n, "completion_tokens": 10, "total_tokens": n + 10}
+            delta, stop, usage = reply(msgs, a.answer, a.code if tools else None)
+            usage = counted(usage, len(msgs), a.per_message)
             for d, end in ((delta, None), ({}, stop)):
                 choice = {"index": 0, "delta": d, "finish_reason": end}
                 c: dict[str, Any] = {**base, "choices": [choice]}

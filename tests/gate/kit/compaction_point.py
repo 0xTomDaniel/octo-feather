@@ -7,9 +7,9 @@ octo-feather/box.toml) sets the implementer's model's point at 1,000 tokens, its
 The kit copy's `pi-role agents/implementer.md -p` on real Pi against the testkit's model provider,
 which counts 300 tokens a message (provider.py --per-message) and answers the first request with a
 codemode call: the first turn ends at 600 tokens, the second at 1,200. The session holds one
-compaction, right after the second turn's message, keeping it, none after the first; the provider
-got one summary request (Pi's summariser's <conversation> prompt); pi-role's stderr says the point
-and the settings file.
+compaction, right after the second turn's message, keeping it, none after the first, its summary
+the provider's answer; the provider answered three requests, the two turns and that summary;
+pi-role's stderr says the point and the settings file.
 
 defaults (roles#acceptance-compaction-defaults, and the ticket's demo): no box settings file, the
 code reviewer's overlay `model: google/gemini-4-neon`, `thinking: medium`. `pi-role --json` for
@@ -19,8 +19,8 @@ spec's figures: 367,000 for anthropic/claude-opus-5-5, 512,000 for google/gemini
 
 none (roles#acceptance-compaction-none): point's bench and box file, the implementer's overlay
 `model: anthropic/claude-sonnet-5-5`, a model neither the kit's list nor that file gives a point:
-the same run reaches 1,200 tokens, and the session holds no compaction and the provider no
-summary request; pi-role's stderr says the model has no compaction point.
+the same run reaches 1,200 tokens, and the session holds no compaction and the provider answered
+two requests, the turns alone; pi-role's stderr says the model has no compaction point.
 
 The bench (kit copy, target, real Pi at the kit's pin, model provider): tab_headless_same.py's."""
 
@@ -36,12 +36,13 @@ from typing import cast
 from role_overlay import args_of, flag, overlay
 from tab_headless_same import bench
 from testkit import HERE, Scratch, main, tool_homes
+from testkit.edge import SessionEntry, session
 
 ROLE = "implementer"
 POINT = 1_000  # the box file's point, well under WINDOW
 WINDOW = 100_000  # the stand-in model's window: Pi's own compaction near 83,616
 PER_MESSAGE = 300  # the stand-in's tokens a message: turns end at 600, then 1,200
-SUMMARY = "<conversation>"  # how Pi's summariser's request opens its one message
+ANSWER = "fake-done"  # the stand-in's answer to each request, a summary request among them
 
 
 def box_file(s: Scratch, model: str, point: int) -> Path:
@@ -55,10 +56,11 @@ def box_file(s: Scratch, model: str, point: int) -> Path:
 
 def headless(
     s: Scratch, kit: Path, target: Path, model: str
-) -> tuple[str, list[dict[str, object]], list[str]]:
+) -> tuple[str, list[SessionEntry], int]:
     """The kit's `pi-role agents/implementer.md -p go` in TARGET, Pi's provider for MODEL
     (vendor/id) the testkit's stand-in at WINDOW: pi-role's stderr, the session file's entries
-    and the first text of each request the stand-in got."""
+    (validated: testkit/edge.py) and how many requests the stand-in answered (its log's lines,
+    each one request, never read as fields)."""
     log = s.root / "requests.jsonl"
     p = subprocess.Popen(
         [
@@ -98,22 +100,13 @@ def headless(
     sys.stdout.write(f"pi-role -p stderr: {err}\n")
     sessions = list((Path(s.env["PI_CODING_AGENT_DIR"]) / "sessions").glob("*/*.jsonl"))
     assert len(sessions) == 1, sessions
-    entries = [json.loads(x) for x in sessions[0].read_text().splitlines()]
-    firsts: list[str] = []
-    for line in log.read_text().splitlines():
-        last = json.loads(line)["messages"][-1]["content"]
-        firsts.append(last if isinstance(last, str) else last[0]["text"])
-    return err, entries, firsts
+    requests = len(log.read_text().splitlines()) if log.exists() else 0
+    return err, session(sessions[0], "pi-role -p"), requests
 
 
-def shown(entries: list[dict[str, object]]) -> list[str]:
+def shown(entries: list[SessionEntry]) -> list[str]:
     """The session's entries, one word each: a message its role, else its type."""
-    return [
-        str(
-            cast("dict[str, object]", e["message"])["role"] if e["type"] == "message" else e["type"]
-        )
-        for e in entries
-    ]
+    return [e.role or e.kind for e in entries]
 
 
 def point(s: Scratch) -> None:
@@ -121,7 +114,7 @@ def point(s: Scratch) -> None:
     s.env |= tool_homes()  # pi-role checks the box file with the kit's uv (scripts/box_config.py)
     model = "anthropic/claude-opus-5-5"  # the implementer's role file's
     f = box_file(s, model, POINT)
-    err, entries, firsts = headless(s, kit, target, model)
+    err, entries, requests = headless(s, kit, target, model)
     said = f"compaction point 1,000 tokens for {model} from box settings file {f}"
     assert said in err, f"pi-role does not say {said!r}: {err!r}"
     words = shown(entries)
@@ -131,13 +124,11 @@ def point(s: Scratch) -> None:
     assert words.count("compaction") == 1, words
     at = words.index("compaction")
     assert at == turns[1] + 1, f"not compacted as the turn past the point ended: {words}"
-    kept = entries[at]["firstKeptEntryId"]
-    assert kept == entries[turns[1]]["id"], f"the turn that ended not kept: {kept}"
-    summaries = [x for x in firsts if x.startswith(SUMMARY)]
-    assert len(summaries) == 1, firsts
-    sys.stdout.write(
-        f"compacted after turn 2 at {entries[at]['tokensBefore']} tokens, window {WINDOW}\n"
-    )
+    kept = entries[at].first_kept
+    assert kept == entries[turns[1]].id, f"the turn that ended not kept: {kept}"
+    assert entries[at].summary == ANSWER, f"not the summary the provider gave: {entries[at]}"
+    assert requests == 3, f"{requests} requests: want the two turns and one summary"
+    sys.stdout.write(f"compacted after turn 2, summary {ANSWER!r}, {requests} requests\n")
 
 
 def defaults(s: Scratch) -> None:
@@ -163,14 +154,14 @@ def none(s: Scratch) -> None:
     f = box_file(s, "anthropic/claude-opus-5-5", POINT)
     model = "anthropic/claude-sonnet-5-5"
     overlay(s, ROLE).write_text(f"---\nmodel: {model}\n---\n")
-    err, entries, firsts = headless(s, kit, target, model)
+    err, entries, requests = headless(s, kit, target, model)
     said = f"no compaction point for {model} (neither the kit's list nor {f})"
     assert said in err, f"pi-role does not say {said!r}: {err!r}"
     words = shown(entries)
     sys.stdout.write(f"session: {words}\n")
     assert words.count("assistant") == 2, words  # the same two turns, to 1,200 tokens
     assert "compaction" not in words, words
-    assert not [x for x in firsts if x.startswith(SUMMARY)], firsts
+    assert requests == 2, f"{requests} requests: want the two turns, no summary"
 
 
 if __name__ == "__main__":

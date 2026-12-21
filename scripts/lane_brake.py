@@ -455,6 +455,7 @@ class Box:
     usage_reserve: float | None = None
     lane_limit: int | None = None
     off: dt.datetime | None = None
+    compaction_points: dict[str, int] | None = None  # read by pi-role, here only logged
 
     @property
     def source(self) -> str:
@@ -464,6 +465,7 @@ class Box:
         """Each setting the file sets, as the director log holds it (a time as its UTC stamp)."""
         off = stamp(self.off) if self.off else None
         v = {RESERVE_KEY: self.usage_reserve, LIMIT_KEY: self.lane_limit, OFF: off}
+        v[POINTS] = self.compaction_points
         return {k: x for k, x in v.items() if x is not None}
 
 
@@ -571,6 +573,7 @@ def box(path: Path, keys: str) -> Box | Refused:
         None if reserve_ is None else float(reserve_),
         None if limit is None else int(limit),
         off,
+        cast("dict[str, int] | None", given.get(POINTS)),  # valid above
     )
 
 
@@ -650,8 +653,11 @@ def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
 
 
 def default(s: Settings, key: str) -> object:
-    """KEY's value without the box file (the kit's default), as the director log holds it."""
+    """KEY's value without the box file (the kit's default), as the director log holds it;
+    compaction_points None: its kit list is pi-role's (COMPACTION_POINTS), not the start's."""
     kit = replace(s, box=Box(s.box.path))
+    if key == POINTS:
+        return None
     if key == OFF:
         t = off_until(kit)[0]
         return stamp(t) if t else None
