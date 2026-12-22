@@ -14,7 +14,12 @@ rate_limit reads and waited out.
 A skipped run never stands for a head's CI (#1844; the fault's origin: PR #1817, #1819). PR
 #1847's draft head 59bfd8c4, its only run 50993341192 skipped (check.yml's draft guard), is no
 CI, refused naming that run (testkit/recordings/lane-ci-wait-1847-skipped.json, gh 2.102.0,
-2026-12-22, unmodified).
+2026-12-22, unmodified). Its next head 46bad0d1, as GitHub listed it in time (each answer
+unmodified, gh 2.102.0, 2026-12-22): pushed while a draft and marked ready, its synchronize run
+50996176956 still running, later skipped (lane-ci-wait-1847-pushed.json, 07:03:09Z; the ready
+event's run went to the old head); reopened, real run 50996596966 running beside that skipped one
+(lane-ci-wait-1847-running.json, 07:05:53Z); the real run completed success
+(lane-ci-wait-1847-done.json, 07:28:46Z). ci-wait waits through both, then reports the real run.
 """
 
 from __future__ import annotations
@@ -115,5 +120,22 @@ def only_skipped(s: Scratch) -> None:
     assert want in r.err, r.err
 
 
+def two_runs(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-ci-alongside: PR #1847's head 46bad0d1 over three polls (the
+    recorded pushed, running and done answers, in order, interval 0): ci-wait waits while a run
+    runs, then reports real run 50996596966's success, never skipped run 50996176956."""
+    tape(s, "green")
+    s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"
+    states = ("pushed", "running", "done")
+    rec = [json.loads(TAPE.with_name(f"lane-ci-wait-1847-{x}.json").read_text()) for x in states]
+    s.gh.store("tape.json", [r for x in rec for r in x])
+    r = s.run([kit("octo-feather-lane"), "ci-wait", "1847", "--repo", REPO])
+    assert r.out == f"CI on PR #1847's head 46bad0d13f62:\n- check success {RUNS}/50996596966", (
+        r.out
+    )
+    lists = [x for x in s.gh.log() if x.startswith("run list")]
+    assert len(lists) == 3, f"not waited through the running answers: {s.gh.log()}"
+
+
 if __name__ == "__main__":
-    main(green, red, fallback, rate_limited, only_skipped)
+    main(green, red, fallback, rate_limited, only_skipped, two_runs)

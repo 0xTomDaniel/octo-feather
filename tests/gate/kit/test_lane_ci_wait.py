@@ -3,7 +3,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 
 from collections.abc import Callable
 
-from lane_ci_wait import fallback, green, only_skipped, rate_limited, red
+from lane_ci_wait import fallback, green, only_skipped, rate_limited, red, two_runs
 
 Case = Callable[..., None]
 
@@ -26,3 +26,7 @@ def test_lane_ci_wait_rate_limited(case: Case) -> None:
 
 def test_lane_ci_wait_only_skipped(case: Case) -> None:
     case(only_skipped)
+
+
+def test_lane_ci_wait_two_runs(case: Case) -> None:
+    case(two_runs)

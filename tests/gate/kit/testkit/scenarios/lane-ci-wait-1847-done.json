@@ -1,7 +1,7 @@
 {
  "tape": "lane-ci-wait-1847-done.json",
  "repo": "0xTomDaniel/octo-feather",
- "about": "PR #1847 (lane gh1819, ticket #1844) on the head of the running group, its real check run completed beside the skipped one: the reads octo-feather-lane ci-wait 1847 makes (tests/gate/kit/lane_ci_wait.py two_runs)",
+ "about": "PR #1847 (lane gh1819, ticket #1844) at 07:28:46Z: on head 46bad0d1 the real run 50996596966 completed success beside the skipped run 50996176956: the reads octo-feather-lane ci-wait 1847 makes (tests/gate/kit/lane_ci_wait.py two_runs)",
  "commands": [
   [
    "gh",
