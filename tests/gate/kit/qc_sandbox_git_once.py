@@ -16,9 +16,12 @@ fails the scenario without taking the box down (it did on 2026-12-08)."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from testkit import ROOT, Scratch, kit, main, tool_homes
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 GUARD = str(ROOT / "scripts" / "stash-guard")
 # The judge shell's prelude: the process cap, the logging git in /tmp/real, R the run shims' dir.
@@ -31,7 +34,10 @@ PRELUDE = (
     "chmod +x /tmp/real/git\n"
     'R="$OCTO_FEATHER_QC_RUN_SHIMS"\n'
 )
-ORDERS = {"guard first": 'PATH="$G:$R:/tmp/real:$PATH"', "recorder first": 'PATH="$R:$G:/tmp/real:$PATH"'}
+ORDERS = {
+    "guard first": 'PATH="$G:$R:/tmp/real:$PATH"',
+    "recorder first": 'PATH="$R:$G:/tmp/real:$PATH"',
+}
 # Each git call: bounded, run by env with its PATH (and no OCTO_FEATHER_GIT unless it sets one).
 CALL = "timeout -k 1 10 env -u OCTO_FEATHER_GIT {env} git {args}; echo rc=$?\n"
 
@@ -82,9 +88,7 @@ def stash_orders(s: Scratch) -> None:
     r = repo(s)
     s.git(r, "worktree", "add", "-q", str(s.root / "wt2"))
     for order, path in ORDERS.items():
-        out, err, _ = judged(
-            s, r, CALL.format(env=path, args="stash drop")
-        )
+        out, err, _ = judged(s, r, CALL.format(env=path, args="stash drop"))
         said = (order, out, err)
         assert "rc=1" in out, said
         assert "git stash refused (kit stash guard" in err, said
