@@ -1,0 +1,39 @@
+{
+ "tape": "lane-ci-wait-1817.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "PR #1817 (lane gh1810, #1819, #1844): its head 79b0a889 when it was marked ready for review at 2026-12-18T09:12:16Z, two pull_request runs of check on it, run 50263881034 the real one (success) and run 50263881275 skipped (check.yml's draft guard), and its earlier head e9ffac0b, a draft's, whose only run 50248757872 skipped; PR #1817's head now (merged at 5ffcfa9c): the reads `octo-feather-lane ci-wait 1817` makes on each head (tests/gate/kit/lane_ci_wait.py)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1817",
+   "--json",
+   "headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "run",
+   "list",
+   "--commit",
+   "79b0a8897158cfe6456ad6e05d30cc761aabab5f",
+   "--json",
+   "databaseId,status,conclusion,workflowName,url,headSha,event",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "run",
+   "list",
+   "--commit",
+   "e9ffac0b1364153bc37a59a7f46ca9c226fa6fc0",
+   "--json",
+   "databaseId,status,conclusion,workflowName,url,headSha,event",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ]
+ ]
+}

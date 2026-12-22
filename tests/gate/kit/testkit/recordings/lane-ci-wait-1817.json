@@ -1,0 +1,23 @@
+[
+ {
+  "request": "pr view 1817 --json headRefOid -R 0xTomDaniel/octo-feather",
+  "out": "{\"headRefOid\":\"5ffcfa9c2540e1cc4e5c690d80eedde2fa878be0\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather, 2026-12-22: PR #1817 (lane gh1810, #1819, #1844): its head 79b0a889 when it was marked ready for review at 2026-12-18T09:12:16Z, two pull_request runs of check on it, run 50263881034 the real one (success) and run 50263881275 skipped (check.yml's draft guard), and its earlier head e9ffac0b, a draft's, whose only run 50248757872 skipped; PR #1817's head now (merged at 5ffcfa9c): the reads `octo-feather-lane ci-wait 1817` makes on each head (tests/gate/kit/lane_ci_wait.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-ci-wait-1817.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "run list --commit 79b0a8897158cfe6456ad6e05d30cc761aabab5f --json databaseId,status,conclusion,workflowName,url,headSha,event -R 0xTomDaniel/octo-feather",
+  "out": "[{\"conclusion\":\"success\",\"databaseId\":50263881034,\"event\":\"pull_request\",\"headSha\":\"79b0a8897158cfe6456ad6e05d30cc761aabab5f\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/actions/runs/50263881034\",\"workflowName\":\"check\"},{\"conclusion\":\"skipped\",\"databaseId\":50263881275,\"event\":\"pull_request\",\"headSha\":\"79b0a8897158cfe6456ad6e05d30cc761aabab5f\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/actions/runs/50263881275\",\"workflowName\":\"check\"}]\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather, 2026-12-22: PR #1817 (lane gh1810, #1819, #1844): its head 79b0a889 when it was marked ready for review at 2026-12-18T09:12:16Z, two pull_request runs of check on it, run 50263881034 the real one (success) and run 50263881275 skipped (check.yml's draft guard), and its earlier head e9ffac0b, a draft's, whose only run 50248757872 skipped; PR #1817's head now (merged at 5ffcfa9c): the reads `octo-feather-lane ci-wait 1817` makes on each head (tests/gate/kit/lane_ci_wait.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-ci-wait-1817.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "run list --commit e9ffac0b1364153bc37a59a7f46ca9c226fa6fc0 --json databaseId,status,conclusion,workflowName,url,headSha,event -R 0xTomDaniel/octo-feather",
+  "out": "[{\"conclusion\":\"skipped\",\"databaseId\":50248757872,\"event\":\"pull_request\",\"headSha\":\"e9ffac0b1364153bc37a59a7f46ca9c226fa6fc0\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/actions/runs/50248757872\",\"workflowName\":\"check\"}]\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather, 2026-12-22: PR #1817 (lane gh1810, #1819, #1844): its head 79b0a889 when it was marked ready for review at 2026-12-18T09:12:16Z, two pull_request runs of check on it, run 50263881034 the real one (success) and run 50263881275 skipped (check.yml's draft guard), and its earlier head e9ffac0b, a draft's, whose only run 50248757872 skipped; PR #1817's head now (merged at 5ffcfa9c): the reads `octo-feather-lane ci-wait 1817` makes on each head (tests/gate/kit/lane_ci_wait.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-ci-wait-1817.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ }
+]
