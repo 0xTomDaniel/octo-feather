@@ -11,14 +11,15 @@ rate-limited run list (real gh's recorded refusal at a spent core limit, then it
 api rate_limit`, both testkit/recordings/gh-rate-limited.json, replayed unchanged) is told as
 rate_limit reads and waited out.
 
-PR #1817's two runs on one head (#1819, #1844; testkit/recordings/lane-ci-wait-1817.json, gh
-2.102.0, 2026-12-22, its own commits' lists past the green tape's full page): marking the draft
-ready fired two pull_request runs of check on head 79b0a889, run 50263881034 the real one and run
-50263881275, newer, skipped (check.yml's draft guard). ci-wait waits while the real one runs, then
-reports it, never the skipped one; the draft's earlier head e9ffac0b, its only run skipped, is no
-CI, refused naming that run. Two answers are derived from the recorded ones, each named where it
-is made: PR #1817's view, its head now 5ffcfa9c, as gh printed it at each head; and the head's run
-list while the real run ran (its status in_progress, no conclusion yet, as gh lists a running run).
+A skipped run never stands for a head's CI (#1844; the fault's origin: PR #1817, #1819). PR
+#1847's draft head 59bfd8c4, its only run 50993341192 skipped (check.yml's draft guard), is no
+CI, refused naming that run (testkit/recordings/lane-ci-wait-1847-skipped.json, gh 2.102.0,
+2026-12-22, unmodified). Its next head 46bad0d1, as GitHub listed it in time (each answer
+unmodified, gh 2.102.0, 2026-12-22): pushed while a draft and marked ready, its synchronize run
+50996176956 still running, later skipped (lane-ci-wait-1847-pushed.json, 07:03:09Z; the ready
+event's run went to the old head); reopened, real run 50996596966 running beside that skipped one
+(lane-ci-wait-1847-running.json, 07:05:53Z); the real run completed success
+(lane-ci-wait-1847-done.json, 07:28:46Z). ci-wait waits through both, then reports the real run.
 """
 
 from __future__ import annotations
@@ -102,55 +103,39 @@ def rate_limited(s: Scratch) -> None:
     assert "api rate_limit" in s.gh.log(), s.gh.log()
 
 
-PR1817 = TAPE.with_name("lane-ci-wait-1817.json")
-
-
-Rec = dict[str, object]
-
-
-def pr_1817(s: Scratch, head: str) -> tuple[Rec, Rec, Rec]:
-    """PR #1817's recorded view, its headRefOid HEAD (derived: the head it had then), the green
-    tape's full page (the shared answer, read every poll: interval 0), HEAD's recorded run list."""
-    _, page = tape(s, "green")
-    view, *lists = cast("list[Rec]", json.loads(PR1817.read_text()))
-    out = cast("str", view["out"]).replace("5ffcfa9c2540e1cc4e5c690d80eedde2fa878be0", head)
-    own = next(x for x in lists if head in cast("str", x["request"]))
-    s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"
-    return view | {"out": out}, page, own
-
-
-def two_runs(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-ci-alongside: PR #1817's head 79b0a889, its real run
-    50263881034 in progress beside its newer skipped run 50263881275: ci-wait waits, then reports
-    the real run's success, never the skipped one."""
-    head = "79b0a8897158cfe6456ad6e05d30cc761aabab5f"
-    view, page, done = pr_1817(s, head)
-    rs = json.loads(cast("str", done["out"]))
-    real = next(r for r in rs if r["databaseId"] == 50263881034)
-    real |= {"status": "in_progress", "conclusion": ""}  # derived: while it ran (09:12 to 09:36)
-    running = done | {"out": json.dumps(rs) + "\n"}
-    s.gh.store("tape.json", [view, page, page, page, running, running, done])
-    r = s.run([kit("octo-feather-lane"), "ci-wait", "1817", "--repo", REPO])
-    assert r.out == f"CI on PR #1817's head 79b0a8897158:\n- check success {RUNS}/50263881034", (
-        r.out
-    )
-    own = [x for x in s.gh.log() if x.startswith(f"run list --commit {head}")]
-    assert len(own) == 3, f"not waited while run 50263881034 ran: {s.gh.log()}"
+SKIPPED = TAPE.with_name("lane-ci-wait-1847-skipped.json")
 
 
 def only_skipped(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-ci-alongside: PR #1817's draft head e9ffac0b, its only run
-    50248757872 skipped: no CI, refused naming that run (--wait 0: no run comes)."""
-    view, page, own = pr_1817(s, "e9ffac0b1364153bc37a59a7f46ca9c226fa6fc0")
-    s.gh.store("tape.json", [view, page, own])
-    r = s.run([kit("octo-feather-lane"), "ci-wait", "1817", "--wait", "0", "--repo", REPO], want=1)
+    """issue-lifecycle#acceptance-ci-alongside: PR #1847's draft head 59bfd8c4, its only run
+    50993341192 skipped: no CI, refused naming that run (--wait 0: no run comes)."""
+    tape(s, "green")
+    s.gh.store("tape.json", json.loads(SKIPPED.read_text()))
+    r = s.run([kit("octo-feather-lane"), "ci-wait", "1847", "--wait", "0", "--repo", REPO], want=1)
     assert r.out == "", r.out
     want = (
-        "no CI on PR #1817's head e9ffac0b1364 within 0s: its only runs skipped "
-        f"(check skipped {RUNS}/50248757872)"
+        "no CI on PR #1847's head 59bfd8c42800 within 0s: its only runs skipped "
+        f"(check skipped {RUNS}/50993341192)"
     )
     assert want in r.err, r.err
 
 
+def two_runs(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-ci-alongside: PR #1847's head 46bad0d1 over three polls (the
+    recorded pushed, running and done answers, in order, interval 0): ci-wait waits while a run
+    runs, then reports real run 50996596966's success, never skipped run 50996176956."""
+    tape(s, "green")
+    s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"
+    states = ("pushed", "running", "done")
+    rec = [json.loads(TAPE.with_name(f"lane-ci-wait-1847-{x}.json").read_text()) for x in states]
+    s.gh.store("tape.json", [r for x in rec for r in x])
+    r = s.run([kit("octo-feather-lane"), "ci-wait", "1847", "--repo", REPO])
+    assert r.out == f"CI on PR #1847's head 46bad0d13f62:\n- check success {RUNS}/50996596966", (
+        r.out
+    )
+    lists = [x for x in s.gh.log() if x.startswith("run list")]
+    assert len(lists) == 3, f"not waited through the running answers: {s.gh.log()}"
+
+
 if __name__ == "__main__":
-    main(green, red, fallback, rate_limited, two_runs, only_skipped)
+    main(green, red, fallback, rate_limited, only_skipped, two_runs)

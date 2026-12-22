@@ -24,9 +24,9 @@ def test_lane_ci_wait_rate_limited(case: Case) -> None:
     case(rate_limited)
 
 
-def test_lane_ci_wait_two_runs(case: Case) -> None:
-    case(two_runs)
-
-
 def test_lane_ci_wait_only_skipped(case: Case) -> None:
     case(only_skipped)
+
+
+def test_lane_ci_wait_two_runs(case: Case) -> None:
+    case(two_runs)
