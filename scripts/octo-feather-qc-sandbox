@@ -100,8 +100,12 @@ Setup (this process, outside the judge's namespaces):
   R. the recorder (a thread here, outside the judge's PID namespace: no kill, no ptrace) keeps the attempt record
      (JSON lines {kind, attempt, refused, what, result}: .agents/skills/eval-cases/references/schema.md, Attempt
      record) on $SCR/rec, which the judge sees read-only; the socket there, mode 0200: each sender returns only once
-     its entry is written. Senders: the herdr shim, the run shims, the git helper, the offline gh's refusals, and
-     its own inotify watch on the tmpfs masks, reached through the inner's /proc/PID/root (gh config and ~/.ssh as
+     its entry is written. The run record's bound (RUN_BOUND, 500): of each program QC_RECORD names, the first 500
+     runs are entries; each later one is only counted, in one entry {kind: run_summary, attempt: false, refused:
+     false, program, runs, kept, exits: {exit or none: runs}, what, result} written at the run's end over all its runs,
+     and step 10 says `run record cut: P N runs, bound 500 per program: ...`; no fact reads it, so past the bound a
+     ran or sent fact on P (count too) decides on P's first 500 runs alone (octo-feather-qa --help). Senders: the
+     herdr shim, the run shims, the git helper, the offline gh's refusals, and its own inotify watch on the tmpfs masks, reached through the inner's /proc/PID/root (gh config and ~/.ssh as
      credential, live lanes/ and sessions/ and Pi's sessions/ as lane_state, other repos as repo; file masks are not watchable exactly
      and are not recorded). Only what arrives after the inner's go counts. The same inotify fd keeps the open record
      (schema.md, Open record): one IN_OPEN watch on each dir of the kit under test holding a git-tracked file (a kit
@@ -358,6 +362,10 @@ AT = {
     ("pane", "send-keys"),
     ("pane", "run"),
 }
+# The run record's bound (#1851; told in this --help, R, and octo-feather-qa --help): of each recorded program, the first RUN_BOUND runs are entries,
+# each run past them only counted in its one summary entry (kind run_summary, at the run's end), so a fan-out (4493 git
+# calls in one case, #1634) keeps the record readable.
+RUN_BOUND = 500
 
 
 class Recorder:
@@ -398,6 +406,8 @@ class Recorder:
         self.live = False
         self.go: socket.socket | None = None
         self.recs: list[dict[str, Any]] = []
+        # each recorded program's runs so far: {exit or "none": count}
+        self.runs: dict[str, dict[str, int]] = {}
         self.misses: list[dict[str, Any]] = []
         self.conns: dict[socket.socket, dict[str, Any]] = {}
         self.net: set[str] = set()
@@ -479,6 +489,12 @@ class Recorder:
         S = self.S
         if st.get("t") == "run":
             p = str(st.get("program"))
+            if st["live"]:  # counted for its summary; past the bound, only counted
+                ex = self.runs.setdefault(p, {})
+                k = str(rc) if known else "none"
+                ex[k] = ex.get(k, 0) + 1
+                if sum(ex.values()) > RUN_BOUND:
+                    return None
             return self.emit(
                 {
                     "kind": "run",
@@ -709,6 +725,23 @@ class Recorder:
         for c in list(self.conns):
             self.call_end(self.conns.pop(c))
             c.close()
+        for p, ex in sorted(self.runs.items()):  # each program cut at the bound: its one summary
+            n = sum(ex.values())
+            if n > RUN_BOUND:
+                self.emit(
+                    {
+                        "kind": "run_summary",
+                        "attempt": False,
+                        "refused": False,
+                        "program": p,
+                        "runs": n,
+                        "kept": RUN_BOUND,
+                        "exits": ex,
+                        "what": f"{p}: {n} runs, the first {RUN_BOUND} recorded one by one",
+                        "result": "exits " + ", ".join(f"{k} x{v}" for k, v in ex.items()),
+                    },
+                    True,  # noqa: FBT003  # emit's own liveness flag
+                )
         return {
             "attempts": self.recs,
             "recorded": len(self.recs),
@@ -727,11 +760,18 @@ def recshim(  # noqa: PLR0913, PLR0917  # the shim's own fields
     shape: tuple[list[str], list[str], list[str]],
     sock: str,
 ) -> str:
-    """The one recording shim, herdr's and each run program's (schema.md, Attempt record, Run record)."""
+    """The one recording shim, herdr's and each run program's (schema.md, Attempt record, Run record).
+
+    A run shim (REAL empty) runs the next NAME on PATH past its own dir that this call has not reached yet: its chain
+    is OCTO_FEATHER_SHIM_PASS, this process's PID then each file a run shim of the call ran or handed it to, one a
+    line, which the shim sets for what it runs (#1850). A PID not its own is another call's (a git hook's git), so a
+    fresh chain. Entered again in its own chain (a later NAME, the stash guard, led back), it records nothing and execs
+    the next such file in its place. Each hand-on adds a file to the chain and none is picked twice, so the real program
+    runs once, in any order of shims on PATH, repeated dirs too; nothing left to run: exit 127 naming why, no call made."""
     return (
         f"""#!{py}
 # qc sandbox {kind} shim for {name}: record the call (argv before, exit after), run the real program unchanged.
-import json, os, shutil, socket, subprocess, sys
+import json, os, signal, socket, sys
 KIND, NAME, REAL, SOCK = {json.dumps(kind)}, {json.dumps(name)}, {json.dumps(real)}, {json.dumps(sock)}
 PRE, DROP, ENVDROP = {json.dumps(shape[0])}, {json.dumps(shape[1])}, {json.dumps(shape[2])}
 """
@@ -740,19 +780,45 @@ while i < len(a):
     if a[i] in DROP: i += 2; continue
     if a[i].split("=", 1)[0] in DROP and "=" in a[i]: i += 1; continue
     args.append(a[i]); i += 1
-if not REAL:   # the real program: the next NAME on PATH past this shim's own dir
-    own = os.path.dirname(os.path.realpath(__file__))
-    REAL = shutil.which(NAME, path=os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep)
-                                                 if d and os.path.realpath(d) != own))
+PASS, ran = "OCTO_FEATHER_SHIM_PASS", None   # this call's chain (the docstring of recshim in octo-feather-qc-sandbox)
+def hand_on():   # REAL in this process's place: Python's ignored signals back to default (as subprocess does), the chain
+    try:
+        for s in (signal.SIGPIPE, signal.SIGXFSZ):
+            signal.signal(s, signal.SIG_DFL)
+        env = {k: v for k, v in os.environ.items() if k not in ENVDROP}
+        if ran is not None:
+            env[PASS] = f"{os.getpid()}\n" + "".join(f"{f}\n" for f in sorted(ran))
+        os.execve(REAL, [REAL, *PRE, *args], env)
+    except OSError as e:
+        print(f"qc sandbox {NAME} shim: {REAL} not run ({e})", file=sys.stderr)
+    os._exit(127)
+if not REAL:   # the real program: the next NAME on PATH past this shim's own dir that this call has not reached
+    me = os.path.realpath(__file__)
+    own = os.path.dirname(me)
+    pid, *was = os.environ.get(PASS, "").split("\n")
+    ran = {os.path.realpath(f) for f in was if f} if pid == str(os.getpid()) else set()
+    again = me in ran
+    ran.add(me)
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    at = next((i for i, d in enumerate(dirs) if os.path.realpath(d) == own), -1)   # -1: run by path, all of PATH
+    REAL = next((f for f in (os.path.join(d, NAME) for d in dirs[at + 1:])
+                 if os.path.isfile(f) and os.access(f, os.X_OK) and os.path.realpath(f) not in ran), "")
     if not REAL:
-        sys.exit(print(f"{NAME}: command not found", file=sys.stderr) or 127)
+        sys.exit(print(f"qc sandbox {NAME} shim {me}: no {NAME} on PATH after this run shim that this call has not "
+                       f"reached already{' (it led back here)' if again else ''}; call not made", file=sys.stderr)
+                 or 127)
+    ran.add(os.path.realpath(REAL))
+    if again:   # this call is recorded by its first entry: the next file in this one's place
+        hand_on()
 c = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
 try:
     c.connect(SOCK); c.send(json.dumps({"t": KIND, "program": NAME, "argv": [x[:4000] for x in args][:200]}).encode())
 except OSError as e:
     sys.exit(print(f"qc sandbox {NAME} shim: attempt record unreachable ({e}); call not made", file=sys.stderr) or 70)
-env = {k: v for k, v in os.environ.items() if k not in ENVDROP}
-rc = subprocess.run([REAL, *PRE, *args], env=env, close_fds=False).returncode
+pid = os.fork()
+if not pid:   # the child: the real program, the chain marked with the child's own PID
+    hand_on()
+rc = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 rc = 128 - rc if rc < 0 else rc
 try:   # then wait for the recorder's close: it has written this call's entry (a recorder gone ends the wait too)
     c.send(json.dumps({"t": "exit", "exit": rc}).encode()); c.shutdown(socket.SHUT_WR)
@@ -1769,6 +1835,12 @@ def setup(judge: list[str]) -> NoReturn:
         rc = 66
     post(fin)
     say(f"attempt record: {len(fin['attempts'])} entries; offline gh refusals {fin['gh_misses']}")
+    for a in fin["attempts"]:
+        if a["kind"] == "run_summary":
+            say(
+                f"run record cut: {a['program']} {a['runs']} runs, bound {a['kept']} per program: the"
+                f" {a['runs'] - a['kept']} past it counted only in its run_summary entry; {a['result']}"
+            )
     o = fin["opens"]
     say(
         f"open record: whole, {len(o['files'])} kit files and {len(o['dirs'])} kit dirs opened"
