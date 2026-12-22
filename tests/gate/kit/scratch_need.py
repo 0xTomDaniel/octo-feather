@@ -567,7 +567,9 @@ def finished(s: Scratch) -> None:
     for mib, rc, items in ((4, 0, 6), (48, 2, 9)):
         run_line(s, "gate-fast", mib, rc, items)
     got = memory_of(s.run([*pre, "need", "gate-fast", "--items", "9"]).out)
-    assert got.startswith("memory: 60.0 MB for a gate-fast run of 9 items (memory peak 48.0 MB"), got
+    assert got.startswith("memory: 60.0 MB for a gate-fast run of 9 items (memory peak 48.0 MB"), (
+        got
+    )
     assert got.endswith(
         f"; line 2 of {peaks}; no exit-0 gate-fast run in the window, so the runs that did not"
         " exit 0 count: 1 failed (exit 2))"

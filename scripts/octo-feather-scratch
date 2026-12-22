@@ -356,6 +356,7 @@ GIB = 1 << 30
 DEFAULT_NEED = 2 * GIB
 MARGIN = 0.25
 RECENT = 7 * 86400
+SIGNALED = 128  # a run's exit on signal N is SIGNALED + N (run)
 BUCKETS = 4  # a sized run's bounds: the quartiles and the largest recorded size (Memory need)
 SAMPLE_MIN = 5.0
 HOLDERS_S = 30
@@ -965,7 +966,7 @@ def finished(kind: str, ps: list[Peak]) -> tuple[list[Peak], str]:
         by[p.exit] = by.get(p.exit, 0) + 1
     why = ", ".join(
         f"{n} ended by a signal (exit {rc})"
-        if 128 < rc < 128 + signal.NSIG
+        if SIGNALED < rc < SIGNALED + signal.NSIG
         else f"{n} failed (exit {rc})"
         for rc, n in sorted(by.items())
     )
