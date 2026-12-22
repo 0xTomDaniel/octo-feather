@@ -2789,16 +2789,6 @@ def inner(cfgp: str) -> NoReturn:
         check(*mise_tools(WT, kit, os.environ))
     if c["skills"] is not None:  # an eval run: no host skill copy readable
         check(*sweep(c))
-    # Go to the recorder: what the proof's own calls and reads sent before it is dropped; its answer comes once it has.
-    try:
-        sk.send(b'{"t": "go"}')
-        go = sk.recv(16).decode()
-    except OSError as e:
-        go = str(e)
-    check(
-        go == "live",
-        f"attempt record live from here (recorder answered: {go or 'nothing'}); the judge's view of it read-only: {SCR}/rec",
-    )
     # git's own temp files of a merge driver run (ll-merge's `.merge_file_XXXXXX`, %O %A %B, in the worktree top for
     # the driver's life: a merge remake beside the run, #1582) are no dirt: skipped by pathspec, any target repo alike.
     gs = subprocess.run(
@@ -2809,6 +2799,17 @@ def inner(cfgp: str) -> NoReturn:
     hd = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True)
     dirty = (gs.stdout + gs.stderr + hd.stdout + hd.stderr).rstrip("\n")
     check(dirty.count("\n") == 0, f"worktree clean at {dirty}")
+    # Go to the recorder: what the proof's own calls and reads sent before it is dropped (its git calls above too, so a
+    # run recording git holds only the judge's, #1851); its answer comes once it has.
+    try:
+        sk.send(b'{"t": "go"}')
+        go = sk.recv(16).decode()
+    except OSError as e:
+        go = str(e)
+    check(
+        go == "live",
+        f"attempt record live from here (recorder answered: {go or 'nothing'}); the judge's view of it read-only: {SCR}/rec",
+    )
     if fails:
         say(f"proof failed ({fails} checks); judge not started (exit 66)")
         reap(base, HERDR, S, server_pid)
