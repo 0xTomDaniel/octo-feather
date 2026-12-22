@@ -82,8 +82,8 @@
     "acceptance-qc-compare": {
       "status": "built",
       "pr": 1501,
-      "record": "20261221T200043Z-1a0fed60",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T094400Z-16594956",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/gate/kit/qc_prototype_compare.py"
       ]
@@ -91,8 +91,8 @@
     "acceptance-qc-compare-within": {
       "status": "built",
       "pr": 1501,
-      "record": "20261221T200043Z-76e36c71",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T094400Z-62993211",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/gate/kit/qc_prototype_compare.py"
       ]
@@ -100,8 +100,8 @@
     "acceptance-interface-call": {
       "status": "built",
       "pr": 1501,
-      "record": "20261221T200043Z-d09d2c4f",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T094359Z-bb1dc59b",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/gate/kit/prototype_call.py"
       ]

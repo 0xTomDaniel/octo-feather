@@ -158,8 +158,8 @@
     "acceptance-pilot-pr": {
       "status": "built",
       "pr": 882,
-      "record": "20261221T195953Z-e5201feb",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T094358Z-30034e62",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/lane-pilot-pr.sh"
       ]
@@ -186,8 +186,8 @@
     "acceptance-qc-interim": {
       "status": "built",
       "pr": 880,
-      "record": "20261221T195955Z-1edfd54a",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T094358Z-85baca11",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/gate/kit/test_qc_one_execution.py"
       ]
@@ -199,8 +199,8 @@
     "acceptance-integrate-conflict": {
       "status": "built",
       "pr": 1719,
-      "record": "20261222T085656Z-49939a6d",
-      "commit": "3844ca8507b3790b9ec09982d4168df427b2e774",
+      "record": "20261222T094356Z-079dbbca",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/gate/kit/integrate_identity.py"
       ]
@@ -262,13 +262,13 @@
     "acceptance-merge-ask-gate-budget": {
       "status": "built",
       "pr": 546,
-      "record": "20261221T232716Z-c110d22c",
-      "commit": "49e19d96503c5d78ba4366eab97ac29c204eb939",
+      "record": "20261222T094659Z-cb9d89cf",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": []
     },
     "acceptance-ci-alongside": {
       "status": "built",
-      "pr": 608,
+      "pr": 1847,
       "record": "20261222T075758Z-35f91ae2",
       "commit": "32e3c993f49e7d7ece8759de75243829b545ac0f",
       "tests": [
@@ -370,8 +370,8 @@
     "acceptance-correction-replay-missing": {
       "status": "built",
       "pr": 1242,
-      "record": "20261221T200003Z-1dc6d88a",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T094355Z-59c6876d",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/gate/kit/lane_correction_replay.py"
       ]
@@ -379,8 +379,8 @@
     "acceptance-correction-replay-shown": {
       "status": "built",
       "pr": 1242,
-      "record": "20261221T200003Z-a646a51e",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T094355Z-a8c57b8f",
+      "commit": "fffe5c3322d24d0517e7888d8a297df14c6480f8",
       "tests": [
         "tests/gate/kit/lane_correction_replay.py"
       ]
