@@ -29,10 +29,12 @@ def bounded(s: Scratch) -> None:
         cwd=r,
         env=tool_homes() | {"QC_RECORD": "ls\ngit"},
     )
-    line = next(
-        ln for ln in ran.err.splitlines() if ln.startswith('qc sandbox: record {"attempts"')
-    )
-    fin = json.loads(line.split("record ", 1)[1])
+    recs = [
+        json.loads(ln.removeprefix("qc sandbox: record "))
+        for ln in ran.err.splitlines()
+        if ln.startswith("qc sandbox: record ")
+    ]
+    fin = next(r for r in recs if "attempts" in r)
     att = fin["attempts"]
     assert fin["recorded"] == len(att), fin["recorded"]
     ls = [a for a in att if a["kind"] == "run" and a["program"] == "ls"]
