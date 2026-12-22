@@ -133,13 +133,8 @@
       ]
     },
     "acceptance-gate-time-any-runner": {
-      "status": "built",
-      "pr": 1556,
-      "record": "20261221T200048Z-afa46ea0",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
-      "tests": [
-        "tests/gate/kit/test_gate_any_runner.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-fast-hook": {
       "status": "built",
