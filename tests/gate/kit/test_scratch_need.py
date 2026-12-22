@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from scratch_need import check_tests, follows, kinds, memory, refused, sized
+from scratch_need import check_tests, finished, follows, kinds, memory, refused, sized
 
 Case = Callable[..., None]
 
@@ -30,6 +30,10 @@ def test_memory(case: Case) -> None:
 
 def test_kinds(case: Case) -> None:
     case(kinds)
+
+
+def test_finished(case: Case) -> None:
+    case(finished)
 
 
 @pytest.mark.e2e
