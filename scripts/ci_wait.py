@@ -434,10 +434,8 @@ def cmd_ci_wait(args: list[str]) -> int:
     skips: list[Run] = []  # the head's runs when every one skipped: no CI (#1844)
 
     def latest() -> list[Run]:
-        """The newest run of each workflow on the head (a rerun or a later event replaces one),
-        save that a skipped run never stands for a workflow with a run not skipped, running or
-        concluded (a draft's run beside the one marking it ready fires: check.yml's draft guard,
-        #1844); none when every run skipped (skips holds them)."""
+        """The run standing for each workflow on the head, as merge_ask.current_runs picks it
+        (#1844); none when every run skipped (skips holds them)."""
         by: dict[str, Run] = {}
         for x in runs(head, repo, None, fix, err=Refuse):
             k = x["workflowName"]
