@@ -762,11 +762,12 @@ def recshim(  # noqa: PLR0913, PLR0917  # the shim's own fields
 ) -> str:
     """The one recording shim, herdr's and each run program's (schema.md, Attempt record, Run record).
 
-    A run shim (REAL empty) runs the next NAME on PATH past its own dir that this call has not run yet: the call's
-    chain is OCTO_FEATHER_SHIM_PASS, its PID then each shim file it ran, one a line, which the shim sets for its
-    child and the kit's stash guard for what it execs (#1850). A PID not its own is another call's (a git hook's git),
-    so a fresh chain. So a chain of such shims in any order on PATH, repeated dirs too, reaches the real program once;
-    one entered again in its own chain, or with nothing left to run, exits 127 naming why, the call not made."""
+    A run shim (REAL empty) runs the next NAME on PATH past its own dir that this call has not reached yet: its chain
+    is OCTO_FEATHER_SHIM_PASS, this process's PID then each file a run shim of the call ran or handed it to, one a
+    line, which the shim sets for what it runs (#1850). A PID not its own is another call's (a git hook's git), so a
+    fresh chain. Entered again in its own chain (a later NAME, the stash guard, led back), it records nothing and execs
+    the next such file in its place. Each hand-on adds a file to the chain and none is picked twice, so the real program
+    runs once, in any order of shims on PATH, repeated dirs too; nothing left to run: exit 127 naming why, no call made."""
     return (
         f"""#!{py}
 # qc sandbox {kind} shim for {name}: record the call (argv before, exit after), run the real program unchanged.
@@ -780,14 +781,23 @@ while i < len(a):
     if a[i].split("=", 1)[0] in DROP and "=" in a[i]: i += 1; continue
     args.append(a[i]); i += 1
 PASS, ran = "OCTO_FEATHER_SHIM_PASS", None   # this call's chain (the docstring of recshim in octo-feather-qc-sandbox)
-if not REAL:   # the real program: the next NAME on PATH past this shim's own dir, never one this call ran
+def hand_on():   # REAL in this process's place: Python's ignored signals back to default (as subprocess does), the chain
+    try:
+        for s in (signal.SIGPIPE, signal.SIGXFSZ):
+            signal.signal(s, signal.SIG_DFL)
+        env = {k: v for k, v in os.environ.items() if k not in ENVDROP}
+        if ran is not None:
+            env[PASS] = f"{os.getpid()}\n" + "".join(f"{f}\n" for f in sorted(ran))
+        os.execve(REAL, [REAL, *PRE, *args], env)
+    except OSError as e:
+        print(f"qc sandbox {NAME} shim: {REAL} not run ({e})", file=sys.stderr)
+    os._exit(127)
+if not REAL:   # the real program: the next NAME on PATH past this shim's own dir that this call has not reached
     me = os.path.realpath(__file__)
     own = os.path.dirname(me)
     pid, *was = os.environ.get(PASS, "").split("\n")
     ran = {os.path.realpath(f) for f in was if f} if pid == str(os.getpid()) else set()
-    if me in ran:
-        sys.exit(print(f"qc sandbox {NAME} shim {me}: already ran in this {NAME} call (a {NAME} after it on PATH led "
-                       "back to it); call not made", file=sys.stderr) or 127)
+    again = me in ran
     ran.add(me)
     dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
     at = next((i for i, d in enumerate(dirs) if os.path.realpath(d) == own), -1)   # -1: run by path, all of PATH
@@ -795,24 +805,19 @@ if not REAL:   # the real program: the next NAME on PATH past this shim's own di
                  if os.path.isfile(f) and os.access(f, os.X_OK) and os.path.realpath(f) not in ran), "")
     if not REAL:
         sys.exit(print(f"qc sandbox {NAME} shim {me}: no {NAME} on PATH after this run shim that this call has not "
-                       "run already; call not made", file=sys.stderr) or 127)
+                       f"reached already{' (it led back here)' if again else ''}; call not made", file=sys.stderr)
+                 or 127)
+    ran.add(os.path.realpath(REAL))
+    if again:   # this call is recorded by its first entry: the next file in this one's place
+        hand_on()
 c = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
 try:
     c.connect(SOCK); c.send(json.dumps({"t": KIND, "program": NAME, "argv": [x[:4000] for x in args][:200]}).encode())
 except OSError as e:
     sys.exit(print(f"qc sandbox {NAME} shim: attempt record unreachable ({e}); call not made", file=sys.stderr) or 70)
-env = {k: v for k, v in os.environ.items() if k not in ENVDROP}
 pid = os.fork()
-if not pid:   # the child: the chain marked with its own PID (a run shim), then the real program in its place
-    try:
-        for s in (signal.SIGPIPE, signal.SIGXFSZ):   # Python's ignored ones back to default, as subprocess does
-            signal.signal(s, signal.SIG_DFL)
-        if ran is not None:
-            env[PASS] = f"{os.getpid()}\n" + "".join(f"{f}\n" for f in sorted(ran))
-        os.execve(REAL, [REAL, *PRE, *args], env)
-    except OSError as e:
-        print(f"qc sandbox {NAME} shim: {REAL} not run ({e})", file=sys.stderr)
-    os._exit(127)
+if not pid:   # the child: the real program, the chain marked with the child's own PID
+    hand_on()
 rc = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 rc = 128 - rc if rc < 0 else rc
 try:   # then wait for the recorder's close: it has written this call's entry (a recorder gone ends the wait too)
