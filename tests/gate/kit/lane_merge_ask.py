@@ -944,11 +944,13 @@ class CurrentHead:
     def projection(self, d: dict[str, Any]) -> None:
         d["statusCheckRollup"] = copy.deepcopy(self.rollup)
 
-    def head(self, rs: list[dict[str, Any]], workflow: int = 5) -> None:
-        """H's check runs RS and its workflow runs (actions/runs), suite 20's of WORKFLOW."""
+    def head(self, rs: list[dict[str, Any]], workflow: int = 5, skipped: int = 10) -> None:
+        """H's check runs RS and its workflow runs (actions/runs), suite 20's of WORKFLOW, suite
+        10's (skipped) run id SKIPPED."""
         h = self.ln.h
         self.ln.runs(h, rs)
-        wf = [{"id": 10, "check_suite_id": 10, "workflow_id": 5, "head_sha": h}]
+        wf = [{"id": skipped, "check_suite_id": 10, "workflow_id": 5, "head_sha": h}]
+        wf[0]["conclusion"] = "skipped"
         wf.append({"id": 20, "check_suite_id": 20, "workflow_id": workflow, "head_sha": h})
         page = f"{API}/actions/runs?head_sha={h}&per_page=100.json"
         self.s.gh.store(page, {"total_count": 2, "workflow_runs": wf})
@@ -959,13 +961,17 @@ class CurrentHead:
 
 def current_head_checks(s: Scratch) -> None:
     """issue-lifecycle#acceptance-ci-status-only (gh786, PR #788): a draft's skipped runs and the
-    eligible run's success on the SAME PR head pass; the current run failing, pending, cancelled
-    or unknown, or a red legacy status context beside it, each refuses naming it."""
+    eligible run's success on the SAME PR head pass; the current run failing, pending (a skipped
+    run newer than it beside, PR #1817's shape, #1844), cancelled or unknown, or a red legacy
+    status context beside it, each refuses naming it."""
     c = CurrentHead(s)
     failing = f"Checks: failing on head {c.hh}: check"
     c.head(c.runs(conclusion="failure"))
     c.refused(f"{failing} failure; fix them")
     c.head(c.runs(status="in_progress", conclusion=None))
+    c.refused(f"Checks: pending on head {c.hh}: check in_progress; wait for them")
+    # PR #1817's shape (#1844): the skipped run newer than the real one, which still runs
+    c.head(c.runs(status="in_progress", conclusion=None), skipped=30)
     c.refused(f"Checks: pending on head {c.hh}: check in_progress; wait for them")
     c.head(c.runs(conclusion="cancelled"))
     c.refused(f"{failing} cancelled; fix them")
