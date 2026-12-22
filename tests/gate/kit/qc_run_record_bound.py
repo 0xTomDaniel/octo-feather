@@ -3,9 +3,9 @@ director 2026-12-22: a case's run record stays bounded and readable, its bound t
 run recording ls and git (QC_RECORD) whose judge runs ls 525 times, 510 exiting 0 then 15
 exiting 2, and `git --version` 3 times. The record holds the first 500 ls runs one by one (the
 bound per program), then one summary for ls (its 525 runs, 500 kept, exits 0 x510 and 2 x15) and
-none for git, whose 3 runs are within the bound and the only git entries (the sandbox's own proof
-runs git before the record is live); the record stays whole (recorded equals its entries) and the
-run's stderr names the cut, the bound and the totals (bounded)."""
+none for git, whose runs are within the bound, each of the judge's 3 recorded (read by their own
+argv: the sandbox's proof may run git too, #1849); the record stays whole (recorded equals its
+entries) and the run's stderr names the cut, the bound and the totals (bounded)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def bounded(s: Scratch) -> None:
     assert len(ls) == 500, len(ls)
     assert all(a["argv"] == ["/"] and a["exit"] == 0 for a in ls), [a["argv"] for a in ls][:3]
     git = [a for a in att if a["kind"] == "run" and a["program"] == "git"]
-    assert [(a["argv"], a["exit"]) for a in git] == [(["--version"], 0)] * 3, git
+    assert [a["exit"] for a in git if a["argv"] == ["--version"]] == [0, 0, 0], git
     sums = [a for a in att if a["kind"] == "run_summary"]
     assert len(sums) == 1, sums
     (g,) = sums
