@@ -166,7 +166,8 @@ Memory need (#1611): a KIND run's, the largest memory_peak among KIND's lines th
 ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's
 number in PEAKS; with no such line, the seeded default of gate-budget.toml's [memory_need] table:
 its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select, gate-fast), else
-run. A KIND run of N selected items' (run --items N; owner ruling 2026-12-18 #1810, #1815: the
+run. A KIND run of N selected items' (run --items N;
+director's call 2026-12-18 (#1810), on the owner's question, #1815: the
 fast gate's, its selection's count as octo-feather-gate --help, select, names it, known before any
 test starts), from runs of its size, not KIND's worst case: the largest memory_peak among KIND's
 lines that hold one and a size (items) and ended in the last RECENT days, in its size bucket, plus
@@ -204,7 +205,8 @@ under ADMISSION_LOCK (scratch-admission.lock in the state dir, flock), the recor
 ADMISSION, scratch-admission/ there: what, need, pid, arrival, admitted, unit or pane, passed)
 written from the start's first check, so two starts at once never both take the room one fits (a
 record, as no cgroup holds a start before its scope, nor any while it waits). In arrival order, with
-backfill (owner ruling 2026-12-18 #1810, #1814): a start is admitted when its need fits in the room:
+backfill (director's call 2026-12-18 (#1810), on the owner's question, #1814): a start is admitted
+when its need fits in the room:
 the available memory, never more than the least any waiter ahead of it that holds room has over its
 need at any point it could start, as conservative backfill reckons it without runtimes. Those
 points: the available memory plus what each set of the reserving holders frees as it ends (its
