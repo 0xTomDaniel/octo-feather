@@ -12,7 +12,7 @@ set -euo pipefail
 [[ -z "${CHECK_REFS_TEST_COPY:-}" ]] || { echo "check-refs test: nested run in a copy (a planted file passed check-refs)" >&2; exit 1; }
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.home"' EXIT
-(cd "$kit" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$t"
+(cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t"
 g() { git -C "$t" -c user.name=t -c user.email=t@t "$@"; }
 g init -q; g add -A; g commit -qm base
 (cd "$t" && just check-refs >/dev/null 2>&1) || { echo "check-refs test: clean copy is not green" >&2; (cd "$t" && just check-refs) >&2; exit 1; }

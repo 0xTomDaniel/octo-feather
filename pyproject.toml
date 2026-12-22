@@ -48,6 +48,7 @@ extend-include = [
   "scripts/check-behavior-smoke",
   "scripts/check-dashes",
   "scripts/check-refs",
+  "scripts/check-anchors",
   "scripts/check-home-paths",
   "scripts/check-decision-log",
   "scripts/check-evals",

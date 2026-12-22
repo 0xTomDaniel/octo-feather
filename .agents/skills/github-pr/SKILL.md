@@ -72,12 +72,11 @@ durable workflow artifacts.
 
 ## Spec PR
 
-- When: director, on the owner's `build <spec>` once `octo-feather-accepted`
-  exits 0 on it, before any lane code, in the spec's shaping branch's worktree.
-- How: run `octo-feather-spec-pr`; its `--help` owns its steps, flags, body
-  and refusals. On a refusal, do its fix, then rerun it.
-- The open PRs on the same spec it prints are your input for merge order; the
-  command never acts on them.
+- The shaper, when spec `#gates-merge` says
+  (docs/specs/issue-lifecycle.spec.html): run
+  `octo-feather-spec-pr` in the spec's shaping worktree, `spec/<slug>`; what it
+  checks, merges and tells: its `--help`. A refusal names its fix: do it, then
+  run the command again, until it exits 0.
 
 ## Wait For CI
 
@@ -94,7 +93,7 @@ GitHub every few seconds, and seven of them spent the account's hourly API limit
   (docs/specs/issue-lifecycle.spec.html); read it there, never restate it.
   The command, with the head that rule names:
   `octo-feather-lane merge <N> <head>` (what it runs after the merge, tickets
-  done included: its `--help`). A spec PR, with no lane record: `gh pr merge <N> --merge --match-head-commit <head>`.
+  done included: its `--help`).
   Required failed checks remain blockers until fixed or durably waived
   through a repository-approved path.
 - Supervisor, once `octo-feather-lane merge-ask <N>` passes: run the

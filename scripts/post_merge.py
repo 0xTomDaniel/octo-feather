@@ -71,13 +71,14 @@ as that merge read it: {tier, allowed, relay, proof, calls, optouts}: tier the t
 printed, one line each (`Tier: <n>`, each `- <reason>`, `Waits for: <whom>`); allowed how the
 merge went, "tier" (its tier waits for nobody), "relay" (the director's relay of that head),
 "relay carried" (a relay of an earlier head carried over), "owner" (a tier 3 ask's answer merge by
-the owner for that head, from the inbox) or "owner carried" (his answer for an earlier head
-carried over); relay that relay's `at`, or that answer's ask id ("" by the tier); proof the carry's
-proof line ("" otherwise); calls each spec call the lane diff
-added, {spec (its log's slug), line (the whole call, one JSON object as its log holds it)};
-optouts each behaviour-neutral opt-out, {commit, reason (`Behaviour-neutral: <reason>`)}; the
-merge's own reads, no other: octo-feather-lane digest reads it). Written whole each time (a
-temp file renamed over it), so a reader never sees half of one.
+the owner for that head, from the inbox), "owner carried" (his answer for an earlier head
+carried over) or "accepted" (a spec PR's merge on the owner's Accept spec of every page, its tier
+`Tier: spec, owner accepted`: octo-feather-spec-pr --help, merge); relay that relay's `at`, or
+that answer's ask id ("" by the tier); proof the carry's proof line ("" otherwise); calls each
+spec call the lane diff added, {spec (its log's slug), line (the whole call, one JSON object as
+its log holds it)}; optouts each behaviour-neutral opt-out, {commit, reason (`Behaviour-neutral:
+<reason>`)}; the merge's own reads, no other: octo-feather-lane digest reads it). Written whole
+each time (a temp file renamed over it), so a reader never sees half of one.
 """
 
 __all__ = [
@@ -122,6 +123,8 @@ from lane_cli import KIT as LANE_KIT
 from lane_cli import (
     NAME,
     Refuse,
+    SpecPr,
+    SpecPrs,
     director_only,
     dtm,
     gh,
@@ -150,7 +153,8 @@ if TYPE_CHECKING:
     from merge_ask import Snapshot
 
 Outcome = Literal["ok", "stopped", "pending"]
-Allowed = Literal["tier", "relay", "relay carried", "owner", "owner carried"]  # Ask.allowed
+# Ask.allowed
+Allowed = Literal["tier", "relay", "relay carried", "owner", "owner carried", "accepted"]
 
 
 class Merge(Protocol):
@@ -2492,7 +2496,9 @@ def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one
         due.append((name, sup, issue))
     files = _rule_files(pm) if due else []
     listed = ", ".join(files) or "none"
-    sender = f"from the post-merge routine of lane {pm.lane}"
+    spec = SpecPrs(lanes.parent, Refused).named(pm.lane, pm.pr)  # a spec PR's merge: named as such
+    merging_name = f"spec PR {spec.slug}" if spec else f"lane {pm.lane}"
+    sender = f"from the post-merge routine of {merging_name}"
     msg = (
         f"main moved to {pm.merge[:12]} (#{pm.pr} {d['title']}); rule files changed: {listed}; "
         f"re-read the changed ones before your next step. ({sender})"
@@ -2721,6 +2727,8 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
     branch, delete the branch locally (merged only) and on origin. Any refusal stops the step,
     what ran before named."""
     lanes = pm.lanes
+    if spec := SpecPrs(lanes.parent, Refused).named(pm.lane, pm.pr):
+        return _spec_teardown(spec)
     path = lanes / "archive" / f"{pm.lane}.toml"
     if not path.exists():
         msg = f"lane {pm.lane} not archived; its archive starts this step"
@@ -2836,6 +2844,16 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
         msg = "; ".join([*done, f"{e}; nothing after it ran: fix it, then rerun"])
         raise Refused(msg) from e
     return "; ".join(done)
+
+
+def _spec_teardown(rec: SpecPr) -> str:
+    """Step 8 for a spec PR's merge (#1614, #1826): what it does, HELP's step 8 teardown."""
+    where, moved = SpecPrs(state_dir(), Refused).archive(rec, "merged")
+    return (
+        f"spec PR {rec.slug}: record {'archived' if moved else 'already archived'} to {where}; no "
+        f"lane worktree, branch or space torn down (spec/{rec.slug} and its worktree are the "
+        "shaper's)"
+    )
 
 
 # The routine's steps in order (#396 merged and main CI, #397 kit refresh, #1078 checkout, #1250
@@ -3159,7 +3177,7 @@ def _tell_end(lanes: Path, rec: Record, show: Callable[[str], None]) -> int:
     part (its close items); none for a record the archive recorded no part in."""
     c = rec.close
     if c is None:
-        return 0
+        return _tell_spec_end(lanes, rec, show)
     t7 = rec.steps[-1].line
     kept = [x for x in t7.split("; ") if "kept" in x]
     summary = "; ".join(f"step {s.number} {s.name} {_said(s)}" for s in rec.steps)
@@ -3173,6 +3191,33 @@ def _tell_end(lanes: Path, rec: Record, show: Callable[[str], None]) -> int:
             "; ".join(c.corrections) or "correction lanes: none recorded",
             f"left on disk on purpose: {'; '.join(kept) or 'nothing'}",
             f"teardown: {t7}",
+        ]
+    )
+    return tell_director(lanes, rec.lane, "end", msg, show)
+
+
+def _tell_spec_end(lanes: Path, rec: Record, show: Callable[[str], None]) -> int:
+    """A spec PR's merge (#1614), every step ok: the director's one message for it, its main CI
+    read, kit refresh, the lanes told and the record archived; none for a record of no spec PR (a
+    lane's, which the archive's part makes whole)."""
+    try:
+        spec = SpecPrs(lanes.parent, Refused).named(rec.lane, rec.pr)
+    except Refused as e:
+        show(f"director NOT told: {e}")
+        return 1
+    if spec is None:
+        return 0
+    by = {s.name: s.line for s in rec.steps}
+    summary = "; ".join(f"step {s.number} {s.name} {_said(s)}" for s in rec.steps)
+    msg = " | ".join(
+        [
+            (
+                f"spec PR {spec.slug} merged: PR #{rec.pr} merged as {rec.merge[:12]}; "
+                f"post-merge {summary}"
+            ),
+            *(f"{name}: {by.get(name, 'not run')}" for name in STEPS[1:3]),
+            f"tell supervisors: {by.get('tell supervisors', 'not run')}",
+            f"teardown: {by.get('teardown', 'not run')}",
         ]
     )
     return tell_director(lanes, rec.lane, "end", msg, show)
@@ -4333,7 +4378,8 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    install's origin repo: every lane runs kit roles), whose supervisor pane `herdr agent get` finds
                    gets one herdr-say: "main moved to <merge sha12> (#PR <title>); rule files changed: <list or
                    none>; re-read the changed ones before your next step. (from the post-merge routine of lane
-                   <lane>)", <lane> the merging lane, its sender. Rule files: what the merge commit
+                   <lane>)", <lane> the merging lane, its sender (a spec PR's merge:
+                   `(from the post-merge routine of spec PR <slug>)`). Rule files: what the merge commit
                    changed against its first parent (git in the current repo, fetched from origin when missing)
                    under agents/*.md, .agents/skills/, .skillfile/patches/, AGENTS.md, docs/adr/, docs/specs/.
                    A pane Herdr does not find (agent_not_found, read from stderr or stdout) is never sent to (why:
@@ -4355,7 +4401,15 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    writes no prod line; the step goes on to the other supervisors, then stops. Its line:
                    `NOT told: ...; told: ...; already told: ...; not woken: ...; gone: director to resume or
                    archive: ...`
-  step 8 teardown  only once $(octo-feather-state)/lanes/archive/<lane>.toml exists (`octo-feather-lane archive`
+  step 8 teardown  a spec PR's merge (its name spec-<slug>, its record as lane_cli.SpecPrs named finds it;
+                   octo-feather-spec-pr merges it and runs this routine): its record archived, reason merged
+                   (lane_cli.SpecPrs archive; `already archived` on a rerun); no lane worktree, branch or space
+                   is its own (spec/<slug> and its worktree are the shaper's); `spec PR <slug>: record archived
+                   to <path>; ...`. Its steps all ok, the director gets the one message for the merge: `spec PR
+                   <slug> merged: PR #<n> merged as <sha12>; post-merge <summary> | main CI: <line> | kit
+                   refresh: <line> | tell supervisors: <line> | teardown: <line>`, once, as the routine's
+                   other messages (below). A lane's:
+                   only once $(octo-feather-state)/lanes/archive/<lane>.toml exists (`octo-feather-lane archive`
                    moves it there, then starts this step in its teardown unit), else `pending: lane <lane> not
                    archived; its archive starts this step`; an archived record whose `pr` is not PR stops. In order, each stop keeping the
                    rest: first step 3's live-run rule on a run whose recorded process works in the lane's

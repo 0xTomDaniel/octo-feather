@@ -6,8 +6,8 @@
     "acceptance-index-links": {
       "status": "built",
       "pr": 1742,
-      "record": "20261221T205441Z-8c63ab3b",
-      "commit": "7d523e79e73b831639da1df2963c32c288d5b828",
+      "record": "20261221T231005Z-c52d9691",
+      "commit": "49e19d96503c5d78ba4366eab97ac29c204eb939",
       "tests": [
         "tests/gate/kit/index_links.py"
       ]

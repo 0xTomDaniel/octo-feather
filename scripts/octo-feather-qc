@@ -1324,8 +1324,8 @@ def modes(argv: list[str]) -> int | None:
 def main(argv: list[str]) -> int:
     if (rc := modes(argv)) is not None:
         return rc
+    gate_free()   # the precondition first: refused before the scratch root's start-up costs a second (#1828)
     own_root()
-    gate_free()
     nosb = "--no-sandbox" in argv
     argv = [a for a in argv if a != "--no-sandbox"]
     n = next((k for k, a in enumerate(argv) if k and not a.endswith(".status.json")), len(argv))   # STATUS...

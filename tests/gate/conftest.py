@@ -47,14 +47,18 @@ one JSON line there, {"line": NAME, "cpu_s": its CPU building it}; the item's cp
 cpu_shared property ({NAME: seconds}, JSON; the trend step's cpu_shared) carries it. After the run the controller
 shows each item's CPU and wall seconds, each shared line, and names each item over test_cpu_seconds in the root's
 gate-budget.toml (its form: octo-feather-lane --help, report) but one carrying pytest's `e2e` marker (quality spec
-#acceptance-test-cpu-budget). Such an item the change adds or changes (since the merge base with the default
-branch), as `octo-feather-gate changed` (when on PATH) names one, is measured again once, alone: after the run, in a
+#acceptance-test-cpu-budget); an entry of its [test_cpu_seconds_for] table (one exact pytest node id = seconds, never a
+file) is the budget of the item it names instead, each such item run named with it (`cpu budget: <s> for <node>
+(gate-budget.toml test_cpu_seconds_for)`); an entry that is not one (a key without `<file>::<test>`, a value not a
+number > 0) is named and fails the run, every other item judged as ever. An item over its budget the change adds or
+changes (since the merge base with the default branch), as `octo-feather-gate changed` (when on PATH) names one, is measured again once, alone: after the run, in a
 pytest of its own (-n 0 under xdist) from the same root and environment, GATE_CPU_AGAIN set there so it judges
 nothing and writes no trend line (one line per run). Over again (or no CPU measured), it fails the run, named with both CPU times and the budget; under, the run
 passes and names it over once, with both. One unchanged is reported only, as is a shared line; no item over the
 budget, no second run. Stdlib getrusage, not a plugin: pytest-monitor (last release
-2023) measures the pytest process only, into its own sqlite, without xdist; pytest-timing (new in 2026) records CPU into its own report, with no
-per-test budget.
+2023) measures the pytest process only, into its own sqlite, without xdist; pytest-timing (0.4.0, 2026) records each
+test's CPU with its live subprocesses under xdist, but its only budget (`pytest-timing compare`) caps a common test's
+increase over a baseline run, never an added test, with no absolute or per-node budget and no run alone again.
 
 Also copyable unchanged: every item runs with an empty scratch XDG_CONFIG_HOME, never the caller's (CONFIG_HOME).
 
@@ -74,7 +78,7 @@ OCTO_FEATHER_GATE_ITEMS=FILE (octo-feather-gate select, with --collect-only): th
 collected item there as JSON, {node id: {"e2e": whether it carries pytest's e2e marker}}, so one collection names the
 items and their tier.
 """
-import datetime, functools, json, os, re, shutil, subprocess, sys, tempfile
+import datetime, functools, json, math, os, re, shutil, subprocess, sys, tempfile
 try:
     import resource
 except ImportError:   # not POSIX: no CPU measure
@@ -101,7 +105,7 @@ TAGS = "OCTO_FEATHER_QC_TAGS"
 ITEMS = "OCTO_FEATHER_GATE_ITEMS"
 CPU = "cpu_s"
 NODE = "node"   # a step's pytest node id, unique where its junit name is not
-BUDGET, BUDGET_KEY = "gate-budget.toml", "test_cpu_seconds"
+BUDGET, BUDGET_KEY, BUDGET_FOR = "gate-budget.toml", "test_cpu_seconds", "test_cpu_seconds_for"
 AGAIN = "GATE_CPU_AGAIN"   # set in the run that measures a changed over-budget item again alone
 SHARED, SHARED_PROP = "GATE_SHARED_CPU", "cpu_shared"   # shared set-up's own CPU lines (this file's docstring)
 LAST = "octo_feather_last_seconds"   # the controller's read, in each xdist worker's workerinput
@@ -461,6 +465,9 @@ class _CpuShown:
         self.again_cpu: dict[str, float | None] = {}   # each changed item over the budget: its CPU run again alone
         self.failing: list[str] = []   # changed items over the budget twice: the run fails
         self.changed_why = ""
+        (b, why), (named, bad) = self.budget(), self.budget_for()
+        self.invalid = [] if os.environ.get(AGAIN) else bad   # a run measuring one item again judges nothing
+        self.budgets: tuple[float | None, dict[str, float], str] = (b, named, why)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         r = self.items.setdefault(report.nodeid, {"wall": 0.0, "cpu": None, "e2e": bool(report.keywords.get("e2e"))})
@@ -472,9 +479,13 @@ class _CpuShown:
                 self.shared += [(line, float(s), report.nodeid) for line, s in json.loads(v).items()]
 
     def over(self) -> list[tuple[str, dict[str, Any]]]:
-        b = self.budget()[0]
-        return [] if b is None else [(n, r) for n, r in self.items.items()
-                                     if r["cpu"] is not None and not r["e2e"] and r["cpu"] > b]
+        return [] if self.budgets[0] is None else [(n, r) for n, r in self.items.items()
+                                                   if r["cpu"] is not None and not r["e2e"] and r["cpu"] > self.limit(n)[0]]
+
+    def limit(self, node: str) -> tuple[float, bool]:
+        """NODE's budget, test_cpu_seconds read, and whether a [test_cpu_seconds_for] entry (its node id) set it."""
+        b, named, _ = self.budgets
+        return (named[node], True) if node in named else (b or 0.0, False)
 
     def changed(self) -> set[str] | None:
         """The changed test items as `octo-feather-gate changed` names them (pytest arguments), or None and why."""
@@ -506,14 +517,16 @@ class _CpuShown:
         return next((_cpu_s(c).get(CPU) for c in cases if _node(c).get(NODE) == node), None)
 
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
-        over, b = self.over(), self.budget()[0]
-        if not over or b is None or os.environ.get(AGAIN):   # a run measuring one item again judges nothing
+        over = self.over()
+        if self.invalid and session.exitstatus == 0:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        if not over or os.environ.get(AGAIN):   # a run measuring one item again judges nothing
             return
         args = self.changed() or set[str]()
         for n, _ in over:
             if n in args or n.split("::")[0] in args:
                 self.again_cpu[n] = cpu = self.again(session.config, n)
-                if cpu is None or cpu > b:
+                if cpu is None or cpu > self.limit(n)[0]:
                     self.failing.append(n)
         if self.failing and session.exitstatus == 0:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
@@ -530,11 +543,40 @@ class _CpuShown:
             return None, f"{BUDGET}: {e}"
         if v is None:
             return None, f"{BUDGET}: no {BUDGET_KEY}"
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
-            return None, f"{BUDGET}: {BUDGET_KEY} {v!r} is not a number > 0"
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            return None, f"{BUDGET}: {BUDGET_KEY} {v!r} is not a finite number > 0"
         return float(v), ""
 
+    def budget_for(self) -> tuple[dict[str, float], list[str]]:
+        """[test_cpu_seconds_for] from the root's gate-budget.toml: each valid entry's budget, and a line naming each
+        invalid one (a file budget() cannot read: none). Stdlib checks, not a Pydantic model: this file is the kit's,
+        whose own Python stays stdlib-only (AGENTS.md Rules), and templates/python's runner is its byte copy
+        (scripts/check-templates, COPIES), one runner for both."""
+        try:
+            t: object = tomllib.loads((self.root / BUDGET).read_text()).get(BUDGET_FOR, {}) if tomllib else {}
+        except (OSError, ValueError):
+            return {}, []
+        if not isinstance(t, dict):
+            return {}, [f"{BUDGET}: {BUDGET_FOR} {t!r} is not a table"]
+        named: dict[str, float] = {}
+        bad: list[str] = []
+        for k, x in cast("dict[str, object]", t).items():
+            file, sep, test = k.partition("::")
+            if not (file and sep and test):
+                bad.append(f"{BUDGET}: {BUDGET_FOR} {k!r} is not one pytest node id (<file>::<test>), never a file")
+            elif isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or x <= 0:
+                bad.append(f"{BUDGET}: {BUDGET_FOR} {k!r} = {x!r} is not a finite number > 0")
+            else:
+                named[k] = float(x)
+        return named, bad
+
+    def applied(self, names: list[str]) -> list[str]:
+        """A line for each of NAMES a [test_cpu_seconds_for] entry gives its budget."""
+        return [f"cpu budget: {_secs(self.limit(n)[0])} for {n} ({BUDGET} {BUDGET_FOR})" for n in names
+                if self.limit(n)[1]]
+
     def pytest_terminal_summary(self, terminalreporter: pytest.TerminalReporter) -> None:
+        terminalreporter.write("".join(f"cpu budget: {line}: the run fails\n" for line in self.invalid))
         shown = sorted(((n, r) for n, r in self.items.items() if r["cpu"] is not None), key=lambda x: -x[1]["cpu"])
         if not shown:
             return
@@ -544,22 +586,25 @@ class _CpuShown:
             tr.write_line(f"{_secs(r['cpu']):>9} cpu {_secs(r['wall']):>9} wall  {n}" + ("  (e2e)" if r["e2e"] else ""))
         for line, s, n in sorted(self.shared, key=lambda x: -x[1]):
             tr.write_line(f"{_secs(s):>9} cpu {'':>9}       shared set-up {line} (built in {n}; its own line, report-only)")
-        b, why = self.budget()
+        b, _, why = self.budgets
         if b is None:
             tr.write_line(f"cpu budget: none ({why})")
             return
-        over = [(n, r) for n, r in shown if not r["e2e"] and r["cpu"] > b]
+        for line in self.applied([n for n, _ in shown]):
+            tr.write_line(line)
+        over = [(n, r) for n, r in shown if not r["e2e"] and r["cpu"] > self.limit(n)[0]]
         for n, r in over:
+            lim = self.limit(n)[0]
             cpu = self.again_cpu.get(n)
             alone = "no CPU measured" if cpu is None else f"{_secs(cpu)} CPU"
             if n in self.failing:
-                tr.write_line(f"OVER CPU BUDGET: {n} {_secs(r['cpu'])} CPU, alone again {alone}, budget {_secs(b)} "
+                tr.write_line(f"OVER CPU BUDGET: {n} {_secs(r['cpu'])} CPU, alone again {alone}, budget {_secs(lim)} "
                               "(changed, over twice: the gate fails)")
             elif n in self.again_cpu:
-                tr.write_line(f"OVER CPU BUDGET: {n} {_secs(r['cpu'])} CPU, alone again {alone}, budget {_secs(b)} "
+                tr.write_line(f"OVER CPU BUDGET: {n} {_secs(r['cpu'])} CPU, alone again {alone}, budget {_secs(lim)} "
                               "(changed, over once: passes)")
             else:
-                tr.write_line(f"OVER CPU BUDGET: {n} {_secs(r['cpu'])} CPU, budget {_secs(b)} (report-only)")
+                tr.write_line(f"OVER CPU BUDGET: {n} {_secs(r['cpu'])} CPU, budget {_secs(lim)} (report-only)")
         if self.changed_why:
             tr.write_line(f"cpu budget: changed test items judged by octo-feather-gate: {self.changed_why}")
         once = len(self.again_cpu) - len(self.failing)

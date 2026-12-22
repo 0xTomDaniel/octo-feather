@@ -19,7 +19,7 @@ set -euo pipefail
 [[ -z "${GATE_FAULTS_TEST_COPY:-}" ]] || { echo "gate-faults test: nested run in a copy (a planted fault passed the gate)" >&2; exit 1; }
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.home"' EXIT
-(cd "$kit" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$t"
+(cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 g() { git -C "$t" "$@"; }
 # The copy's gate runs no other test, no kit test module, and installs no packages (as tests/check-refs.sh).
