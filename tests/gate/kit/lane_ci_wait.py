@@ -20,6 +20,12 @@ unmodified, gh 2.102.0, 2026-12-22): pushed while a draft and marked ready, its 
 event's run went to the old head); reopened, real run 50996596966 running beside that skipped one
 (lane-ci-wait-1847-running.json, 07:05:53Z); the real run completed success
 (lane-ci-wait-1847-done.json, 07:28:46Z). ci-wait waits through both, then reports the real run.
+#1817's order, the skipped run newer than the real one: PR #1847's head d34477e3, pushed to the
+ready PR (synchronize: real run 51007662839), then made a draft, closed and reopened (the
+reopened event's run 51007718516, newer, skipped by the draft guard); recorded while the real
+run ran (lane-ci-wait-1847-newer-running.json, 08:11:26Z) and once it completed success
+(lane-ci-wait-1847-newer-done.json, 08:35:55Z), each unmodified. ci-wait waits, then reports the
+older real run, never the newer skipped one.
 """
 
 from __future__ import annotations
@@ -137,5 +143,23 @@ def two_runs(s: Scratch) -> None:
     assert len(lists) == 3, f"not waited through the running answers: {s.gh.log()}"
 
 
+def newer_skipped(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-ci-alongside: PR #1847's head d34477e3, its skipped run
+    51007718516 newer than its real run 51007662839 (#1817's order), over two recorded polls
+    (running, then done; interval 0): ci-wait waits while the real run runs, then reports its
+    success, never the newer skipped run."""
+    tape(s, "green")
+    s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"
+    states = ("newer-running", "newer-done")
+    rec = [json.loads(TAPE.with_name(f"lane-ci-wait-1847-{x}.json").read_text()) for x in states]
+    s.gh.store("tape.json", [r for x in rec for r in x])
+    r = s.run([kit("octo-feather-lane"), "ci-wait", "1847", "--repo", REPO])
+    assert r.out == f"CI on PR #1847's head d34477e34589:\n- check success {RUNS}/51007662839", (
+        r.out
+    )
+    lists = [x for x in s.gh.log() if x.startswith("run list")]
+    assert len(lists) == 2, f"not waited while run 51007662839 ran: {s.gh.log()}"
+
+
 if __name__ == "__main__":
-    main(green, red, fallback, rate_limited, only_skipped, two_runs)
+    main(green, red, fallback, rate_limited, only_skipped, two_runs, newer_skipped)
