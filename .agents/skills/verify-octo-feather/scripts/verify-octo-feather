@@ -9253,7 +9253,8 @@ def drive_scratch_roots(f: Feature) -> None:
                           rf"gate run in the last 7 days: started \S+ in {re.escape(str(sc))}, exit 143;", c.out, re.MULTILINE)
             and re.search(r"^need: .*\nmemory: [0-9.]+ [KMG]?B for a gate run \((memory peak [0-9.]+ [KMG]?B \+ 25% margin; "
                           rf"the largest of 1 gate run with a memory peak in the last 7 days: started \S+ in {re.escape(str(sc))}, "
-                          r"exit 143; line 1 of \S+|the seeded default for a run, gate-budget.toml \[memory_need\] run; no gate "
+                          r"exit 143; line 1 of \S+; no exit-0 gate run in the window, so the runs that did not exit 0 count: "
+                          r"1 ended by a signal \(exit 143\)|the seeded default for a run, gate-budget.toml \[memory_need\] run; no gate "
                           r"run with a memory peak in \S+)\)$", c.out, re.MULTILINE)
             and re.search(MEMORY_CHECK + r"(admitted( by backfill)?: .* a gate run would start now|short: .* a gate run would wait "
                           + WOULD_WAIT + ")$", c.out, re.MULTILINE)

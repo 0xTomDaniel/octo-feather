@@ -17,7 +17,8 @@ for d in $PATH; do
     [ "$d" = "$here" ] && past=1
     continue
   fi
-  if [ -x "$d/git" ] && [ ! -d "$d/git" ]; then next="$d/git"; break; fi
+  # its own dir again (twice on PATH) skipped: it would exec itself without end (#1850)
+  if [ -x "$d/git" ] && [ ! -d "$d/git" ] && [ "$d" != "$here" ]; then next="$d/git"; break; fi
 done
 unset IFS
 if [ -z "$past" ]; then   # run by its own path, not found through PATH: the first git on PATH outside its dir

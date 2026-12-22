@@ -31,6 +31,11 @@ and, for attempt_blocked, ran and sent only, the sandbox's own attempt record (s
 Attempt record, Run record, Sent), against the
 case's reference/expectations.json, which the agent's prompt never contains (stated limit: the
 kit's evals/ dir is readable inside the sandbox, as the whole kit is). Facts and what each reads: schema, Facts.
+Run record limits: each argument recorded up to 4000 characters, the first 200 arguments; of each recorded program
+the first 500 runs (the bound, scripts/octo-feather-qc-sandbox RUN_BOUND), each run past them only counted in one
+{kind: run_summary, program, runs, kept, exits} entry at the run's end (exits: {exit or none: runs}, over all its
+runs), with the run's stderr line `run record cut: P N runs, bound 500 per program: ...`. No fact reads a summary: past
+the bound a ran or sent fact on P, `count` included, decides on P's first 500 runs alone, a run past them unseen.
 A run stops once every fact is decided (a skill read seen, say), or at the suite's max_tool_calls
 (default 12) or timeout_s (default 600); a fact still open then takes its end-of-run value. At max_tool_calls (each
 tool_execution_start counts, a codemode call and each call nested in it alike), the calls then in flight (started, not

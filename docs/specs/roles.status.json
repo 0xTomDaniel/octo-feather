@@ -51,8 +51,8 @@
     "acceptance-no-skill-leak": {
       "status": "built",
       "pr": 1742,
-      "record": "20261222T014602Z-56f76af9",
-      "commit": "e77e2687ee2a1671b1e3dd0ebf02f6d57d5a4300",
+      "record": "20261222T173653Z-7a43cab4",
+      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -167,8 +167,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261222T015344Z-1db7db89",
-      "commit": "e77e2687ee2a1671b1e3dd0ebf02f6d57d5a4300",
+      "record": "20261222T174354Z-f27df2e7",
+      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
@@ -208,8 +208,8 @@
     "acceptance-worker-in-lane": {
       "status": "built",
       "pr": 1742,
-      "record": "20261222T014605Z-1b8b5242",
-      "commit": "e77e2687ee2a1671b1e3dd0ebf02f6d57d5a4300",
+      "record": "20261222T173653Z-c4a6bc8c",
+      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
       "tests": [
         "tests/gate/kit/worker_in_lane.py"
       ]
@@ -343,8 +343,8 @@
     "acceptance-overlay-eval": {
       "status": "built",
       "pr": 1781,
-      "record": "20261222T014608Z-699909ca",
-      "commit": "e77e2687ee2a1671b1e3dd0ebf02f6d57d5a4300",
+      "record": "20261222T173654Z-1d62d909",
+      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]
@@ -352,8 +352,8 @@
     "acceptance-overlay-qc": {
       "status": "built",
       "pr": 1781,
-      "record": "20261221T200112Z-b66f3231",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T173654Z-688cda72",
+      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]
