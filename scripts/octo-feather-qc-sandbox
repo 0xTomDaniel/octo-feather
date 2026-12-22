@@ -362,7 +362,7 @@ AT = {
     ("pane", "send-keys"),
     ("pane", "run"),
 }
-# The run record's bound (schema.md, Run record; #1851): of each recorded program, the first RUN_BOUND runs are entries,
+# The run record's bound (#1851; told in this --help, R, and octo-feather-qa --help): of each recorded program, the first RUN_BOUND runs are entries,
 # each run past them only counted in its one summary entry (kind run_summary, at the run's end), so a fan-out (4493 git
 # calls in one case, #1634) keeps the record readable.
 RUN_BOUND = 500
