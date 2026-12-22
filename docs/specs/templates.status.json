@@ -51,8 +51,13 @@
       "tests": []
     },
     "acceptance-target-agents-md": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1742,
+      "record": "20261222T164552Z-dbaf770e",
+      "commit": "b3a57cab9717f77b56739938d1c75c50540d9c5b",
+      "tests": [
+        "tests/gate/kit/spawn_skills.py"
+      ]
     },
     "acceptance-starter-verify": {
       "status": "built",

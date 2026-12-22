@@ -153,8 +153,13 @@
       "pr": null
     },
     "acceptance-pilot-pr": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 882,
+      "record": "20261222T164539Z-6eb15a99",
+      "commit": "b3a57cab9717f77b56739938d1c75c50540d9c5b",
+      "tests": [
+        "tests/lane-pilot-pr.sh"
+      ]
     },
     "acceptance-one-head": {
       "status": "built",
@@ -189,8 +194,13 @@
       "pr": null
     },
     "acceptance-integrate-conflict": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261222T164539Z-bde613ed",
+      "commit": "b3a57cab9717f77b56739938d1c75c50540d9c5b",
+      "tests": [
+        "tests/gate/kit/integrate_identity.py"
+      ]
     },
     "acceptance-integrate-red": {
       "status": "built",
@@ -319,8 +329,13 @@
       ]
     },
     "acceptance-merge-ask-siblings": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1164,
+      "record": "20261222T164540Z-1ee4e3af",
+      "commit": "b3a57cab9717f77b56739938d1c75c50540d9c5b",
+      "tests": [
+        "tests/gate/kit/lane_merge_order.py"
+      ]
     },
     "acceptance-merge-ask-no-criterion": {
       "status": "built",
@@ -889,8 +904,13 @@
       ]
     },
     "acceptance-merge-guard-repin": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1610,
+      "record": "20261222T164540Z-6f5a5998",
+      "commit": "b3a57cab9717f77b56739938d1c75c50540d9c5b",
+      "tests": [
+        "tests/gate/kit/lane_relay_carry.py"
+      ]
     },
     "acceptance-merge-guard-lane-merge": {
       "status": "built",
