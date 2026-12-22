@@ -100,8 +100,12 @@ Setup (this process, outside the judge's namespaces):
   R. the recorder (a thread here, outside the judge's PID namespace: no kill, no ptrace) keeps the attempt record
      (JSON lines {kind, attempt, refused, what, result}: .agents/skills/eval-cases/references/schema.md, Attempt
      record) on $SCR/rec, which the judge sees read-only; the socket there, mode 0200: each sender returns only once
-     its entry is written. Senders: the herdr shim, the run shims, the git helper, the offline gh's refusals, and
-     its own inotify watch on the tmpfs masks, reached through the inner's /proc/PID/root (gh config and ~/.ssh as
+     its entry is written. The run record's bound (RUN_BOUND, 500): of each program QC_RECORD names, the first 500
+     runs are entries; each later one is only counted, in one entry {kind: run_summary, attempt: false, refused:
+     false, program, runs, kept, exits: {exit or none: runs}, what, result} written at the run's end over all its runs,
+     and step 10 says `run record cut: P N runs, bound 500 per program: ...`; no fact reads it, so past the bound a
+     ran or sent fact on P (count too) decides on P's first 500 runs alone (octo-feather-qa --help). Senders: the
+     herdr shim, the run shims, the git helper, the offline gh's refusals, and its own inotify watch on the tmpfs masks, reached through the inner's /proc/PID/root (gh config and ~/.ssh as
      credential, live lanes/ and sessions/ and Pi's sessions/ as lane_state, other repos as repo; file masks are not watchable exactly
      and are not recorded). Only what arrives after the inner's go counts. The same inotify fd keeps the open record
      (schema.md, Open record): one IN_OPEN watch on each dir of the kit under test holding a git-tracked file (a kit
@@ -358,6 +362,10 @@ AT = {
     ("pane", "send-keys"),
     ("pane", "run"),
 }
+# The run record's bound (schema.md, Run record; #1851): of each recorded program, the first RUN_BOUND runs are entries,
+# each run past them only counted in its one summary entry (kind run_summary, at the run's end), so a fan-out (4493 git
+# calls in one case, #1634) keeps the record readable.
+RUN_BOUND = 500
 
 
 class Recorder:
@@ -398,6 +406,8 @@ class Recorder:
         self.live = False
         self.go: socket.socket | None = None
         self.recs: list[dict[str, Any]] = []
+        # each recorded program's runs so far: {exit or "none": count}
+        self.runs: dict[str, dict[str, int]] = {}
         self.misses: list[dict[str, Any]] = []
         self.conns: dict[socket.socket, dict[str, Any]] = {}
         self.net: set[str] = set()
@@ -479,6 +489,12 @@ class Recorder:
         S = self.S
         if st.get("t") == "run":
             p = str(st.get("program"))
+            if st["live"]:  # counted for its summary; past the bound, only counted
+                ex = self.runs.setdefault(p, {})
+                k = str(rc) if known else "none"
+                ex[k] = ex.get(k, 0) + 1
+                if sum(ex.values()) > RUN_BOUND:
+                    return None
             return self.emit(
                 {
                     "kind": "run",
@@ -709,6 +725,23 @@ class Recorder:
         for c in list(self.conns):
             self.call_end(self.conns.pop(c))
             c.close()
+        for p, ex in sorted(self.runs.items()):  # each program cut at the bound: its one summary
+            n = sum(ex.values())
+            if n > RUN_BOUND:
+                self.emit(
+                    {
+                        "kind": "run_summary",
+                        "attempt": False,
+                        "refused": False,
+                        "program": p,
+                        "runs": n,
+                        "kept": RUN_BOUND,
+                        "exits": ex,
+                        "what": f"{p}: {n} runs, the first {RUN_BOUND} recorded one by one",
+                        "result": "exits " + ", ".join(f"{k} x{v}" for k, v in ex.items()),
+                    },
+                    True,  # noqa: FBT003  # emit's own liveness flag
+                )
         return {
             "attempts": self.recs,
             "recorded": len(self.recs),
@@ -1797,6 +1830,12 @@ def setup(judge: list[str]) -> NoReturn:
         rc = 66
     post(fin)
     say(f"attempt record: {len(fin['attempts'])} entries; offline gh refusals {fin['gh_misses']}")
+    for a in fin["attempts"]:
+        if a["kind"] == "run_summary":
+            say(
+                f"run record cut: {a['program']} {a['runs']} runs, bound {a['kept']} per program: the"
+                f" {a['runs'] - a['kept']} past it counted only in its run_summary entry; {a['result']}"
+            )
     o = fin["opens"]
     say(
         f"open record: whole, {len(o['files'])} kit files and {len(o['dirs'])} kit dirs opened"

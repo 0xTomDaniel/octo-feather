@@ -5,7 +5,8 @@ exiting 2, and `git --version` 3 times. The record holds the first 500 ls runs o
 bound per program), then one summary for ls (its 525 runs, 500 kept, exits 0 x510 and 2 x15) and
 none for git, whose runs are within the bound, each judge one recorded; the record stays whole
 (recorded equals its entries) and the run's stderr names the cut, the bound and the totals
-(bounded). ls, not git, is the one cut: the sandbox's own proof runs git after the record is live."""
+(bounded). ls, not git, is the one cut: the sandbox's own proof runs git once the record is
+live."""
 
 from __future__ import annotations
 
@@ -29,7 +30,9 @@ def bounded(s: Scratch) -> None:
         cwd=r,
         env=tool_homes() | {"QC_RECORD": "ls\ngit"},
     )
-    line = next(ln for ln in ran.err.splitlines() if ln.startswith('qc sandbox: record {"attempts"'))
+    line = next(
+        ln for ln in ran.err.splitlines() if ln.startswith('qc sandbox: record {"attempts"')
+    )
     fin = json.loads(line.split("record ", 1)[1])
     att = fin["attempts"]
     assert fin["recorded"] == len(att), fin["recorded"]
