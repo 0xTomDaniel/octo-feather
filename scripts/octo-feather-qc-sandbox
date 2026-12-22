@@ -737,7 +737,7 @@ def recshim(  # noqa: PLR0913, PLR0917  # the shim's own fields
     return (
         f"""#!{py}
 # qc sandbox {kind} shim for {name}: record the call (argv before, exit after), run the real program unchanged.
-import json, os, socket, sys
+import json, os, signal, socket, sys
 KIND, NAME, REAL, SOCK = {json.dumps(kind)}, {json.dumps(name)}, {json.dumps(real)}, {json.dumps(sock)}
 PRE, DROP, ENVDROP = {json.dumps(shape[0])}, {json.dumps(shape[1])}, {json.dumps(shape[2])}
 """
@@ -772,6 +772,8 @@ env = {k: v for k, v in os.environ.items() if k not in ENVDROP}
 pid = os.fork()
 if not pid:   # the child: the chain marked with its own PID (a run shim), then the real program in its place
     try:
+        for s in (signal.SIGPIPE, signal.SIGXFSZ):   # Python's ignored ones back to default, as subprocess does
+            signal.signal(s, signal.SIG_DFL)
         if ran is not None:
             env[PASS] = f"{os.getpid()}\n" + "".join(f"{f}\n" for f in sorted(ran))
         os.execve(REAL, [REAL, *PRE, *args], env)
