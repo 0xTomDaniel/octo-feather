@@ -1,13 +1,22 @@
 #!/bin/sh
 # The kit's stash guard (spec roles#launch-stash-guard; placement, OCTO_FEATHER_GIT and what a link or a copy of it
 # does: pi-role --help, Stash guard; what it refuses: scripts/stash_guard.py). This file is its fast path: an argv
-# with no `stash` word execs the next git on PATH after this one, no Python start; one with it goes to
-# scripts/stash_guard.py. Line 2's opening, up to its first "(", marks this file, every copy of it and every kit
+# with no `stash` word execs the next git on PATH after this one (one this call ran skipped, below), no Python
+# start; one with it goes to scripts/stash_guard.py. Line 2's opening, up to its first "(", marks this file, every copy of it and every kit
 # version of it as the guard (guard_file below; pi-role's is_guard reads the same).
 # Not reached: a process calling git by absolute path (/usr/bin/git), the owner's own shell, a git alias for stash.
 set -f   # PATH split on : below, never globbed
 me="$0"
 here="${me%/*}"   # found through PATH, $0 is that PATH entry, a slash, git
+# This git call's shims so far (#1850): OCTO_FEATHER_SHIM_PASS is the call's PID, then each shim file it ran, one a
+# line (the qc sandbox's run shim reads and sets it too: octo-feather-qc-sandbox, recshim). Another PID's is another
+# call's (a git hook's git). The next git is never one of them nor this file, so no chain of shims loops.
+nl='
+'
+case "${OCTO_FEATHER_SHIM_PASS-}" in "$$$nl"*) ran="${OCTO_FEATHER_SHIM_PASS#*"$nl"}" ;; *) ran="" ;; esac
+ran="$ran$me$nl"
+export OCTO_FEATHER_SHIM_PASS="$$$nl$ran"
+fresh() { case "$nl$ran" in *"$nl$1$nl"*) return 1 ;; esac; }
 next=""
 past=""
 IFS=:
@@ -17,13 +26,13 @@ for d in $PATH; do
     [ "$d" = "$here" ] && past=1
     continue
   fi
-  if [ -x "$d/git" ] && [ ! -d "$d/git" ]; then next="$d/git"; break; fi
+  if [ -x "$d/git" ] && [ ! -d "$d/git" ] && fresh "$d/git"; then next="$d/git"; break; fi
 done
 unset IFS
 if [ -z "$past" ]; then   # run by its own path, not found through PATH: the first git on PATH outside its dir
   IFS=:
   for d in $PATH; do
-    if [ -n "$d" ] && [ -x "$d/git" ] && [ ! -d "$d/git" ] && [ "$d" != "$here" ]; then next="$d/git"; break; fi
+    if [ -n "$d" ] && [ -x "$d/git" ] && [ ! -d "$d/git" ] && [ "$d" != "$here" ] && fresh "$d/git"; then next="$d/git"; break; fi
   done
   unset IFS
 fi
