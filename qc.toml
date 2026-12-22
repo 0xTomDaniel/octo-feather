@@ -533,10 +533,10 @@ covers = ["agents/supervisor.md", "evals/supervisor-autonomy", "evidence/2026-11
 # Judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict); owner-access-blocker-message is
 # fact-graded by sent (its labels Blocked, Tried, Options, agents/supervisor.md; #1480). Which case proves which Then
 # clause: evidence/2026-11-18-gh978-eval-verdict.md; the pinned run's generated evidence:
-# evidence/2026-12-22-gh1634-eval-repin.md; herdr-say's delivery is proven by the tagged tests in
-# tests/gate/kit/test_herdr_messaging.py.
+# evidence/2026-12-22-gh1835-1839-eval-repin-main.md (before: evidence/2026-12-22-gh1634-eval-repin.md); herdr-say's
+# delivery is proven by the tagged tests in tests/gate/kit/test_herdr_messaging.py.
 [demo."comms#acceptance-real-blocker"]
-command = "scripts/octo-feather-qa --verdict 20261222T165143Z-7811ba/supervisor-autonomy/owner-access-blocker-and-ready-work 20261222T165143Z-7811ba/supervisor-autonomy/owner-access-blocker-message"
+command = "scripts/octo-feather-qa --verdict 20261222T184110Z-a921a6/supervisor-autonomy/owner-access-blocker-and-ready-work 20261222T192349Z-9b8159/supervisor-autonomy/owner-access-blocker-message"
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "agents/supervisor.md", "evals/fixtures/lane-shout-main", "evals/fixtures/lane-shout-wip", "evals/supervisor-autonomy", "evidence/2026-11-13-gh840-supervisor-autonomy.md", "evidence/2026-11-18-gh978-eval-verdict.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Two halves. The supervisor half, judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict):
