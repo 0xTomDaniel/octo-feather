@@ -40,7 +40,7 @@ gate-select and `just fast` one of kind gate-fast, each named by `need KIND`, an
 kind rule: the justfile's check-tests); `just fast`'s gate-fast line records its selection size, as
 select counts it, the other run's none (#1815; its need named on stderr outside a run:
 scratch_admission.py beside).
-finished (#1852), over the same stood-in kernel: qc lines of 4 and 8 MiB that exited 0 and one of
+finished (#1852): in a kit copy as sized's, qc lines of 4 and 8 MiB that exited 0 and one of
 64 MiB that ended exit 143 make `need qc` 10.0 MB from the 8 MiB line, naming 1 left out, ended by
 a signal; with only failed qc lines (64 MiB exit 143, 16 MiB exit 1) the 64 MiB one stands, the
 line saying no exit-0 run in the window; `need gate-fast --items N` follows the same rule in its
@@ -521,11 +521,8 @@ def run_line(s: Scratch, kind: str, memory_mib: int, rc: int, items: int | None 
 def finished(s: Scratch) -> None:
     """#1852: a kind's memory need comes from its runs that exited 0 in the window; the others
     count only when none did, and the line names how many were left out and why."""
-    from scratch_admission import kernel  # noqa: PLC0415  (it imports this module)
-
     world(s)
-    cmd = memory_kit(s, SIZED_BUDGET)
-    pre = [*kernel(s, 800), cmd]
+    pre = [memory_kit(s, SIZED_BUDGET)]  # each need a few MB: admitted now, as memory's
     peaks = s.root / "state" / "octo-feather" / "scratch-peaks.jsonl"
     run_line(s, "qc", 4, 0)
     run_line(s, "qc", 64, 143)  # killed (SIGTERM), far larger
