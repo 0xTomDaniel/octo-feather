@@ -1,0 +1,28 @@
+{
+ "tape": "lane-ci-wait-1847-skipped.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "PR #1847 (lane gh1819, ticket #1844; the fault's origin: PR #1817, #1819) a draft at head 59bfd8c4, its only run 50993341192 check skipped (check.yml's draft guard): the reads octo-feather-lane ci-wait 1847 makes (tests/gate/kit/lane_ci_wait.py only_skipped)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1847",
+   "--json",
+   "headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "run",
+   "list",
+   "--limit",
+   "100",
+   "--json",
+   "databaseId,status,conclusion,workflowName,url,headSha,event",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ]
+ ]
+}
