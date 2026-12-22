@@ -199,8 +199,8 @@
     "acceptance-integrate-conflict": {
       "status": "built",
       "pr": 1719,
-      "record": "20261221T195955Z-83996bbb",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
+      "record": "20261222T085656Z-49939a6d",
+      "commit": "3844ca8507b3790b9ec09982d4168df427b2e774",
       "tests": [
         "tests/gate/kit/integrate_identity.py"
       ]

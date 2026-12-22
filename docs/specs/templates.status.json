@@ -53,8 +53,8 @@
     "acceptance-target-agents-md": {
       "status": "built",
       "pr": 1742,
-      "record": "20261218T212840Z-bf0936c4",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261222T085702Z-b36b3d81",
+      "commit": "3844ca8507b3790b9ec09982d4168df427b2e774",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
