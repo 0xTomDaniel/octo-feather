@@ -40,6 +40,11 @@ gate-select and `just fast` one of kind gate-fast, each named by `need KIND`, an
 kind rule: the justfile's check-tests); `just fast`'s gate-fast line records its selection size, as
 select counts it, the other run's none (#1815; its need named on stderr outside a run:
 scratch_admission.py beside).
+finished (#1852), over the same stood-in kernel: qc lines of 4 and 8 MiB that exited 0 and one of
+64 MiB that ended exit 143 make `need qc` 10.0 MB from the 8 MiB line, naming 1 left out, ended by
+a signal; with only failed qc lines (64 MiB exit 143, 16 MiB exit 1) the 64 MiB one stands, the
+line saying no exit-0 run in the window; `need gate-fast --items N` follows the same rule in its
+size bucket, both ways.
 check_tests: a kit copy's `just check-tests` (gate_scratch.py's world) green records a gate peak
 `need gate` names; with a gate peak no filesystem holds recorded after it, the next `just
 check-tests` refuses at once, non-zero, with the df line, the need and the holders, and no item
@@ -501,5 +506,73 @@ def kinds(s: Scratch) -> None:
     assert "need: 2.0 GB for a gate run (the default 2.0 GB: no gate run measured yet" in full, full
 
 
+def run_line(s: Scratch, kind: str, memory_mib: int, rc: int, items: int | None = None) -> None:
+    """A KIND run's line that ended with exit RC at a memory peak of MEMORY_MIB (with ITEMS, its
+    selection size), the command's PEAKS form, in S's state dir."""
+    d = Path(s.env["XDG_STATE_HOME"]) / "octo-feather"
+    d.mkdir(parents=True, exist_ok=True)
+    line = {"kind": kind, "start": f"2026-12-22T00:00:{rc % 60:02d}Z", "end": time.time()}
+    line |= {"cwd": f"/w{memory_mib}", "pid": 1, "exit": rc, "peak": 1 << 20, "samples": 1}
+    line |= {"memory_peak": memory_mib << 20, "parent": None}
+    with (d / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(line if items is None else line | {"items": items}) + "\n")
+
+
+def finished(s: Scratch) -> None:
+    """#1852: a kind's memory need comes from its runs that exited 0 in the window; the others
+    count only when none did, and the line names how many were left out and why."""
+    from scratch_admission import kernel  # noqa: PLC0415  (it imports this module)
+
+    world(s)
+    cmd = memory_kit(s, SIZED_BUDGET)
+    pre = [*kernel(s, 800), cmd]
+    peaks = s.root / "state" / "octo-feather" / "scratch-peaks.jsonl"
+    run_line(s, "qc", 4, 0)
+    run_line(s, "qc", 64, 143)  # killed (SIGTERM), far larger
+    run_line(s, "qc", 8, 0)
+    got = memory_of(s.run([*pre, "need", "qc"]).out)
+    assert got == (
+        "memory: 10.0 MB for a qc run (memory peak 8.0 MB + 25% margin; the largest of 2 qc runs"
+        " with a memory peak in the last 7 days: started 2026-12-22T00:00:00Z in /w8, exit 0;"
+        f" line 3 of {peaks}; left out: 1 qc run that did not exit 0, 1 ended by a signal"
+        " (exit 143))"
+    ), got
+
+    s.env["XDG_STATE_HOME"] = str(s.root / "state-failed")
+    peaks = s.root / "state-failed" / "octo-feather" / "scratch-peaks.jsonl"
+    run_line(s, "qc", 64, 143)
+    run_line(s, "qc", 16, 1)
+    got = memory_of(s.run([*pre, "need", "qc"]).out)
+    assert got == (
+        "memory: 80.0 MB for a qc run (memory peak 64.0 MB + 25% margin; the largest of 2 qc"
+        " runs with a memory peak in the last 7 days: started 2026-12-22T00:00:23Z in /w64, exit"
+        f" 143; line 1 of {peaks}; no exit-0 qc run in the window, so the runs that did not exit"
+        " 0 count: 1 failed (exit 1), 1 ended by a signal (exit 143))"
+    ), got
+
+    s.env["XDG_STATE_HOME"] = str(s.root / "state-sized")
+    peaks = s.root / "state-sized" / "octo-feather" / "scratch-peaks.jsonl"
+    for mib, rc, items in ((4, 0, 6), (8, 0, 9), (48, 137, 9), (16, 0, 200), (24, 0, 300)):
+        run_line(s, "gate-fast", mib, rc, items)
+    got = memory_of(s.run([*pre, "need", "gate-fast", "--items", "7"]).out)
+    assert got == (
+        "memory: 10.0 MB for a gate-fast run of 7 items (memory peak 8.0 MB + 25% margin; the"
+        " largest of 2 gate-fast runs in its size bucket, up to 9 items, in the last 7 days"
+        " (buckets: the quartiles and the largest of 5 recorded sizes, 9, 200 and 300 items):"
+        f" started 2026-12-22T00:00:00Z in /w8, exit 0; line 2 of {peaks}; left out: 1 gate-fast"
+        " run that did not exit 0, 1 ended by a signal (exit 137))"
+    ), got
+    s.env["XDG_STATE_HOME"] = str(s.root / "state-sized-failed")
+    peaks = s.root / "state-sized-failed" / "octo-feather" / "scratch-peaks.jsonl"
+    for mib, rc, items in ((4, 0, 6), (48, 2, 9)):
+        run_line(s, "gate-fast", mib, rc, items)
+    got = memory_of(s.run([*pre, "need", "gate-fast", "--items", "9"]).out)
+    assert got.startswith("memory: 60.0 MB for a gate-fast run of 9 items (memory peak 48.0 MB"), got
+    assert got.endswith(
+        f"; line 2 of {peaks}; no exit-0 gate-fast run in the window, so the runs that did not"
+        " exit 0 count: 1 failed (exit 2))"
+    ), got
+
+
 if __name__ == "__main__":
-    main(follows, refused, memory, check_tests, kinds, sized)
+    main(follows, refused, memory, check_tests, kinds, sized, finished)

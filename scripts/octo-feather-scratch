@@ -163,19 +163,23 @@ An agent's line (#1605): at (UTC), role, class (its [oom_score_adj] class), pane
 (its agent scope's unit), memory_peak (that scope's cgroup v2 memory.peak in bytes, read before it
 stopped), ended (close or park); it holds no kind, so no KIND's need counts it.
 Memory need (#1611): a KIND run's, the largest memory_peak among KIND's lines that hold one and
-ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's
-number in PEAKS; with no such line, the seeded default of gate-budget.toml's [memory_need] table:
-its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select, gate-fast), else
-run. A KIND run of N selected items' (run --items N; owner ruling 2026-12-18 #1810, #1815: the
-fast gate's, its selection's count as octo-feather-gate --help, select, names it, known before any
-test starts), from runs of its size, not KIND's worst case: the largest memory_peak among KIND's
-lines that hold one and a size (items) and ended in the last RECENT days, in its size bucket, plus
-MARGIN, named with its line and its bucket. The buckets are derived from those lines' sizes: their
-quartiles (the sizes at ranks ceil(k*M/4) of M sorted, k 1 to 3) and the largest, each bound once,
-bound them, the first up to the lowest bound, each next from above one bound up to the next, the
-last over the largest size, so a size above every recorded one has no record in its bucket. No such
-line in the last RECENT days, or none in its bucket: KIND's need as above (so, with no line of KIND
-at all, the seeded default), named.
+ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's number
+in PEAKS; of those in the last RECENT days, only the ones that exited 0, a line of another exit
+(128+N: ended by signal N) counting only when none did (owner ruling 2026-12-16 #1794; director
+2026-12-22 #1852: a killed run's peak is no run's need), the need naming how many were left out and
+their exits, or that none exited 0; with no such line, the seeded default of gate-budget.toml's
+[memory_need] table: its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select,
+gate-fast), else run. A KIND run of N selected items' (run --items N; owner ruling 2026-12-18
+#1810, #1815: the fast gate's, its selection's count as octo-feather-gate --help, select, names it,
+known before any test starts), from runs of its size, not KIND's worst case: the largest
+memory_peak among KIND's lines that hold one and a size (items) and ended in the last RECENT days,
+in its size bucket (of those, the ones that exited 0, as above), plus MARGIN, named with its line
+and its bucket. The buckets are derived from those lines' sizes: their quartiles (the sizes at
+ranks ceil(k*M/4) of M sorted, k 1 to 3) and the largest, each bound once, bound them, the first up
+to the lowest bound, each next from above one bound up to the next, the last over the largest size,
+so a size above every recorded one has no record in its bucket. No such line in the last RECENT
+days, or none in its bucket: KIND's need as above (so, with no line of KIND at all, the seeded
+default), named.
 A ROLE agent's, the same over ROLE's agent lines (by at) but their median (of an even count,
 the upper middle line), not the largest (#1683: a scope's peak counts what ran in it, and a few
 agents whose scopes held gate runs set no role's need), never below the seeded default of
@@ -950,6 +954,27 @@ def seed_key(kind: str) -> str:
     return kind if own and not (isinstance(classes, dict) and kind in classes) else "run"
 
 
+def finished(kind: str, ps: list[Peak]) -> tuple[list[Peak], str]:
+    """Of PS, KIND's runs in the window, those that exited 0 and how many others were left out and
+    why; with none that did, all of PS and that it is so (Memory need, #1852); '' with none left."""
+    ok, rest = [p for p in ps if p.exit == 0], [p for p in ps if p.exit != 0]
+    if not rest:
+        return ps, ""
+    by: dict[int, int] = {}
+    for p in rest:
+        by[p.exit] = by.get(p.exit, 0) + 1
+    why = ", ".join(
+        f"{n} ended by a signal (exit {rc})"
+        if 128 < rc < 128 + signal.NSIG
+        else f"{n} failed (exit {rc})"
+        for rc, n in sorted(by.items())
+    )
+    if ok:
+        many = len(rest)
+        return ok, f"; left out: {many} {kind} run{'s' * (many > 1)} that did not exit 0, {why}"
+    return ps, f"; no exit-0 {kind} run in the window, so the runs that did not exit 0 count: {why}"
+
+
 def memory_need(kind: str) -> tuple[int, str]:
     """A KIND run's memory need in bytes and its source (Memory need); 0 and why, with none."""
     where = state_dir() / PEAKS
@@ -962,7 +987,8 @@ def memory_need(kind: str) -> tuple[int, str]:
             f"the seeded default for {run}, gate-budget.toml [{MEMORY_TABLE}] {key}; no {kind}"
             f" run with a memory peak in {where}"
         )
-    top, count = largest(ps, lambda p: p.memory or 0)
+    kept, left = finished(kind, [p for p in ps if p.end >= time.time() - RECENT])
+    top, count = largest(kept or ps, lambda p: p.memory or 0)
     m = top.memory or 0
     within = (
         f"the largest of {count} {kind} run{'s' * (count > 1)} with a memory peak in the last 7"
@@ -972,7 +998,7 @@ def memory_need(kind: str) -> tuple[int, str]:
     )
     return int(m * (1 + MARGIN)), (
         f"memory peak {readable(m)} + {MARGIN:.0%} margin; {within}: started {top.start} in"
-        f" {tilde(top.cwd)}, exit {top.exit}; line {top.line} of {where}"
+        f" {tilde(top.cwd)}, exit {top.exit}; line {top.line} of {where}{left}"
     )
 
 
@@ -1027,13 +1053,14 @@ def sized_need(kind: str, items: int | None) -> tuple[int, str]:
             f"no {kind} run in its size bucket, {bucket}, in the last 7 days {split}, so the"
             f" kind's need: {how}"
         )
-    top = max(inside, key=lambda p: p.memory or 0)
-    m, many = top.memory or 0, len(inside)
+    kept, left = finished(kind, inside)
+    top = max(kept, key=lambda p: p.memory or 0)
+    m, many = top.memory or 0, len(kept)
     return int(m * (1 + MARGIN)), (
         f"memory peak {readable(m)} + {MARGIN:.0%} margin; the largest of {many} {kind}"
         f" run{'s' * (many > 1)} in its size bucket, {bucket}, in the last 7 days {split}: started"
         f" {top.start} in {tilde(top.cwd)}, exit {top.exit}; line {top.line} of"
-        f" {state_dir() / PEAKS}"
+        f" {state_dir() / PEAKS}{left}"
     )
 
 
