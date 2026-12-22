@@ -49,13 +49,8 @@
       ]
     },
     "acceptance-no-skill-leak": {
-      "status": "built",
-      "pr": 1742,
-      "record": "20261218T212830Z-b39462d6",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
-      "tests": [
-        "tests/gate/kit/spawn_skills.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-director-tools": {
       "status": "built",
@@ -165,11 +160,8 @@
       "pr": null
     },
     "acceptance-general-worker-no-implementation": {
-      "status": "built",
-      "pr": 1021,
-      "record": "20261221T201955Z-7956b7ca",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-supervisor-delegates-execution": {
       "status": "planned",
@@ -206,13 +198,8 @@
       ]
     },
     "acceptance-worker-in-lane": {
-      "status": "built",
-      "pr": 1742,
-      "record": "20261218T212834Z-517aea97",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
-      "tests": [
-        "tests/gate/kit/worker_in_lane.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-stash-guard": {
       "status": "built",
@@ -314,22 +301,12 @@
       ]
     },
     "acceptance-overlay-eval": {
-      "status": "built",
-      "pr": 1781,
-      "record": "20261221T200112Z-6405a5c3",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
-      "tests": [
-        "tests/gate/kit/role_overlay_eval.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-overlay-qc": {
-      "status": "built",
-      "pr": 1781,
-      "record": "20261221T200112Z-b66f3231",
-      "commit": "666b1474e780eba2988362c1e215e4aa77f4bb0f",
-      "tests": [
-        "tests/gate/kit/role_overlay_eval.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-overlay-merge-ask": {
       "status": "built",
