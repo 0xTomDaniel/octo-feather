@@ -89,13 +89,16 @@ def kit_copy(s: Scratch) -> Path:
     return k
 
 
-def provider(s: Scratch, k: Path, log: Path, role: str = ROLE) -> subprocess.Popen[str]:
+def provider(
+    s: Scratch, k: Path, log: Path, role: str = ROLE, more: tuple[str, ...] = ()
+) -> subprocess.Popen[str]:
     """The testkit's model provider, logging each request body to LOG, standing in at ROLE's
     provider for its model id (its role file's `model:`) and another, `decoy`, in S's Pi agent dir,
     both reasoning: a launch naming another model of that provider reaches the provider too, so
-    the comparison, not Pi's refusal, tells the two launches apart."""
+    the comparison, not Pi's refusal, tells the two launches apart. MORE: its other options
+    (provider.py, its header)."""
     p = subprocess.Popen(
-        [sys.executable, str(HERE / "provider.py"), "--log", str(log)],
+        [sys.executable, str(HERE / "provider.py"), "--log", str(log), *more],
         stdout=subprocess.PIPE,
         text=True,
         env=s.env,

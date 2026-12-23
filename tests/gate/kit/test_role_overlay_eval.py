@@ -7,6 +7,7 @@ from collections.abc import Callable
 import pytest
 from role_overlay_eval import (
     eval_default,
+    eval_default_refused,
     eval_records,
     level_checked,
     not_default_proof,
@@ -30,6 +31,13 @@ def test_overlay_eval_records(case: Case) -> None:
 @pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox needs Linux")
 def test_overlay_eval_default(case: Case) -> None:
     case(eval_default)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion("roles#acceptance-overlay-eval-default", source=SOURCE)
+@pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox needs Linux")
+def test_overlay_eval_default_refused(case: Case) -> None:
+    case(eval_default_refused)
 
 
 @pytest.mark.e2e
