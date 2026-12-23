@@ -3,6 +3,7 @@
 Criteria:
 
 - [quality#acceptance-qc-eval-verdict](../../../../docs/specs/quality.spec.html#acceptance-qc-eval-verdict)
+- [roles#acceptance-overlay-not-default-proof](../../../../docs/specs/roles.spec.html#acceptance-overlay-not-default-proof)
 
 Drive criterion: `quality#acceptance-qc-eval-verdict`
 
@@ -14,6 +15,9 @@ Drive criterion: `quality#acceptance-qc-eval-verdict`
 - `opened` at a head that changes `NOTES.md`, a file the runs' open record holds outside the launch set: the same pass, the demo's output then the information line `open record (information, #1383) <run>/s1/c1: would stale at HEAD <head>: NOTES.md changed (opened by the run) (by run-1 call t1: cat NOTES.md, ...`; exit 0.
 - `json` at that head, `octo-feather-qa --verdict --json <run>/s1/c1` in the target: one record, verdict `PASS`, `stale` empty, `info` holding the one would-be stale path `NOTES.md`, reason `changed (opened by the run)`, its windows each run's tool call `t<k>` with the command its transcript shows, `cat NOTES.md`, and no open-record miss; exit 0.
 - `no-record` the runs' sandbox.json holding no open record, as every run stored before it: the same pass, the information line ending `would stale: none; run-1, run-2: no open record`; exit 0.
+- `default-mode` the runs recorded as a `--role-default` run records them (`role_mode` default, no role overlay, the role file's thinking): the same pass, the demo's line with no `role file's default` words; exit 0.
+- `overlay-made` the runs recorded as made on a box whose worker overlay set thinking high (`role_overlay` {file, sets}, the run's thinking high, the role file's medium): `INSUFFICIENT EVIDENCE acceptance-a`, its reason `exit 77 ...: octo-feather-qa: insufficient evidence: <pin>: run <id> s1/c1/run-1: did not prove its role file's default: made under role overlay <file>, which set thinking high`, no `FAIL` line; exit 2.
+- `overlay-line` at that record, `octo-feather-qa --verdict <pin>` in the target: `INSUFFICIENT s1/c1: ... fresh at HEAD <head>; ran m thinking high, off its role file's default (thinking medium) by role overlay <file>; did not prove its role file's default: made under role overlay <file>, which set thinking high`, stderr naming the same; exit 77 (qc keeps only an insufficient demo's reason, so the line is read here).
 
 ## How to get to it (user POV)
 
@@ -33,6 +37,7 @@ The drive makes a scratch target (a role launching the skill `s` and the extensi
 - **Fresh** (`fresh`, `second-head`). Observe exit 0 and the lines Sub-features names.
 - **Stale** (`stale`). Observe exit 2 and the role file named.
 - **Open record as information** (`opened`, `no-record`, `json`). Observe exit 0, the pass, and the information naming the opened file with its opening calls, or the missing record.
+- **A run made under a role overlay never proves the default** (`default-mode`, `overlay-made`, `overlay-line`). The drive rewrites each stored run's input.json and result.json launch fields (`octo-feather-qa --help`, Launch record); the overlay file is only named, never made or read. Observe the pass with no off-default words, then the insufficient result naming the overlay file and what it set.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged; the real qa runs dir is never read.
 
 ## Gotchas

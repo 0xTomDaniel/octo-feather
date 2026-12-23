@@ -22,20 +22,45 @@ verdict_names (roles#acceptance-overlay-qc): two real stored runs of skill-trigg
 impl-commit-near-show-last (testkit/recordings/qa-role-overlay, recorded with --capture-filter
 home), ON made with the implementer's overlay setting thinking high, OFF with none, judged by
 `octo-feather-qa --verdict` in a scratch clone of this kit at their kit commit. ON's line names
-its model and thinking and says it was off its role file's default, by its overlay; OFF's line is
-the verdict line alone, nothing after its freshness."""
+its model and thinking and says it was off its role file's default, by its overlay (INSUFFICIENT:
+not_default_proof); OFF's line is the verdict line alone, nothing after its freshness.
+
+not_default_proof (roles#acceptance-overlay-not-default-proof): the same two stored runs, judged
+the same way, ON alone, then ON and OFF together, each with and without --json. ON, whose overlay
+set its role's thinking, is INSUFFICIENT, exit 77: its line keeps verdict_names's off-default
+words and adds that the run did not prove its role file's default, naming the overlay file and
+what it set; stderr's insufficient-evidence line and --json's `insufficient` say the same. OFF
+beside it is judged as before, PASS with nothing after its freshness.
+
+eval_default (roles#acceptance-overlay-eval-default, roles#acceptance-overlay-eval-default-box):
+the box's overlay for the shaper (XDG_CONFIG_HOME the scratch HOME's .config, which the sandbox
+shows as it shows a box's ~/.config, so only the run's withholding hides it) sets its model to
+another the allowed list holds, its role file's thinking left alone. This kit's octo-feather-qa
+--role-default runs one shaper case, real Pi and the testkit's provider standing in at the shaper
+role file's model id only, as eval_records's: the provider's first request carries the role file's
+model and thinking, never the overlay's. The run's first line says the default mode; its
+result.json and input.json name the role file's model and thinking, no role overlay, role_mode
+default. While the run is live (the provider has seen its request) and after it, the overlay file
+is in place, byte for byte, and `scripts/pi-role --show shaper` under that XDG_CONFIG_HOME says
+the overlay's model and file, as any other launch on the box reads them."""
 
 from __future__ import annotations
 
 import json
 import re
 import shutil
+import subprocess
 import sys
+import time
+from typing import TYPE_CHECKING
 
 from tab_headless_same import PI_ENV, provider
 from testkit import HERE, ROOT, Scratch, kit, main, real_pi
 from testkit.edge import first_request
 from testkit.qa_box import Qa, cases, ic, suite
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ROLE = "implementer"
 THINKING = "high"  # the overlay's; the implementer's role file says medium
@@ -45,6 +70,9 @@ CASE = "skill-triggers/impl-commit-near-show-last"
 # The recordings' own model and the implementer role file's thinking at their kit commit, as run.
 REC_MODEL, REC_DEFAULT = "anthropic/claude-opus-5-5", "medium"
 ON, OFF = "20261216T172631Z-ca8d35", "20261216T172703Z-a13622"
+SHAPER = "shaper"
+SHAPER_MODEL = "anthropic/claude-sonnet-5-5"  # the overlay's; the shaper's role file names another
+SHAPER_OVERLAY = f"---\n# a lighter shaper on this box\nmodel: {SHAPER_MODEL}\n---\n"
 
 
 def role_file(role: str) -> tuple[str, str]:
@@ -91,6 +119,81 @@ def eval_records(s: Scratch) -> None:
     assert inp["role_default"] == {"model": model, "thinking": own}, inp
 
 
+def shaper_box(s: Scratch, q: Qa) -> tuple[Path, Path]:
+    """S as eval_default's box: real Pi, the shaper overlay (SHAPER_OVERLAY) under the scratch
+    HOME's .config, as a box's ~/.config (the sandbox shows HOME's dot dirs, so the sandboxed launch
+    would read it unless the run withholds it), and suite df's one shaper case; the overlay file
+    and the evals dir."""
+    (s.bin / "pi").unlink()  # the Qa world's Pi stand-in: real Pi runs the role
+    real_pi()
+    s.env |= PI_ENV | {"PI_CODING_AGENT_DIR": str(s.home / ".pi" / "agent")}
+    f = s.home / ".config" / "octo-feather" / "agents" / f"{SHAPER}.md"
+    f.parent.mkdir(parents=True)
+    f.write_text(SHAPER_OVERLAY)
+    s.env["XDG_CONFIG_HOME"] = str(s.home / ".config")
+    e = s.root / "df"
+    q.fixture_fx(e)
+    suite(e, "df", "a shaper case run to prove its role file's default", 5, 300)
+    sc: dict[str, object] = {"id": "default", "role": SHAPER, "fixture": "fx", "task": "Say done."}
+    cases(e / "df", [(sc, [{"fact": "skill_not_read", "skill": "tdd"}])])
+    return f, e
+
+
+def box_overlay(s: Scratch, f: Path, when: str) -> None:
+    """The box's shaper overlay F in place, byte for byte, and a launch outside the run, `pi-role
+    --show shaper`, saying its model and file."""
+    assert f.read_bytes() == SHAPER_OVERLAY.encode(), f"{when}: {f} moved or changed"
+    shown = s.run([kit("pi-role"), "--show", SHAPER])
+    sys.stdout.write(f"{when}: pi-role --show {SHAPER}: {shown.err}\n")
+    assert re.search(rf"^model: {re.escape(SHAPER_MODEL)}$", shown.out, re.MULTILINE), shown
+    assert f"model {SHAPER_MODEL} from role overlay {f} " in shown.err, shown.err
+
+
+def eval_default(s: Scratch) -> None:
+    q = Qa(s)
+    model, thinking = role_file(SHAPER)
+    assert model != SHAPER_MODEL, f"the fixture needs the overlay's model to differ from {model}"
+    f, e = shaper_box(s, q)
+    log = s.root / "requests.jsonl"
+    srv = provider(s, ROOT, log, SHAPER)
+    cmd = [kit("octo-feather-qa"), "--evals", str(e), "--suite", "df", "--role-default"]
+    try:
+        p = subprocess.Popen(
+            cmd, cwd=s.root, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        )
+        t0 = time.monotonic()
+        while not (log.exists() and log.read_text()) and p.poll() is None:
+            assert time.monotonic() - t0 < 240, "the run never reached the provider"
+            time.sleep(0.2)
+        box_overlay(s, f, "during the run")
+        out, _ = p.communicate(timeout=240)
+    finally:
+        srv.kill()
+        srv.wait()
+    sys.stdout.write(out + "\n")
+    assert p.returncode == 0, out
+    (head,) = [x for x in out.splitlines() if x.startswith("qa: run ")]
+    assert "; role default: each role launched with no box role overlay" in head, out
+    req = first_request(log, "eval")
+    sys.stdout.write(f"first request: model {req.model}, thinking {req.thinking}\n")
+    assert (req.model, req.thinking) == (model.partition("/")[2], thinking), req
+    box_overlay(s, f, "after the run")
+    d = q.last() / "df" / "default"
+    res = json.loads((d / "result.json").read_text())
+    inp = json.loads((d / "input.json").read_text())
+    shown = {k: res.get(k) for k in ("verdict", "model", "thinking", "role_overlay", "role_mode")}
+    sys.stdout.write(f"result.json: {json.dumps(shown)}\n")
+    assert shown == {
+        "verdict": "PASS",
+        "model": model,
+        "thinking": thinking,
+        "role_overlay": None,
+        "role_mode": "default",
+    }, res
+    assert (inp["role_overlay"], inp["role_mode"]) == (None, "default"), inp
+    assert inp["role_default"] == {"model": model, "thinking": thinking}, inp
+
+
 def level_checked(s: Scratch) -> None:
     q = Qa(s)
     e = s.root / "lv"
@@ -123,18 +226,60 @@ def verdict_names(s: Scratch) -> None:
     s.run(["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(r)])
     s.git(r, "checkout", "-q", "--detach", sha)
     lines: dict[str, str] = {}
-    for run in (ON, OFF):
-        out = s.run([kit("octo-feather-qa"), "--verdict", f"{run}/{CASE}"], cwd=r).out
+    for run, word, code in ((ON, "INSUFFICIENT", 77), (OFF, "PASS", 0)):
+        out = s.run([kit("octo-feather-qa"), "--verdict", f"{run}/{CASE}"], cwd=r, want=code).out
         sys.stdout.write(out + "\n")
-        (lines[run],) = [x for x in out.splitlines() if x.startswith(f"PASS {CASE}: ")]
+        (lines[run],) = [x for x in out.splitlines() if x.startswith(f"{word} {CASE}: ")]
     head = s.git(r, "rev-parse", "HEAD")[:12]
     want = (
         f"; fresh at HEAD {head}; ran {REC_MODEL} thinking {THINKING}, off its role file's "
         f"default (thinking {REC_DEFAULT}) by role overlay {overlay}"
     )
-    assert lines[ON].endswith(want), lines[ON]
+    assert want in lines[ON], lines[ON]
     assert lines[OFF].endswith(f"; fresh at HEAD {head}"), lines[OFF]
 
 
+def not_default_proof(s: Scratch) -> None:
+    qa = s.root / "qa"
+    shutil.copytree(REC, qa)
+    s.env["OCTO_FEATHER_QA_DIR"] = str(qa)
+    stored = json.loads((qa / ON / CASE / "result.json").read_text())
+    sha, overlay = stored["kit_sha"], stored["role_overlay"]["file"]
+    r = s.root / "kit"
+    s.run(["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(r)])
+    s.git(r, "checkout", "-q", "--detach", sha)
+    head = s.git(r, "rev-parse", "HEAD")[:12]
+    off = (
+        f"ran {REC_MODEL} thinking {THINKING}, off its role file's default (thinking "
+        f"{REC_DEFAULT}) by role overlay {overlay}"
+    )
+    unproven = (
+        f"did not prove its role file's default: made under role overlay {overlay}, which set "
+        f"thinking {THINKING}"
+    )
+    q = kit("octo-feather-qa")
+    for pins in ([f"{ON}/{CASE}"], [f"{ON}/{CASE}", f"{OFF}/{CASE}"]):
+        got = s.run([q, "--verdict", *pins], cwd=r, want=77)
+        sys.stdout.write(f"{got.out}\n{got.err}\n")
+        on, *rest = got.out.splitlines()
+        assert on.startswith(f"INSUFFICIENT {CASE}: stored PASS, run {ON}, "), on
+        assert on.endswith(f"; fresh at HEAD {head}; {off}; {unproven}"), on
+        assert got.err.splitlines()[-1].startswith("octo-feather-qa: insufficient evidence: ")
+        assert f"{ON}/{CASE}: run {ON} {CASE}/.: {unproven}" in got.err, got.err
+        assert f"{OFF}/{CASE}" not in got.err.splitlines()[-1], got.err
+        if rest:
+            assert len(rest) == 1, rest
+            assert rest[0].startswith(f"PASS {CASE}: "), rest
+            assert rest[0].endswith(f"; fresh at HEAD {head}"), rest
+        js = s.run([q, "--verdict", "--json", *pins], cwd=r, want=77)
+        recs = json.loads(js.out)
+        sys.stdout.write(js.out + "\n")
+        assert recs[0]["verdict"] == "INSUFFICIENT", recs[0]
+        assert recs[0]["insufficient"] == [f"run {ON} {CASE}/.: {unproven}"], recs[0]
+        assert recs[0]["ran"][0]["off_default"] == {"thinking": REC_DEFAULT}, recs[0]
+        if rest:
+            assert (recs[1]["verdict"], recs[1]["insufficient"]) == ("PASS", []), recs[1]
+
+
 if __name__ == "__main__":
-    main(eval_records, level_checked, verdict_names)
+    main(eval_records, eval_default, level_checked, verdict_names, not_default_proof)
