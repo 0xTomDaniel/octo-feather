@@ -79,16 +79,18 @@ Seams (ticket #1157, recorded before any test): issue-lifecycle#acceptance-lane-
 Seam (ticket #1857, recorded before any test): rule `octo-feather-lane start` (docs/adr/0024,
 #1813), the same Herdr stand-in, GitHub the real recording TAPE only (taped_world; issue 1457, key
 gh1457); the start killed (its process group, SIGKILL, as the director's timeout killed #1813's)
-where herdr-spawn has made the supervisor's tab, its spawn's wait ahead (testkit.held_at_stat at
-jq, kill): the workspace gh1457 there, two tabs, no agent, lanes/gh1457.start.json kept.
+while its supervisor's spawn waits at its memory admission (`octo-feather-scratch agent --pane`,
+testkit.held_at_stat at python3, kill): Herdr lists workspace gh1457, two tabs, no agent, and
+lanes/gh1457.start.json is kept.
 
-  stopped_spawn  the same start run again continues: it closes that workspace, starts the
-           supervisor gh1457 in a new one, the only gh1457 Herdr lists, one tab; one worktree at
-           origin's main, one record, nothing kept of the start; the goal, then the brief sent.
-  stopped_refused  that workspace holding a live agent (another, working): the same start exits 1
-           naming the workspace, as today, nothing closed, made or sent; then, no agent in it, the
-           start's file as a start kept before it recorded its supervisor step begun (#1813's: its
-           ask and main), so a workspace it did not make: refused the same.
+  stopped_spawn  the same start run again continues: the stopped start's panes are gone, Herdr
+           lists one gh1457 workspace, one tab, its one agent the supervisor gh1457; one worktree
+           at origin's main, one record, nothing kept of the start; the goal, then the brief sent.
+  stopped_refused  that workspace holding a live agent (another, working), then Herdr's agent list
+           malformed (a name no string), then the start's file as a start kept before it recorded
+           its supervisor step begun (#1813's: its ask and main): the same start exits 1 each time
+           naming the workspace or the malformed list; the workspace stays as left, its two panes,
+           no agent, nothing sent.
 
 Seam (ticket #1159, recorded before any test): `octo-feather-lane start`, as above.
 
@@ -1037,28 +1039,44 @@ def rerun(s: Scratch) -> None:
 
 # Where herdr-spawn reads the supervisor's pane from its tab create, its spawn's wait (memory
 # admission, then readiness) still ahead: jq's one call with this filter in a lane start.
-SPAWN_WAIT = '[ "$2" = ".result.root_pane.pane_id // empty" ]'
+# The supervisor's spawn at its memory admission (`octo-feather-scratch agent SESSION --pane P
+# --role R`, its --help: Memory admission), its tab made, no agent started: where #1813's start was
+# killed. Held where `env python3` runs that command, python3 first on PATH.
+ADMISSION = '[ "${1##*/}" = octo-feather-scratch ] && [ "$2" = agent ] && [ "$4" = --pane ]'
 
 
-def killed_in_spawn(s: Scratch, checkout: Path, cmd: list[str]) -> str:
+def lane_space(s: Scratch) -> tuple[Space, list[Pane]]:
+    """The one workspace Herdr lists labelled TAPE_KEY, and its panes (workspace_view)."""
+    out = json.loads(s.run(["herdr", "workspace", "list"]).out)
+    ids = [w["workspace_id"] for w in out["result"]["workspaces"] if w["label"] == TAPE_KEY]
+    assert len(ids) == 1, out
+    spaces, panes = workspace_view(s, ids[0])
+    return spaces[0], panes
+
+
+def agents_named(s: Scratch, space: str) -> list[str]:
+    """The names of the agents `herdr agent list` shows in workspace SPACE."""
+    got = json.loads(s.run(["herdr", "agent", "list"]).out)["result"]["agents"]
+    return [a["name"] for a in got if a["workspace_id"] == space and a["name"]]
+
+
+def killed_in_spawn(s: Scratch, checkout: Path, cmd: list[str]) -> tuple[str, list[str]]:
     """CMD, a lane start of TAPE_ISSUE, killed (its process group, SIGKILL) while its supervisor's
-    spawn waits: its workspace made, labelled its key, with two tabs and no agent, as #1813 saw it.
-    That workspace's id."""
-    d = s.root / "herdr"
+    spawn waits at its memory admission: its workspace made, labelled its key, with two tabs and no
+    agent, as #1813 saw it. That workspace's id and its panes."""
     r = held_at_stat(
-        s, cmd, lambda: None, cwd=checkout, env=DIRECTOR, prog="jq", when=SPAWN_WAIT, kill=True
+        s, cmd, lambda: None, cwd=checkout, env=DIRECTOR, prog="python3", when=ADMISSION, kill=True
     )
     assert r.rc == -9, r
-    labels: dict[str, str] = json.loads((d / "workspaces.json").read_text())
-    space = next(w for w, label in labels.items() if label == TAPE_KEY)
-    agents = json.loads((d / "agents.json").read_text())
-    held = [g for g in agents.values() if g["workspace_id"] == space]
-    assert len(held) == 2, agents
-    assert not [g for g in held if g["name"]], held
+    space, panes = lane_space(s)
+    assert space.tab_count == 2, space
+    assert len(panes) == 2, panes
+    assert agents_named(s, space.workspace_id) == []
     kept = s.home / ".local" / "state" / "octo-feather" / "lanes" / f"{TAPE_KEY}.start.json"
     assert kept.exists()
-    show(f"killed in the spawn wait: workspace {TAPE_KEY} ({space}), two tabs, no agent")
-    return space
+    w = space.workspace_id
+    show(f"killed at the spawn's memory admission: workspace {TAPE_KEY} ({w}), two tabs, no agent")
+    return w, [x.pane_id for x in panes]
 
 
 def stopped_spawn(s: Scratch) -> None:
@@ -1066,7 +1084,7 @@ def stopped_spawn(s: Scratch) -> None:
     cmd = lane_cmd(s, TAPE_ISSUE)
     lanes = s.home / ".local" / "state" / "octo-feather" / "lanes"
     wt = checkout.with_name(f"target-{TAPE_KEY}")
-    space = killed_in_spawn(s, checkout, cmd)
+    _, left = killed_in_spawn(s, checkout, cmd)
 
     out = s.run(cmd, cwd=checkout, env=DIRECTOR).out
     m = re.fullmatch(rf"key={TAPE_KEY} pane=(\S+) issue={TAPE_ISSUE}", out.splitlines()[-1])
@@ -1074,17 +1092,15 @@ def stopped_spawn(s: Scratch) -> None:
     pane = m.group(1)
     assert supervised(d, TAPE_KEY) == pane
     show(f"the same start again: {out.splitlines()[-1]}")
-    listed = json.loads(s.run(["herdr", "workspace", "list"]).out)["result"]["workspaces"]
-    lane = [(w["workspace_id"], w["tab_count"]) for w in listed if w["label"] == TAPE_KEY]
-    assert lane == [(pane.split(":")[0], 1)], listed
-    calls = [c for c in (d / "log").read_text().splitlines() if c.startswith("workspace ")]
-    made = [c.split(" --cwd")[0] for c in calls if c.split()[1] in ("create", "close")]
-    assert made == [
-        f"workspace create --label {TAPE_KEY}",
-        f"workspace close {space}",
-        f"workspace create --label {TAPE_KEY}",
-    ], calls
-    show(f"the stopped start's workspace {space} closed, supervisor {TAPE_KEY} at {pane}, one tab")
+    now, panes = lane_space(s)
+    assert now.tab_count == 1, now
+    assert [x.pane_id for x in panes] == [pane], panes
+    assert agents_named(s, now.workspace_id) == [TAPE_KEY]
+    gone = json.loads(s.run(["herdr", "pane", "list"]).out)["result"]["panes"]
+    assert not [x for x in gone if x["pane_id"] in left], gone
+    show(
+        f"its panes {', '.join(left)} gone; {TAPE_KEY} lists one tab, supervisor {TAPE_KEY} {pane}"
+    )
     trees = s.git(checkout, "worktree", "list", "--porcelain").splitlines()
     assert [x for x in trees if x.startswith("worktree ")] == [
         f"worktree {checkout}",
@@ -1103,11 +1119,10 @@ def stopped_spawn(s: Scratch) -> None:
 
 
 def stopped_refused(s: Scratch) -> None:
-    d, checkout = taped_world(s, reads=3)
+    d, checkout = taped_world(s, reads=4)
     cmd = lane_cmd(s, TAPE_ISSUE)
     kept = s.home / ".local" / "state" / "octo-feather" / "lanes" / f"{TAPE_KEY}.start.json"
-    space = killed_in_spawn(s, checkout, cmd)
-    calls = len((d / "log").read_text().splitlines())
+    space, left = killed_in_spawn(s, checkout, cmd)
 
     agents = json.loads((d / "agents.json").read_text())
     other = {"name": "other", "pane_id": f"{space}:p9", "workspace_id": space}
@@ -1120,6 +1135,15 @@ def stopped_refused(s: Scratch) -> None:
     del agents[f"{space}:p9"]
     (d / "agents.json").write_text(json.dumps(agents))
 
+    # Herdr's agent list malformed: an entry in that workspace whose name is no string.
+    odd = {"pane_id": f"{space}:p9", "workspace_id": space, "name": 7, "agent": None}
+    (d / "list-answer").write_text(json.dumps({"id": "1", "result": {"agents": [odd]}}))
+    err = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1).err
+    assert "step exists: herdr agent list printed " in err, err
+    assert "name and agent each a string or null" in err, err
+    show(f"herdr agent list malformed: exit 1, {err}")
+    (d / "list-answer").unlink()
+
     # What a start kept before it recorded its supervisor step begun (#1813's file: its ask and
     # main): the workspace there is none it made.
     facts = json.loads(kept.read_text())
@@ -1129,10 +1153,11 @@ def stopped_refused(s: Scratch) -> None:
     assert f"lane {TAPE_KEY} exists: Herdr workspace {TAPE_KEY} ({space});" in err, err
     assert json.loads((d / "agents.json").read_text()) == agents
     show(f"a stopped start that made no workspace: exit 1, {err}")
-    made = ("workspace create", "workspace close", "tab create", "tab close", "agent start")
-    later = (d / "log").read_text().splitlines()[calls:]
-    assert not [c for c in later if c.startswith(made)], later
+    now, panes = lane_space(s)
+    assert (now.workspace_id, [x.pane_id for x in panes]) == (space, left), (now, panes)
+    assert agents_named(s, space) == []
     assert not (d / "prompts").exists()
+    show(f"after each refusal: workspace {space} as left, panes {', '.join(left)}, no agent")
 
 
 def unknown_send(s: Scratch) -> None:
