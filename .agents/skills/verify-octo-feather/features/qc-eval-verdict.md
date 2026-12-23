@@ -37,7 +37,7 @@ The drive makes a scratch target (a role launching the skill `s` and the extensi
 - **Fresh** (`fresh`, `second-head`). Observe exit 0 and the lines Sub-features names.
 - **Stale** (`stale`). Observe exit 2 and the role file named.
 - **Open record as information** (`opened`, `no-record`, `json`). Observe exit 0, the pass, and the information naming the opened file with its opening calls, or the missing record.
-- **A run made under a role overlay never proves the default** (`default-mode`, `overlay-made`, `overlay-line`). The drive rewrites each stored run's input.json and result.json launch fields (`octo-feather-qa --help`, Launch record); the overlay file is only named, never made or read. Observe the pass with no off-default words, then the insufficient result naming the overlay file and what it set.
+- **Overlay verdict (roles#role-overlay)** (`default-mode`, `overlay-made`, `overlay-line`). The drive rewrites each stored run's input.json and result.json launch fields (`octo-feather-qa --help`, Launch record); the overlay file is only named, never made or read. Observe the pass with no off-default words, then the insufficient result naming the overlay file and what it set.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged; the real qa runs dir is never read.
 
 ## Gotchas
