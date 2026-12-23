@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from herdr_messaging import ASSETS, agent
-from testkit import Scratch, kit, main, recorder, unroute
+from testkit import Scratch, detached, kit, main, recorder, systemd_run, unroute
 from testkit.owner_answer import answered
 
 if TYPE_CHECKING:
@@ -174,6 +174,7 @@ class World:
             "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}",
         } | GIT_ENV
         self.h = build(s, self.r)
+        systemd_run(s)  # merge's detached routine runs in a unit of the stand-in's
         origin = f"https://github.com/{REPO}.git" if self.recording else str(BUNDLE)
         s.git(self.r, "remote", "add", "origin", origin)
         if not self.recording:  # GitHub's merge commits, fetched after the recording
@@ -206,7 +207,9 @@ class World:
 
     def merge(self, want: int, name: str) -> Ran:
         args = ["merge", str(self.pr), self.at(name), "--repo", REPO]
-        r = self.s.run([L, *args], want=want, cwd=self.wt, env={"HERDR_PANE_ID": SUP})
+        r = detached(
+            self.s, args, self.s.run([L, *args], want=want, cwd=self.wt, env={"HERDR_PANE_ID": SUP})
+        )
         sys.stdout.write(f"$ octo-feather-lane {' '.join(args)}  # exit {r.rc}\n{r.out}{r.err}\n")
         return r
 
