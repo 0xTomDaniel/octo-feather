@@ -3765,7 +3765,7 @@ class ByModel:
     named: str
 
     def said(self, head: str) -> str:
-        """Its words on the --verdict line (STALE_BY_MODEL reads them back)."""
+        """Its words on the --verdict line."""
         return (
             f"stale by model: ran {self.ran}, agents/{self.role}.md at HEAD {head[:12]} names "
             f"{self.named}"
@@ -3775,9 +3775,8 @@ class ByModel:
         return {"role": self.role, "ran": self.ran, "named": self.named}
 
 
-# The words ByModel.said puts on a --verdict line; group 1 the role (octo-feather-qc reads it from
-# an eval-backed demo's output: the row names each role, issue-lifecycle #spec-status-model).
-STALE_BY_MODEL = re.compile(r"; stale by model: ran \S+, agents/([\w.-]+)\.md at HEAD \w+ names ")
+# --verdict's records in a qc demo's capture dir (octo-feather-qa --help, Verdict)
+VERDICT_RECORDS = "qa-verdict.jsonl"
 
 
 @dataclass(frozen=True)
@@ -3806,11 +3805,6 @@ class Freshness:
             tuple(sorted({str(x.get("role")) for x in roles})),
             said,
         )
-
-
-def stale_by_model(output: str) -> list[str]:
-    """The roles OUTPUT's --verdict lines name stale by model, sorted, each once."""
-    return sorted({m.group(1) for m in STALE_BY_MODEL.finditer(output)})
 
 
 def by_model(top: str, head: str, got: list[tuple[Result, Result, Result]]) -> list[ByModel]:

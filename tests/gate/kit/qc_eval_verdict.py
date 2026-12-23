@@ -455,7 +455,8 @@ def qc_stale_model(s: Scratch) -> None:
     """`octo-feather-qc` on the model world: `qc 5 acceptance-a` on main, then on a lane branch
     whose one commit moves the worker role file's model line `qc 9` with no id, its report and
     status row read back, then `octo-feather-spec-status check` and `show` (the rules: quality
-    #qc-reprove, issue-lifecycle #spec-status-model; what each gives: the asserts)."""
+    #qc-reprove, issue-lifecycle #spec-status-model; where qc reads the roles: octo-feather-qc
+    --help; what each gives: the asserts)."""
     r, _ = model_world(s)
     qc(s, r, "5", "acceptance-a", want=0)
     row = json.loads((r / STATUS).read_text())["criteria"]["acceptance-a"]
@@ -469,12 +470,16 @@ def qc_stale_model(s: Scratch) -> None:
     assert "\n  made stale by this lane: agents/worker.md\n  stale by model: worker\n" in ran.out, (
         ran.out
     )
-    [res] = cast("list[dict[str, object]]", reports(s, head)[-1]["results"])
+    rep = reports(s, head)[-1]
+    [res] = cast("list[dict[str, object]]", rep["results"])
     assert (res["verdict"], res["evidence"], res["stale_by_model"]) == (
         "pass",
         "complete",
         ["worker"],
     ), res
+    # read from the --json records the demo's --verdict wrote to its capture dir, never its line
+    [cap] = cast("list[dict[str, object]]", rep["captures"])
+    assert cap["screenshots"] == ["qa-verdict.jsonl"], cap
     assert res["reprove"] == {"paths": ["agents/worker.md"]}, res
     assert f"stale by model: ran {OLD}, agents/worker.md at HEAD {head[:12]} names {NEW}" in str(
         res["output"]
