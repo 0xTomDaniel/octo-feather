@@ -19,17 +19,23 @@ the realcase repo's bundle, every expected value the tape's recorded answer (#12
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import signal
+import subprocess
 import sys
+import time
 from typing import TYPE_CHECKING
 
 from herdr_messaging import ASSETS, agent, lines
 from lane_post_merge import Lane, run1
-from testkit import Scratch, main, small_kit, unroute
+from testkit import Scratch, detached, main, routine, small_kit, systemd_run, unit_ended, unroute
 from testkit.realcase import REALCASE, REMERGE, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from testkit import Ran
 
 STEPS = (
@@ -106,6 +112,7 @@ class World:
         s.env |= SUPERVISOR
         s.env["FAKE_HERDR"] = str(self.herdr)
         self.path = lane.path["rec"] + str(ASSETS) + os.pathsep + s.env["PATH"]
+        self.syslog = systemd_run(s)  # merge's detached routine runs in a unit of the stand-in's
 
     def pr(self, state: str = "OPEN", head: str = "") -> None:
         """PR #7 STATE at HEAD (H by default), merging as M; the gh call log emptied."""
@@ -142,6 +149,7 @@ class World:
             cwd=self.lane.target,
             env={"PATH": self.path},
         )
+        r = detached(self.s, args, r)
         said = f"$ octo-feather-lane {' '.join(args)}  # exit {r.rc}\n{r.out}\n{r.err}"
         sys.stdout.write(said.rstrip() + "\n")  # each command and its output: the demo's
         return r
@@ -165,6 +173,20 @@ def outcomes(shown: list[str]) -> list[str]:
     return out
 
 
+def detached_lines(s: Scratch, top: Path, out: str) -> list[str]:
+    """The routine lane A's merge, its output OUT, started detached: its last line names the unit,
+    its log under TOP's post-merge records and its record command; the routine's lines, once the
+    unit ended, its end (exit 3: step 8 pending) the log's last line, left out."""
+    unit, log = f"octo-feather-post-merge-{A}", top / "post-merge" / f"{A}.routine.log"
+    last = out.rsplit("\n", 1)[-1]
+    said = f"), detached: its lines in {log}; its record: octo-feather-lane post-merge --lane {A}"
+    assert last.startswith(f"post-merge: started unit {unit} (systemd-run --user, cwd "), out
+    assert last.endswith(said), out
+    *ran, end = routine(s, out).split("\n")
+    assert end == f"post-merge unit {unit} ended: exit-code (exited 3)", ran
+    return ran
+
+
 def merge_starts_routine(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-starts-routine on the gh1255 remerge's real case
     (RealCase, testkit.realcase REMERGE, the merge tape; the ticket's demo, its commands and
@@ -183,6 +205,7 @@ def merge_starts_routine(s: Scratch) -> None:
     1-7 ok and step 8 pending, no gh call. The guard still holds for the supervisor's own send:
     its `herdr-say zt2:p1 ...` exits 77, nothing delivered."""
     w = RealCase(s, TAPE, case=CASE)
+    systemd_run(s)
     head = json.loads(recorded(TAPE, f"pr view {N} --json state,headRefOid -R {REALCASE}"))
     h, m = head["headRefOid"], w.merge
     view = f"issue view {P} --json number,title,body,state,url,parent,subIssues,blockedBy"
@@ -200,8 +223,9 @@ def merge_starts_routine(s: Scratch) -> None:
         for x in (REALCASE, "https://github.com/0xTomDaniel/octo-feather")
     )
     r = w.lane("merge", str(N), h[:12], "--repo", REALCASE)
+    ran = detached_lines(s, w.top, r.out)
     assert s.gh.log() == calls, f"gh calls, want the recorded run's: {s.gh.log()}"
-    out = r.out.split("\n")
+    out = [*r.out.split("\n")[:-1], *ran]
     left = f"{len(kids)} not shipped (no worker branch of it integrated), left as they are"
     done = [f"{p}: done", f"{p}: parent and 0 tickets done; {left}: {', '.join(map(str, kids))}"]
     assert out[: 1 + len(done)] == [f"merged: PR #{N} at head {h[:12]} (lane {A})", *done], r.out
@@ -213,7 +237,8 @@ def merge_starts_routine(s: Scratch) -> None:
     assert not s.git(w.kit, "for-each-ref"), "kit install fetched"
     pending = f"step 8 teardown: pending: lane {A} not archived; its archive starts this step"
     assert pending in out, r.out
-    assert out[-1].endswith("step 7 tell supervisors ok; step 8 teardown pending"), r.out
+    summary = [x for x in ran if x.startswith(f"post-merge {A} PR #{N}: ")]
+    assert summary[-1].endswith("step 7 tell supervisors ok; step 8 teardown pending"), ran
     where = s.git(w.checkout, "rev-parse", "HEAD"), s.git(w.checkout, "branch", "--show-current")
     assert where == (m, w.base), f"checkout at {where}"
     sender = f"(from the post-merge routine of lane {A})"
@@ -272,6 +297,40 @@ def resume(s: Scratch) -> None:
     assert outcomes(w.shown()) == [*ok, "8 teardown pending"], w.shown()
 
 
+def caller_killed(s: Scratch) -> None:
+    """#1822's seen case replayed on the gh1255 remerge's real case (RealCase REMERGE, the merge
+    tape, as merge_starts_routine): supervisor A's `merge N <head> --repo REALCASE` whose caller is
+    killed, its whole process group, as a tool timeout kills it, once the routine's step 1 (merged)
+    is on record. The routine still runs to its end: its record steps 1-7 ok and step 8 pending,
+    lane B's supervisor told main moved. The merge printed the routine's unit, its log and the
+    record command before it was killed."""
+    w = RealCase(s, TAPE, case=CASE)
+    log = systemd_run(s)
+    head = json.loads(recorded(TAPE, f"pr view {N} --json state,headRefOid -R {REALCASE}"))
+    said, record = s.root / "merge.out", w.top / "post-merge" / f"{A}.json"
+    cmd = [w.lane_cmd, "merge", str(N), head["headRefOid"][:12], "--repo", REALCASE]
+    with said.open("w") as out:
+        caller = subprocess.Popen(
+            cmd, cwd=w.checkout, env=s.env, stdout=out, stderr=out, start_new_session=True
+        )
+    end = time.monotonic() + 120
+    while not (record.exists() and json.loads(record.read_text())["steps"]):
+        assert time.monotonic() < end, f"step 1 never recorded: {said.read_text()}"
+        time.sleep(0.02)
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(caller.pid, signal.SIGKILL)  # the caller's tool timeout
+    caller.wait()
+    sys.stdout.write(f"$ octo-feather-lane {' '.join(cmd[1:])}  # killed\n{said.read_text()}")
+    unit_ended(log, f"octo-feather-post-merge-{A}", wait=True)
+    shown = w.lane("post-merge", "--lane", A).out.split("\n")
+    ok = [f"{n} {name} ok" for n, name in enumerate(STEPS[:7], 1)]
+    assert outcomes(shown[1:]) == [*ok, "8 teardown pending"], shown
+    assert [x.split("\t")[0] for x in w.told()] == ["zt2:p1"], w.told()
+    routine_log = w.top / "post-merge" / f"{A}.routine.log"
+    record_cmd = f"its record: octo-feather-lane post-merge --lane {A}"
+    assert f"its lines in {routine_log}; {record_cmd}" in said.read_text(), said.read_text()
+
+
 def refused(s: Scratch) -> None:
     """Refused before any merge, exit 1, nothing merged (no `pr merge` call, PR #7 as it was)
     and nothing recorded (no post-merge dir): PR #7 at another head; PR #7 closed; no open lane
@@ -303,4 +362,4 @@ def refused(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(merge_starts_routine, resume, refused)
+    main(merge_starts_routine, resume, caller_killed, refused)
