@@ -210,7 +210,13 @@ holding the run's input.json, grading.json and result.json) passed when its resu
 case is PASS when every run passed, else FAIL; a review case takes the latest maintainer verdict recorded for that
 run id (Review: REVIEWS/SUITE/CASE.jsonl), pass PASS, fail FAIL. Freshness (the rule and its file list: spec quality#qc-fallback): the run
 is stale when, between K (the run's kit_sha) and HEAD, git diff names one of those files, or the case's own entry (by
-id) in evals/SUITE/cases.json or reference/expectations.json differs, each named. The files a role launches with
+id) in evals/SUITE/cases.json or reference/expectations.json differs, each named. The model a role file names stands
+apart from the rest of it (its thinking level never does): agents/<role>.md differing between K and HEAD only in its
+frontmatter's `model:` line is not stale; then, as at any head, a run whose model (result.json, else input.json) is
+not the one the role file names at HEAD, nothing stale or missing and no overlay-made run, keeps its stored verdict
+and exit, its line adding, once per distinct wording, `; stale by model: ran <model>, agents/<role>.md at HEAD <h>
+names <model>` (just qc reads the role from it: octo-feather-qc --help), --json its `stale_by_model`, one {role, ran,
+named} each, else []. A run or role file naming no model differs from nothing. The files a role launches with
 are asked of the launcher at HEAD, `scripts/pi-role --launch-set agents/<role>.md` (its launch set's files: spec
 roles#launch-set), run from an empty dir, so a skill a case's fixture selects is compared as a fixture file; a path
 outside the repo (an external skill) is not compared, and a launcher that lists no launch is insufficient evidence,

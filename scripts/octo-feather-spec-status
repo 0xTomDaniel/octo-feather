@@ -5,7 +5,7 @@
   octo-feather-spec-status init SPEC COMMIT        write SPEC's status file, each criterion prior or planned
                                                    (below); over an existing one, an accepted revision
   octo-feather-spec-status built STATUS PR ID...   flip the named criteria to built in PR
-  octo-feather-spec-status built STATUS PR ID --record RECORD --commit SHA [--test TEST]...
+  octo-feather-spec-status built STATUS PR ID --record RECORD --commit SHA [--test TEST]... [--stale-by-model ROLE]...
                                                    flip ID to built in PR with its evidence link
   octo-feather-spec-status planned STATUS ID...    put the named built criteria back to planned (docs/adr/0035)
   octo-feather-spec-status show [DIR|STATUS...]    each criterion's status, each built one current or stale
@@ -32,6 +32,9 @@ once, by the file's first init, and never moved.
 A built criterion `just qc` passed also names its evidence link (quality #qc-results):
   "record": "<evidence record id>", "commit": "<sha it was captured at>",
   "tests": ["<each test its demo declares>"...]   (empty with no declared demo)
+and, one whose stored eval runs just qc judged stale by model (issue-lifecycle #spec-status-model; --stale-by-model),
+  "stale_by_model": ["<each role whose model differs>"...]   (sorted, each once, never empty; built with a link only)
+so each role's count of criteria stale by model is read from the status files alone.
 A criterion id is the `data-anchor` of each `data-acceptance-criterion` element
 (Spec Chat's shaped-sections-v1 contract). `check` fails on a missing spec, a
 missing, extra or duplicate id, a status other than planned/prior/built, a planned
@@ -70,7 +73,7 @@ failing the rules `check` applies to a row.
 built until a lane's just qc judges it again, quality #qc-stale). Per status file
 (default docs/specs/*.status.json) it prints each criterion: planned; prior (neither owed nor
 proven, naming prior_at); built with no evidence link; or built current or STALE, naming the record and the commit it was
-captured at. Stale: the criterion's element differs from the spec at that commit;
+captured at, then `stale by model: <role>, ...` on a row naming roles stale by model. Stale: the criterion's element differs from the spec at that commit;
 a path its demo covers (qc.toml at the repo root, at that commit) differs at HEAD,
 named with the commits that changed it; or the file of a test it names (a test
 id `path::name` by its path) differs at HEAD, edited or gone, named likewise, or is
@@ -399,9 +402,26 @@ def link_errors(rel: str, got: dict[str, object]) -> list[str]:
         e = cast("Entry", v) if isinstance(v, dict) else {}
         if e.get("status") in ("planned", "prior") and any(f in e for f in LINK):
             errs.append(f"{rel}: {k}: a {e['status']} criterion names no evidence ({', '.join(LINK)})")
-        elif e.get("status") == "built" and (bad := link_error(e)):
+        elif (e.get("status") == "built" and (bad := link_error(e))) or (MODEL in e and (bad := model_error(e))):
             errs.append(f"{rel}: {k}: {bad}")
     return errs
+
+
+MODEL = "stale_by_model"   # a built row's roles whose model differs from its eval runs' (issue-lifecycle #spec-status-model)
+
+
+def model_error(v: Entry) -> str | None:
+    """What is wrong with an entry's stale_by_model: only a built row with an evidence link carries it, a sorted list
+    of role names, each once, never empty."""
+    roles: object = v[MODEL]
+    if v.get("status") != "built" or "record" not in v:
+        return f"only a built criterion with an evidence link names roles {MODEL}, as just qc writes it"
+    if not (isinstance(roles, list) and roles and all(isinstance(r, str) and re.fullmatch(r"[\w.-]+", r)
+                                                       for r in cast("list[object]", roles))):
+        return f"{MODEL} must be a non-empty list of role names"
+    if roles != sorted(set(cast("list[str]", roles))):
+        return f"{MODEL} must name each role once, sorted"
+    return None
 
 
 def link_error(v: Entry) -> str | None:
@@ -1036,7 +1056,7 @@ def show(status: Path) -> tuple[list[str], list[str]]:
             kind, line = "no evidence link", f"built (PR #{v['pr']}), no evidence link (built before just qc linked records)"
         else:
             kind, line = stale(spec, k, v, Path(top.strip()).resolve(), now)
-            line = f"built (PR #{v['pr']}), {line}"
+            line = f"built (PR #{v['pr']}), {line}" + (f", stale by model: {', '.join(v[MODEL])}" if MODEL in v else "")
         n[kind] = n.get(kind, 0) + 1
         lines.append(f"  {k}: {line}")
     built = sum(x for kind, x in n.items() if kind not in ("planned", "prior"))
@@ -1079,17 +1099,19 @@ def built_link(args: list[str]) -> tuple[list[str], Entry | None, str | None]:
     """(the other args, the evidence link of --record, --commit and each --test or None without them, error)."""
     ap = argparse.ArgumentParser(add_help=False, exit_on_error=False)
     ap.add_argument("--record"); ap.add_argument("--commit"); ap.add_argument("--test", action="append", default=[])
+    ap.add_argument("--stale-by-model", action="append", default=[])
     try:
         ns, rest = ap.parse_known_args(args)
     except argparse.ArgumentError as e:
         return args, None, f"built: {e}"
     record, commit, tests = cast("str | None", ns.record), cast("str | None", ns.commit), cast("list[str]", ns.test)
-    if record is None and commit is None and not tests:
+    if record is None and commit is None and not tests and not ns.stale_by_model:
         return rest, None, None
     if record is None or commit is None or len(rest) != 3:
         return rest, None, "built: an evidence link is --record and --commit (and each --test) for exactly one criterion"
-    link: Entry = {"record": record, "commit": commit, "tests": tests}
-    bad = link_error(link)
+    moved = sorted(set(cast("list[str]", ns.stale_by_model)))
+    link: Entry = {"record": record, "commit": commit, "tests": tests} | ({MODEL: moved} if moved else {})
+    bad = link_error(link) or (model_error({"status": "built"} | link) if moved else None)
     return rest, link, f"built: {bad}" if bad else None
 
 

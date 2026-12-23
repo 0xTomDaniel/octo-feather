@@ -3519,11 +3519,11 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         diff = run(
             ["git", "-C", top, "diff", "--no-renames", "--name-status", sha, head, "--", *paths]
         )
-        how = {"A": "added", "D": "deleted"}
         stale += [
-            Stale(p, how.get(k[:1], "changed"))
+            Stale(p, {"A": "added", "D": "deleted"}.get(k[:1], "changed"))
+            for apart in [model_only(top, sha, head, role)]  # differing only in the model: by_model
             for k, _, p in (ln.partition("\t") for ln in diff.stdout.splitlines())
-            if p
+            if p and not (k[:1] == "M" and p in apart)
         ]
         stale += [
             c
@@ -3549,10 +3549,13 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         or stale
         else verdict
     )
+    # stale by model only where nothing else is: an overlay-made run proves no default at all
+    moved = [] if word == "INSUFFICIENT" else by_model(top, head, got)
     info, irec = informed(arg, top, (sha, head), (d, runs), paths)
     return Pinned(
         word,
         f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}"
+        + "".join(f"; {m.said(head)}" for m in moved)
         + "".join(f"; {x}" for x in dict.fromkeys(x["said"] for x in ran if x["said"]))
         + "".join(f"; {x}" for x in dict.fromkeys(x["unproven"] for x in ran if x["unproven"])),
         missing + unproven + [str(x) for x in stale],
@@ -3568,8 +3571,92 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             kit=sha,
             runs=count,
             ran=[{k: v for k, v in x.items() if k not in ("said", "unproven")} for x in ran],
+            stale_by_model=[m.json() for m in moved],
         ),
     )
+
+
+def front_split(text: str) -> tuple[str | None, str]:
+    """(the model role file TEXT's frontmatter names, None when none; the text without that line):
+    a role file's frontmatter is the block between a first `---` line and the next. Only the model
+    stands apart from the rest of a role file, its thinking level never (quality #qc-fallback)."""
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].rstrip() != "---":
+        return None, text
+    end = next((n for n, ln in enumerate(lines[1:], 1) if ln.rstrip() == "---"), 0)
+    if not end:
+        return None, text
+    model: str | None = None
+    rest = [lines[0]]
+    for ln in lines[1:end]:
+        k, colon, v = ln.partition(":")
+        if colon and k.strip() == "model":  # read as the launcher reads it (scripts/pi-role parse)
+            model = v.strip().strip('"')
+        else:
+            rest.append(ln)
+    return model, "".join(rest + lines[end:])
+
+
+def role_text(top: str, rev: str, role: str) -> str | None:
+    """agents/ROLE.md at REV in the repo TOP, None when it holds none."""
+    p = run(["git", "-C", top, "show", f"{rev}:agents/{role}.md"])
+    return None if p.returncode else p.stdout
+
+
+def model_only(top: str, sha: str, head: str, roles: list[str]) -> set[str]:
+    """Each agents/<role>.md of ROLES that differs between SHA and HEAD only in its frontmatter's
+    model line (quality #qc-fallback: the model stands apart from the rest of it)."""
+    out: set[str] = set()
+    for r in roles:
+        was, now = role_text(top, sha, r), role_text(top, head, r)
+        if was is not None and now is not None and front_split(was)[1] == front_split(now)[1]:
+            out.add(f"agents/{r}.md")
+    return out
+
+
+@dataclass(frozen=True)
+class ByModel:
+    """A run's model (RAN) other than the one its role file ROLE names at the judged head (NAMED):
+    its stored grading stands, marked stale by model (quality #qc-fallback)."""
+
+    role: str
+    ran: str
+    named: str
+
+    def said(self, head: str) -> str:
+        """Its words on the --verdict line (STALE_BY_MODEL reads them back)."""
+        return (
+            f"stale by model: ran {self.ran}, agents/{self.role}.md at HEAD {head[:12]} names "
+            f"{self.named}"
+        )
+
+    def json(self) -> Fact:
+        return {"role": self.role, "ran": self.ran, "named": self.named}
+
+
+# The words ByModel.said puts on a --verdict line; group 1 the role (octo-feather-qc reads it from
+# an eval-backed demo's output: the row names each role, issue-lifecycle #spec-status-model).
+STALE_BY_MODEL = re.compile(r"; stale by model: ran \S+, agents/([\w.-]+)\.md at HEAD \w+ names ")
+
+
+def stale_by_model(output: str) -> list[str]:
+    """The roles OUTPUT's --verdict lines name stale by model, sorted, each once."""
+    return sorted({m.group(1) for m in STALE_BY_MODEL.finditer(output)})
+
+
+def by_model(top: str, head: str, got: list[tuple[Result, Result, Result]]) -> list[ByModel]:
+    """Each distinct way a run of GOT (its input.json, grading.json and result.json) ran a model
+    other than its role file names at HEAD: as run, result.json's, else input.json's; a run or role
+    file naming none differs from nothing."""
+    out: dict[ByModel, None] = {}
+    for inp, _, res in got:
+        role = str(inp.get("role"))
+        text = role_text(top, head, role)
+        named = front_split(text)[0] if text is not None else None
+        ran = res.get("model") or inp.get("model")
+        if isinstance(ran, str) and ran and named and ran != named:
+            out[ByModel(role, ran, named)] = None
+    return [*out]
 
 
 def off_default(dn: object, inp: Result, res: Result) -> Result:
