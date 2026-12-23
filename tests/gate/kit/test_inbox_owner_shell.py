@@ -3,13 +3,17 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 
 from collections.abc import Callable
 
-from inbox_owner_shell import answer_lines, usage_slips
+from inbox_owner_shell import answer_lines, choice_line, usage_slips
 
 Case = Callable[..., None]
 
 
 def test_answer_lines(case: Case) -> None:
     case(answer_lines)
+
+
+def test_choice_line(case: Case) -> None:
+    case(choice_line)
 
 
 def test_usage_slips(case: Case) -> None:
