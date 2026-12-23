@@ -436,7 +436,8 @@ check-owner-field:
 # (the invocation directory, or TARGET: `just -f KIT/justfile install-check` in it); a Linear target checks linear,
 # each pinned tool's first hit on the PATH the kit runs it from (this recipe's own PATH, the justfile's caller_path
 # rule, and the PATH pi-role gives a pane started from CALLER_PATH, default the caller's) is the pinned one, or that
-# launcher is named with the fix; one only CALLER_PATH itself finds first is a NOTE line, never a failure;
+# launcher is named with the fix; one only CALLER_PATH itself finds first, or one shadowing an executable the kit and
+# the target never run by bare name (uvx beside uv, #1812), is a NOTE line with the fix, never a failure;
 # a target whose qc.toml declares [browser] checks Playwright's headless Chromium shell at its pin; the box facts
 # (kernel, user namespaces, state folder, kit install, agent-browser's browser, optional ffmpeg), Spec Chat's review
 # service (else its installer run), the one manual step, and one line naming just install-check-models (no model call).
@@ -708,12 +709,15 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
         m = re.search(r"[0-9]+\.[0-9]+\.[0-9]+", run(f, "--version"))
         return m.group(0) if m else None
     bad = 0
-    def line(name, judge, why):
-        # judge(path): (first hit, ok, pinned) on that PATH, or None when it decides nothing there
+    def line(name, judge, why, main=None):
+        # judge(path): (first hit, ok, pinned) on that PATH, or None when it decides nothing there; main: the
+        # executable the kit and the target run instead of NAME, when they never run NAME by bare name (#1812)
         global bad
         kit = [v for v in (judge(recipe), judge(pane)) if v]
         if not kit: return
         first, ok, pinned = next((v for v in kit if not v[1]), kit[0])
+        if not ok and main:
+            print(f"path   {name} NOTE {first} comes first on PATH, before the pinned {pinned} ({why}); the kit and the target run {main}, never {name} by its bare name, so this passes; to run the pinned {name}, remove or rename {first}, or put {os.path.dirname(pinned)} first on PATH"); return
         if not ok:
             print(f"path   {name} SHADOWED {first} comes first on PATH, before the pinned {pinned} ({why}); remove or rename {first}, or put {os.path.dirname(pinned)} first on PATH"); bad = 1; return
         print(f"path   {name} ok  {first} ({why})")
@@ -727,12 +731,22 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     shims = js(mise, "doctor", "--json").get("dirs", {}).get("shims", "")
     bins = {}  # executable name: its pinned path, for the target mise.toml tools; pi and agent-browser that npm put in
     # the node bin dir of mise (their fix lines, #463) keep their own version pins
+    # main: an executable that comes with a tool holding one named after the tool (uvx with uv, npx with node): the
+    # kit and the target run the tool by that name, the other only by its path or through it (#1812); a tool
+    # holding none named after it (cargo:ripgrep, rg) has every executable run by bare name
+    main = {}
     own = run(os.path.join(root, "scripts", "octo-feather-mise-install"), "--list", top).split()
     if os.path.isfile(os.path.join(top, "mise.toml")) and own:
-        for b in run(mise, "-C", top, "bin-paths", *own).split("\n"):
-            for n in sorted(os.listdir(b)) if b and os.path.isdir(b) else []:
-                f = os.path.join(b, n)
-                if n not in pin and os.path.isfile(f) and os.access(f, os.X_OK): bins.setdefault(n, f)
+        for t in own:
+            got = {}
+            for b in run(mise, "-C", top, "bin-paths", t).split("\n"):
+                for n in sorted(os.listdir(b)) if b and os.path.isdir(b) else []:
+                    f = os.path.join(b, n)
+                    if n not in pin and os.path.isfile(f) and os.access(f, os.X_OK): got.setdefault(n, f)
+            short = re.split(r"[:/]", t)[-1]
+            for n, f in got.items():
+                if n not in bins and short in got and n != short: main[n] = short
+                bins.setdefault(n, f)
     kit = js(mise, "-C", root, "ls", "--local", "--json")
     pins = [(n, pin[n], f"{n}-version") for n in pin] + [("just", (kit.get("just") or [{}])[0].get("version"), "kit mise.lock")]
     def by_version(name, want):
@@ -751,7 +765,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     for name, want, why in pins:
         if name not in bins: line(name, by_version(name, want), why)
     for name, f in sorted(bins.items()):
-        line(name, by_bin(name, f), f"{top}/mise.lock")
+        line(name, by_bin(name, f), f"{top}/mise.lock", main.get(name))
     sys.exit(bad)' "$root" "$(git -C "$1" rev-parse --show-toplevel 2>/dev/null || echo "$1")" "$2" "$PATH" || bad=1
     # The kit's TypeScript tools (check-ts, #245): pnpm's copy of the lockfile in node_modules equals pnpm-lock.yaml once
     # the fetch below ran, which also filled the pnpm store check-ts installs from offline. A file compare, not a pnpm call:
