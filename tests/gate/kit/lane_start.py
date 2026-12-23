@@ -162,7 +162,7 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 10 (#1863
 
 Seams (ticket #1667, recorded before any test): issue-lifecycle#acceptance-lane-start-room and
 #acceptance-lane-start-parked, `octo-feather-lane start`, the same stand-ins. The room counts
-working lanes only (the room line `room: <n> of 10 lanes working, <p> parked`); which lane is parked:
+working lanes only (the room line `room: <n> of 10 lanes working, <p> parked`); which is parked:
 `octo-feather-lane --help`, start. lanes() makes gh10 a resumed lane, its log's supervisor parked
 line naming an older pane than its record's, so working; parked() makes parked lanes, each its
 record's pane in its log's parked line (a top dir one named for its lane, a session's with no
@@ -884,8 +884,9 @@ def full(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     with replaying(s, RECORDED, "--log", str(asked)):
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     want = (
-        f"refused (room): 10 of 10 lanes working (lane_limit 10 from {unset(s)}): {', '.join(keys)};"
-        " 2 parked, not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or"
+        f"refused (room): 10 of 10 lanes working (lane_limit 10 from {unset(s)}):"
+        f" {', '.join(keys)}; 2 parked, not counted; nothing made: archive a lane"
+        " (octo-feather-lane archive NAME) or"
         f" raise lane_limit in {box(s)}, then rerun"
     )
     assert want in r.err, r.err
