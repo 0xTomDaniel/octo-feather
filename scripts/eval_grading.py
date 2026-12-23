@@ -13,8 +13,9 @@ Interface (__all__):
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
       os.environ
-  role_launch(kit, role, model) -> Result   a role's launch defaults, the box's role overlay
-      over them, and the model and thinking as launched
+  role_launch(kit, role, model, *, withhold) -> Result   a role's launch defaults, the box's role
+      overlay over them (or withheld), the model and thinking as launched, and how the sandboxed
+      launch is given them
   grade(plan, watched, sandbox=None, *, model, thinking) -> Run   every fact and the run's verdict
   record(slot, run, ...) -> (result, lines)   one run's artifacts written, the lines to print
   combine(case_dir, done, *, runs, baseline) -> (result, lines)   a case over its runs and kits
@@ -1835,14 +1836,20 @@ def check_evals() -> ModuleType:
     return mod
 
 
-def role_launch(kit: Path, role: str, model: str | None = None, *, box: bool = True) -> Result:
+def role_launch(
+    kit: Path, role: str, model: str | None = None, *, withhold: Path | None = None
+) -> Result:
     """What ROLE launches with on KIT, as KIT's launcher merges it (scripts/pi-role --help, Role
-    overlay; roles spec #role-overlay), asked of that launcher before the run: `default`, the role
-    file's model and thinking; `overlay`, the box's role overlay that sets values over them, {file,
-    sets}, else None (no overlay file, one setting nothing, a launcher with no overlay: a kit
-    before #1767, or BOX False: a launch with the box's overlay withheld, octo-feather-qa
-    --role-default); `model` and `thinking`, as launched: MODEL (--model), else the overlay's, else
-    the role file's. Raises RuntimeError when the launcher refuses the role file."""
+    overlay; roles spec #role-overlay), asked of that launcher before the run, and how the
+    sandboxed launch is given it: `default`, the role file's model and thinking; `overlay`, the
+    box's role overlay that sets values over them, {file, sets}, else None (no overlay file, one
+    setting nothing, a launcher with no overlay: a kit before #1767, or a withheld one); `model`
+    and `thinking`, as launched: MODEL (--model), else the overlay's, else the role file's;
+    `mode`, `box`, or `default` with WITHHOLD (octo-feather-qa --role-default: the box's overlay
+    withheld, a config home without it made in the scratch dir WITHHOLD); `env`, the words that
+    start the sandboxed launch's command (an `env` setting that config home, else none); `binds`,
+    the paths bound read-only into the sandbox for it (the overlay file at its own path, or that
+    config home), else None. Raises RuntimeError when the launcher refuses the role file."""
     path = kit / "agents" / f"{role}.md"
     loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
     spec = importlib.util.spec_from_loader("pi_role", loader)
@@ -1853,7 +1860,9 @@ def role_launch(kit: Path, role: str, model: str | None = None, *, box: bool = T
         fm, _ = mod.parse(str(path))
         sets = cast(
             "dict[str, str]",
-            mod.overlay(str(path), fm, say=False) if box and hasattr(mod, "overlay") else {},
+            mod.overlay(str(path), fm, say=False)
+            if withhold is None and hasattr(mod, "overlay")
+            else {},
         )
     except SystemExit as e:
         msg = f"pi-role: {e.code}"
@@ -1863,15 +1872,33 @@ def role_launch(kit: Path, role: str, model: str | None = None, *, box: bool = T
         "model": model or sets.get("model") or default["model"],
         "thinking": sets.get("thinking") or default["thinking"],
     }
+    if withhold is not None:
+        view = _config_without_overlays(withhold)
+        return {
+            "default": default,
+            "overlay": None,
+            **ran,
+            "mode": "default",
+            "env": ["env", f"XDG_CONFIG_HOME={view}"],
+            "binds": [str(view)],
+        }
+    none: Result = {"mode": "box", "env": [], "binds": None}
     if not sets:
-        return {"default": default, "overlay": None, **ran}
+        return {"default": default, "overlay": None, **ran, **none}
     import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
 
     f = box_config.path(os.environ, Path(mod.OVERLAY_DIR) / path.name)
-    return {"default": default, "overlay": {"file": str(f), "sets": sets}, **ran}
+    # bound read-only at its own path, so the role's launch in the sandbox reads it
+    return {
+        "default": default,
+        "overlay": {"file": str(f), "sets": sets},
+        **ran,
+        **none,
+        "binds": [str(f)],
+    }
 
 
-def no_overlay(scratch: Path) -> Path:
+def _config_without_overlays(scratch: Path) -> Path:
     """SCRATCH/config, the config home a launch with the box's role overlay withheld reads
     (octo-feather-qa --help, --role-default): the box's (${XDG_CONFIG_HOME:-~/.config}) with
     octo-feather/agents, where its role overlays are, an empty dir; every other entry, and every
