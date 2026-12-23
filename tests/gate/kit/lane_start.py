@@ -1038,8 +1038,6 @@ def rerun(s: Scratch) -> None:
     show(f"third run: exit 1, {err}")
 
 
-# Where herdr-spawn reads the supervisor's pane from its tab create, its spawn's wait (memory
-# admission, then readiness) still ahead: jq's one call with this filter in a lane start.
 # The supervisor's spawn at its memory admission (`octo-feather-scratch agent SESSION --pane P
 # --role R`, its --help: Memory admission), its tab made, no agent started: where #1813's start was
 # killed. Held where `env python3` runs that command, python3 first on PATH.
