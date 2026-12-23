@@ -40,6 +40,7 @@ at its import. Python stdlib only, as every kit script.
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -3064,6 +3065,112 @@ def launched(top: str, role: str) -> tuple[list[str], str | None]:
     return sorted(set(out)), None
 
 
+LAUNCHER = "scripts/pi-role"  # the launcher, compared by what it produces (launch_change)
+# The identity every launch_change ask gives the launcher (pi-role --help, Commit identity): one
+# fixed, so a role that would commit is asked as any other, both sides alike.
+MOVED_SHOWN = 6  # the most args and env lines a launcher's stale reason shows (launch_change)
+ASK_IDENTITY = '[identity]\nname = "qa verdict"\nemail = "qa-verdict@localhost"\n'
+
+
+def launch_change(top: str, sha: str, inputs: list[Result]) -> str | None:
+    """Why the launcher's launch of each run's role (INPUTS, the runs' input.json) differs between
+    the run's kit SHA (exported) and the working tree of the repo TOP, None when it does not (the
+    rule: quality #qc-fallback): each side asked by launch_of, both under one set of scratch
+    homes, config holding the run's input.json role_overlay sets as an overlay file, state the
+    fixed ASK_IDENTITY, and the caller's PATH without TOP's dirs; a side that gives no answer is
+    the why."""
+    asks: dict[tuple[str, str], None] = {}
+    for i in inputs:
+        ov = i.get("role_overlay")
+        sets = cast("Result", ov).get("sets") if isinstance(ov, dict) else None
+        asks[str(i.get("role")), json.dumps(sets or {}, sort_keys=True)] = None
+    real = os.path.realpath(top)
+    caller = os.pathsep.join(
+        d
+        for d in os.environ.get("PATH", "").split(os.pathsep)
+        if not (os.path.realpath(d) + "/").startswith(real + "/")
+    )
+    with tempfile.TemporaryDirectory(prefix="qa-verdict-launch-") as tmp:
+        t = Path(tmp)
+        (t / "kit").mkdir()
+        (t / "state" / "octo-feather").mkdir(parents=True)
+        (t / "state" / "octo-feather" / "onboarding.toml").write_text(ASK_IDENTITY)
+        err = export(Path(top), sha, t / "kit")
+        if err is not None:
+            return f"its kit {sha[:12]} not exported: {err}"
+        for n, (role, sets) in enumerate(asks):
+            config = t / f"config-{n}"
+            (config / "octo-feather" / "agents").mkdir(parents=True)
+            values = cast("Result", json.loads(sets))
+            if values:
+                (config / "octo-feather" / "agents" / f"{role}.md").write_text(
+                    "---\n" + "".join(f"{k}: {v}\n" for k, v in values.items()) + "---\n"
+                )
+            env = {
+                **os.environ,
+                "PATH": caller,
+                "XDG_CONFIG_HOME": str(config),
+                "XDG_STATE_HOME": str(t / "state"),
+                "XDG_CACHE_HOME": str(t / "cache"),
+            }
+            was, now = (
+                launch_of(kit, role, env, t / f"cwd-{n}-{k}")
+                for k, kit in enumerate((str(t / "kit"), top))
+            )
+            if isinstance(was, str):
+                return f"at kit {sha[:12]} it cannot answer for agents/{role}.md: {was}"
+            if isinstance(now, str):
+                return f"at HEAD it cannot answer for agents/{role}.md: {now}"
+            if was != now:
+                moved = [
+                    x[:82]
+                    for x in difflib.ndiff([*was[0], *was[1]], [*now[0], *now[1]])
+                    if x[:1] in "+-"
+                ]
+                return (
+                    f"its launch of agents/{role}.md differs: {'; '.join(moved[:MOVED_SHOWN])}"
+                    + ("; ..." if len(moved) > MOVED_SHOWN else "")
+                )
+    return None
+
+
+def launch_of(
+    kit: str, role: str, env: dict[str, str], cwd: Path
+) -> tuple[list[str], list[str]] | str:
+    """(the args and path of `pi-role --json`, the sorted lines of `pi-role --print-env`) of
+    KIT's launcher for agents/ROLE.md, run in the new empty dir CWD under ENV, KIT's root (as
+    given and resolved) as <KIT>, the args without `--model` and its value (by_model owns the
+    model); else why it gave none."""
+    cwd.mkdir()
+    roots = sorted({kit, os.path.realpath(kit)}, key=len, reverse=True)
+    out: list[str] = []
+    for flag in ("--json", "--print-env"):
+        p = subprocess.run(
+            [f"{kit}/scripts/pi-role", flag, f"{kit}/agents/{role}.md"],
+            capture_output=True,
+            text=True,
+            cwd=cwd,
+            env=env,
+            check=False,
+        )
+        if p.returncode:
+            why = p.stderr.strip()[-200:]
+            return f"{flag} exit {p.returncode}" + (f": {why}" if why else "")
+        text = p.stdout
+        for r in roots:
+            text = text.replace(r, "<KIT>")
+        out.append(text)
+    raw = safe_json(out[0])
+    args = raw.get("args") if isinstance(raw, dict) else None
+    if not isinstance(args, list):
+        return f"--json gave no args: {out[0].strip()[:200]}"
+    got = [str(a) for a in cast("list[object]", args)]
+    at = [n for n, a in enumerate(got) if a == "--model"]
+    got = [a for n, a in enumerate(got) if n not in at and n - 1 not in at]
+    path = raw.get("path") if isinstance(raw, dict) else None
+    return [*got, f"path={path}"], sorted(out[1].splitlines())
+
+
 def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> Stale | None:
     """How case CID's own entry in REL (cases.json: a list by id; expectations.json: an object by
     id) differs between the run's kit SHA and HEAD, None when equal."""
@@ -3534,9 +3641,17 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         )
         stale += [
             Stale(p, {"A": "added", "D": "deleted"}.get(k[:1], "changed"))
+            if p != LAUNCHER or not launch
+            else Stale(p, f"changed ({launch})")
             for apart in [model_only(top, sha, head, role)]  # differing only in the model: by_model
+            # the launcher compared by what it produces (quality #qc-fallback; spec call gh1842-1)
+            for launch in [
+                launch_change(top, sha, [i for i, _, _ in got])
+                if f"M\t{LAUNCHER}" in diff.stdout.splitlines()
+                else None
+            ]
             for k, _, p in (ln.partition("\t") for ln in diff.stdout.splitlines())
-            if p and not (k[:1] == "M" and p in apart)
+            if p and not (k[:1] == "M" and (p in apart or (p == LAUNCHER and launch is None)))
         ]
         stale += [
             c
@@ -3550,7 +3665,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         if stale
         else f"fresh at HEAD {head[:12]}"
     )
-    # a run a box's role overlay set the model or thinking for never proves the role file's default
+    # the overlay rule: spec roles#role-overlay (off_default, `unproven`)
     word = (
         "INSUFFICIENT"
         if (
@@ -3676,9 +3791,9 @@ def off_default(dn: object, inp: Result, res: Result) -> Result:
     """One stored run's model and thinking as run (its result.json), the role overlay that set
     values (input.json, else result.json), and each of the two that differs from its role file's
     default (input.json role_default; --help, Verdict), with `said`, the verdict line's words when
-    one differs, else None; and `unproven`, why the run did not prove its role file's default when
-    its overlay set the model or thinking (roles spec #role-overlay), else None. A run stored before
-    these were recorded differs from nothing."""
+    one differs, else None; and `unproven`, the verdict's insufficient-evidence words when its
+    record names an overlay that set the model or thinking (rule: roles spec #role-overlay; words:
+    --help, Verdict), else None. A run stored before these were recorded differs from nothing."""
     default = inp.get("role_default")
     dflt = cast("Result", default) if isinstance(default, dict) else {}
     got = {k: res.get(k) for k in ("model", "thinking")}

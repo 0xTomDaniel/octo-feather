@@ -1739,16 +1739,23 @@ def drive_qc_insufficient(f: Feature) -> None:
 
 # A scratch target's role, launching one skill (s) and extension (e.ts) in the repo, with the tracker skill pi-role
 # needs. Its scripts/pi-role is a link to the kit's real one (launcher), so whatever octo-feather-qa --verdict asks
-# of it (--help, Verdict) the real tool answers.
+# of it (--help, Verdict) the real tool answers; with copy, a copy of it, a file of the target's own.
 ROLE_FILES = (("agents/worker.md", "---\nname: worker\ndescription: the worker\nskills: s\nextensions: e.ts\n---\nthe worker role\n"),
               ("extensions/e.ts", "export default () => {};\n"), (".agents/skills/s/SKILL.md", "the skill\n"),
               (".agents/skills/github-issues/SKILL.md", "the tracker\n"))
 
 
-def launcher(f: Feature, r: Path) -> None:
-    """The scratch target R's scripts/pi-role: the kit's real launcher, linked."""
+def launcher(f: Feature, r: Path, *, copy: bool = False) -> None:
+    """The scratch target R's scripts/pi-role: the kit's real launcher, linked; with COPY, copied, the kit modules it
+    loads beside it (scripts_module) linked."""
     (r / "scripts").mkdir(parents=True, exist_ok=True)
-    (r / "scripts" / "pi-role").symlink_to(f"{f.s.repo}/scripts/pi-role")
+    if copy:
+        shutil.copy(f"{f.s.repo}/scripts/pi-role", r / "scripts" / "pi-role")
+        for m in ("box_config.py", "handoff_log.py", "kit_env.py"):
+            (r / "scripts" / m).symlink_to(f"{f.s.repo}/scripts/{m}")
+        (r / ".gitignore").write_text("__pycache__/\n")   # their bytecode, written beside the links
+    else:
+        (r / "scripts" / "pi-role").symlink_to(f"{f.s.repo}/scripts/pi-role")
 
 
 def opens(kit: Path, files: list[str], call: str | None = None) -> dict[str, object]:
@@ -1794,8 +1801,8 @@ def drive_qc_eval_verdict(f: Feature) -> None:
     insufficient evidence naming the role file at a head that changes it; the pass at a head changing NOTES.md, a file the
     runs opened, the demo's information line naming it (`--verdict --json` there: no stale path, its information naming
     the call that opened it and its command), and when the runs hold no open record, the information naming that
-    (octo-feather-qa --help, Verdict); then the cases stale-by-model, merge-ask, model-line and thinking-moved (what each
-    shows: features/qc-eval-verdict.md)."""
+    (octo-feather-qa --help, Verdict); then the cases stale-by-model, merge-ask, model-line, thinking-moved,
+    launcher-same and launcher-launch (what each shows: features/qc-eval-verdict.md)."""
     sc = RUN_DIR / "scratch" / "qc-eval-verdict"
     r = sc / "repo"
     shutil.rmtree(sc, ignore_errors=True)
@@ -1817,7 +1824,7 @@ def drive_qc_eval_verdict(f: Feature) -> None:
                                    f'command = "{f.s.repo}/scripts/octo-feather-qa --verdict {pin}"\ncovers = ["agents"]\n'))):
         (r / rel).parent.mkdir(parents=True, exist_ok=True)
         (r / rel).write_text(text)
-    launcher(f, r)
+    launcher(f, r, copy=True)   # the target's own launcher file, so its edits are compared (launcher-same, launcher-launch)
     shutil.copy(f"{f.s.repo}/tests/fixtures/spec-status/good/demo.spec.html", r / "docs" / "specs")
     git("add", "-A")
     git("commit", "-q", "-m", "accepted")
@@ -1849,6 +1856,7 @@ def drive_qc_eval_verdict(f: Feature) -> None:
     fresh = r"PASS s1/c1: stored PASS, run \S+, kit \w+, runs 2/2 passed; fresh at HEAD"
     cases = (("fresh", head), ("second-head", None), ("stale", "role"), ("opened", "notes"), ("json", "notes"), ("no-record", "gone"),
              ("stale-by-model", "model"), ("model-line", "model"), ("thinking-moved", "thinking"),
+             ("launcher-same", "reworded"), ("launcher-launch", "extension"),
              ("default-mode", "default"), ("overlay-made", "overlay"), ("overlay-line", "overlay"))
     ovf = sc / "config" / "octo-feather" / "agents" / "worker.md"   # named by the record only: never read by the verdict
 
@@ -1881,11 +1889,19 @@ def drive_qc_eval_verdict(f: Feature) -> None:
         elif at in ("model", "thinking"):   # the role file's frontmatter names a model (the runs ran m) or a thinking level
             (r / "agents" / "worker.md").write_text(ROLE_FILES[0][1].replace("---\nthe", f"{at}: {'p/new' if at == 'model' else 'max'}\n---\nthe"))
             git("commit", "-q", "-am", at)
+        elif at in ("reworded", "extension"):   # the launcher edited: its launch the same, or one extension more for every role
+            text = (r / "scripts" / "pi-role").read_text()
+            old = 'EXTENSIONS = ("resume-on-error.ts", "spend-ledger.ts")'
+            if old not in text:
+                die(f"qc-eval-verdict: the kit's scripts/pi-role holds no line {old}")
+            new = "# reworded, the launch the same\n" + old if at == "reworded" else old.replace(")", ', "e.ts")')
+            (r / "scripts" / "pi-role").write_text(text.replace(old, new))
+            git("commit", "-q", "-am", at)
         judged = git("rev-parse", "HEAD")
         if name == "json":   # the stale path's reason and the windows that opened it, as data
             f.run(name, "octo-feather-qa", "--verdict", "--json", pin)
             continue
-        if name in ("overlay-line", "model-line"):   # the verdict line itself: qc keeps an insufficient demo's stderr reason only
+        if name in ("overlay-line", "model-line", "launcher-same", "launcher-launch"):   # the verdict line itself: qc keeps an insufficient demo's stderr reason only
             f.run(name, "octo-feather-qa", "--verdict", pin)
             continue
         f.run(name, *qc)
@@ -1930,6 +1946,11 @@ def drive_qc_eval_verdict(f: Feature) -> None:
             and re.search(r"(?m)^INSUFFICIENT s1/c1: stored PASS, .*; fresh at HEAD \w+; ran m thinking high, off its role file's "
                           r"default \(thinking medium\) by role overlay " + re.escape(f"{ovf}; {unproven}") + "$", c.out)
             and f"{pin}: run {run} s1/c1/run-1: {unproven}" in c.err)
+    f.check("launcher-same", lambda c: c.code == 0 and re.search(r"(?m)^PASS s1/c1: stored PASS, .*; fresh at HEAD \w+$", c.out))
+    launch = r"scripts/pi-role changed \(its launch of agents/worker\.md differs: \+ --extension; \+ <KIT>/extensions/e\.ts\)"
+    f.check("launcher-launch", lambda c: c.code == 77 and re.search(r"(?m)^INSUFFICIENT s1/c1: stored PASS, .*; stale at HEAD \w+: "
+                                                                   + launch + "$", c.out)
+            and re.search(f"{re.escape(pin)}: {launch}$", c.err))
     f.pre, f.env = [], {}
     say(f"qc-eval-verdict evidence: {f.d}")
 
