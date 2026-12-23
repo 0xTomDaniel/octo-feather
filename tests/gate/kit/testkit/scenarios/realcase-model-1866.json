@@ -1,0 +1,63 @@
+{
+ "tape": "realcase-model-1866.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "the counts `octo-feather-lane digest --repo <realcase>` reads (issue 1866; tests/gate/kit/lane_model.py): the default branch's docs/specs listing and each status file, after realcase PR #125 (merge e46a5e249a16) added a spec with built rows stale by model (implementer 2, reviewer 1)",
+ "commands": [
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs",
+   "--jq",
+   ".[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1459-conflict.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1459-demo.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1459-throwaway.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1491-prior-a.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1491-prior-b.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1866-stale-model.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh275-demo.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ]
+ ]
+}
