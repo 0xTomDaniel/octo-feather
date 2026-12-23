@@ -1761,13 +1761,41 @@ def opens(kit: Path, files: list[str], call: str | None = None) -> dict[str, obj
     return {"proof": [f"qc sandbox: ok   kit under test {kit} is its own read-only view"], "opens": rec}
 
 
+def merge_ask_at(f: Feature, r: Path, sc: Path, judged: str, head: str) -> None:
+    """`octo-feather-lane merge-ask 7` in R on PR #7 at HEAD, qc's status commit on JUDGED, served by the offline gh
+    from a scratch snapshot (octo-feather-qc-ghsnap layout), its section listing acceptance-a built and passed."""
+    snap = sc / "ghsnap"
+    shutil.rmtree(snap, ignore_errors=True)
+    (snap / "pr").mkdir(parents=True)
+    (snap / "meta.json").write_text(json.dumps({"repo": "o/r", "fetched_at": now(), "counts": {}, "capped": []}))
+    (snap / "fetched_at").write_text(now() + "\n")
+    body = (f"Closes #6\n\n## Merge ask\n\nHead: {head[:12]}\nChecks: check passes\n| criterion | qc verdict | judged | evidence |\n"
+            f"|---|---|---|---|\n| demo#acceptance-a | pass | judged {judged[:12]} | qc report, demo exit 0 |\nBuilt: demo#acceptance-a\n"
+            f"Failed: none\nJudged: {judged[:12]} to {head[:12]}: qc status commits {head[:12]} change only docs/specs/demo.status.json\n")
+    subject = subprocess.run(["git", "-C", str(r), "log", "-1", "--format=%s", head], capture_output=True, text=True, check=True).stdout.strip()
+    (snap / "pr" / "7.json").write_text(json.dumps({
+        "number": 7, "baseRefName": "main", "headRefName": "gh6", "headRefOid": head, "body": body, "comments": [],
+        "statusCheckRollup": [{"__typename": "CheckRun", "name": "check", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+        "commits": [{"oid": c, "messageHeadline": m, "messageBody": ""} for c, m in ((judged, "model"), (head, subject))]}))
+    env = f.env
+    f.env = env | {"OCTO_FEATHER_GHSNAP": str(snap), "PATH": f"{f.s.repo}/.agents/skills/github-pr/scripts:{os.environ.get('PATH', '')}"}
+    # the judged head's full gate pass, recorded as a lane's (octo-feather-gate --help, record)
+    subprocess.run(["git", "-C", str(r), "checkout", "-q", "--detach", judged], check=True)
+    subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "lane final head", "--seconds", "1"], cwd=r, check=True,
+                   capture_output=True, env=os.environ | f.env)
+    subprocess.run(["git", "-C", str(r), "checkout", "-q", "--detach", head], check=True)
+    f.run("merge-ask", "octo-feather-lane", "merge-ask", "7", "--status", "docs/specs/demo.status.json", "--base", f"{judged}^")
+    f.env = env
+
+
 def drive_qc_eval_verdict(f: Feature) -> None:
     """`just qc` on a scratch target whose declared demo is `octo-feather-qa --verdict` over a scratch stored eval run
     pinned at the target's first commit: pass at one head and at a second head leaving the run's files unchanged,
     insufficient evidence naming the role file at a head that changes it; the pass at a head changing NOTES.md, a file the
     runs opened, the demo's information line naming it (`--verdict --json` there: no stale path, its information naming
     the call that opened it and its command), and when the runs hold no open record, the information naming that
-    (octo-feather-qa --help, Verdict)."""
+    (octo-feather-qa --help, Verdict); then the cases stale-by-model, merge-ask, model-line and thinking-moved (what each
+    shows: features/qc-eval-verdict.md)."""
     sc = RUN_DIR / "scratch" / "qc-eval-verdict"
     r = sc / "repo"
     shutil.rmtree(sc, ignore_errors=True)
@@ -1820,6 +1848,7 @@ def drive_qc_eval_verdict(f: Feature) -> None:
     bound = re.escape(f"qc sandbox: ok   qa runs read-only: {sc / 'state' / 'octo-feather' / 'qa'} at ")
     fresh = r"PASS s1/c1: stored PASS, run \S+, kit \w+, runs 2/2 passed; fresh at HEAD"
     cases = (("fresh", head), ("second-head", None), ("stale", "role"), ("opened", "notes"), ("json", "notes"), ("no-record", "gone"),
+             ("stale-by-model", "model"), ("model-line", "model"), ("thinking-moved", "thinking"),
              ("default-mode", "default"), ("overlay-made", "overlay"), ("overlay-line", "overlay"))
     ovf = sc / "config" / "octo-feather" / "agents" / "worker.md"   # named by the record only: never read by the verdict
 
@@ -1849,11 +1878,14 @@ def drive_qc_eval_verdict(f: Feature) -> None:
         elif at == "role":
             (r / "agents" / "worker.md").write_text(ROLE_FILES[0][1] + "changed\n")
             git("commit", "-q", "-am", "role")
+        elif at in ("model", "thinking"):   # the role file's frontmatter names a model (the runs ran m) or a thinking level
+            (r / "agents" / "worker.md").write_text(ROLE_FILES[0][1].replace("---\nthe", f"{at}: {'p/new' if at == 'model' else 'max'}\n---\nthe"))
+            git("commit", "-q", "-am", at)
         judged = git("rev-parse", "HEAD")
         if name == "json":   # the stale path's reason and the windows that opened it, as data
             f.run(name, "octo-feather-qa", "--verdict", "--json", pin)
             continue
-        if name == "overlay-line":   # the verdict line itself: qc keeps an insufficient demo's stderr reason only
+        if name in ("overlay-line", "model-line"):   # the verdict line itself: qc keeps an insufficient demo's stderr reason only
             f.run(name, "octo-feather-qa", "--verdict", pin)
             continue
         f.run(name, *qc)
@@ -1861,6 +1893,9 @@ def drive_qc_eval_verdict(f: Feature) -> None:
         rep = sorted((sc / "state" / "octo-feather" / "qc").glob(f"{judged}-*.json"))
         res = [x for x in json.loads(rep[-1].read_text()).get("results", []) if x["id"] == "acceptance-a"] if rep else []
         f.obs(name, "demo", f"{res[0].get('output', '') if res else 'no qc report'}\n")
+        f.obs(name, "row", json.dumps(json.loads(git("show", "HEAD:docs/specs/demo.status.json"))["criteria"]["acceptance-a"]) + "\n")
+        if name == "stale-by-model":   # the merge ask on the PR whose head is that qc status commit
+            merge_ask_at(f, r, sc, judged, git("rev-parse", "HEAD"))
     f.check("fresh", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"])
             and re.search(bound, c.err))
     f.check("second-head", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"]))
@@ -1876,6 +1911,15 @@ def drive_qc_eval_verdict(f: Feature) -> None:
             == [(pin, "PASS", [], {"would_stale": want, "open_record": []})])
     f.check("no-record", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"])
             and re.search(info + "would stale: none; run-1, run-2: no open record$", c.o["demo"]))
+    moved = r"; stale by model: ran m, agents/worker\.md at HEAD (\w+) names p/new"
+    f.check("stale-by-model", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and "\n  stale by model: worker\n" in c.out
+            and re.search(fresh + r" \w+" + moved, c.o["demo"]) and json.loads(c.o["row"]).get("stale_by_model") == ["worker"])
+    # the merge ask fails on the review verdict alone (no verdict comment: the offline gh posts none), never on acceptance-a
+    f.check("merge-ask", lambda c: c.code == 1 and re.search(r"merge ask incomplete \(1 item\), head \w+:\n  - Review verdict: missing", c.err)
+            and "acceptance-a" not in c.err)
+    f.check("model-line", lambda c: c.code == 0 and re.search(r"(?m)^PASS s1/c1: stored PASS, .*; fresh at HEAD (\w+)" + moved + "$", c.out))
+    f.check("thinking-moved", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
+            and "agents/worker.md changed" in c.out and "stale by model" not in c.out)
     f.check("default-mode", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out)
             and re.search(fresh + r" \w+\n", c.o["demo"]) and "role file's default" not in c.o["demo"])
     unproven = f"did not prove its role file's default: made under role overlay {ovf}, which set thinking high"
