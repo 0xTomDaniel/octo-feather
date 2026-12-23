@@ -3710,6 +3710,21 @@ def tier_holds(c: Case, code: int, tier: int, reasons: tuple[str, ...], waits: s
             and (b[-1].startswith(want) if waits.endswith(": ") else b[-1] == want))
 
 
+STARTED = re.compile(r"post-merge: started unit (\S+) \(.*\), detached: its lines in (\S+); its record: ")
+
+
+def routine(out: str, log: Path) -> str:
+    """The lines of the post-merge routine a merge's OUT names as started detached (`post-merge: started unit U
+    (...), detached: its lines in L; ...`), once its unit U of the systemd stand-in ended (its lock FAKE_SYSTEMD_LOG
+    LOG.U.lock let go: tests/gate/kit/testkit/systemd.py); "" when OUT names none."""
+    m = next((m for x in out.splitlines() if (m := STARTED.match(x))), None)
+    if m is None:
+        return ""
+    with Path(f"{log}.{m.group(1)}.lock").open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+    return Path(m.group(2)).read_text()
+
+
 def drive_merge_tiers(f: Feature) -> None:
     """Merge tiers and the merge guard as a supervisor and the director use them, on the realcase's recorded runs,
     offline: the testkit's gh (tests/gate/kit/testkit/gh.py) first on PATH answers only real gh's recordings (one
@@ -3722,13 +3737,17 @@ def drive_merge_tiers(f: Feature) -> None:
     sc = RUN_DIR / "scratch" / "merge-tiers"
     shutil.rmtree(sc, ignore_errors=True)
     (sc / "bin").mkdir(parents=True)
-    for name, fake in (("gh", "gh.py"), ("herdr", "herdr.py")):
+    # the box's systemd user manager stood in (testkit/systemd.py): merge's detached post-merge routine runs in a unit
+    # of the stand-in's, never a real one, its end logged in FAKE_SYSTEMD_LOG (#1822)
+    for name, fake in (("gh", "gh.py"), ("herdr", "herdr.py"), ("busctl", "systemd.py"), ("systemctl", "systemd.py"),
+                       ("systemd-run", "systemd.py")):
         (sc / "bin" / name).symlink_to(kit / "tests" / "gate" / "kit" / "testkit" / fake)
     store = sc / "gh"
     store.mkdir()
     ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
              "GIT_COMMITTER_EMAIL": "t@example.com"}
     base = {**ident, "PATH": f"{sc / 'bin'}:{os.environ.get('PATH', '')}", "FAKE_GH": str(store),
+            "FAKE_SYSTEMD_LOG": str(sc / "systemd.log"),
             "GH_TOKEN": "verify-token", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
             "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
 
@@ -3831,6 +3850,7 @@ def drive_merge_tiers(f: Feature) -> None:
         f.pre = ["env", "-C", str(wt)]
         f.run(name, "octo-feather-lane", *args)
         f.pre = []
+        f.obs(name, "routine", routine((f.d / f"{name}.stdout").read_text(), sc / "systemd.log"))
         f.obs(name, "gh-merges", "".join(x + "\n" for x in (store / "log").read_text().splitlines() if x.startswith("pr merge")))
 
     def raised(st: Path, head: str, lane: str = "gh1255-1266-owner", pr: int = 36, issue: int = 32) -> str:
@@ -3885,7 +3905,8 @@ def drive_merge_tiers(f: Feature) -> None:
     def went(c: Case, pr: int, head: str, lane: str) -> bool:
         return (c.code == 0 and c.o["gh-merges"] == f"pr merge {pr} --merge --match-head-commit {head} -R {REALCASE}\n"
                 and f"merged: PR #{pr} at head {head[:12]} (lane gh1255-1266-{lane})" in c.out.splitlines()
-                and any(x.startswith("step 1 merged: ok: ") for x in c.out.splitlines()))
+                and f"post-merge: started unit octo-feather-post-merge-gh1255-1266-{lane} (" in c.out
+                and any(x.startswith("step 1 merged: ok: ") for x in c.o["routine"].splitlines()))
 
     r36, b0 = "d44992873d6361b0a58179e352005b908edef91e", "f0885dccda3fd182fdd221122e8659b0b8106d1c"
     wt, st, env = world("owner", "owner", 36, 32, r36, b0)

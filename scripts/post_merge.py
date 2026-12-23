@@ -3426,7 +3426,7 @@ def own_root() -> None:
         os.execv(scratch, argv)  # noqa: S606  this run again, as its caller ran it, no shell
 
 
-def cmd_post_merge(args: list[str]) -> int:
+def cmd_post_merge(args: list[str]) -> int:  # noqa: PLR0911 (one return per mode)
     own_root()
     args, repo = take_repo(args)
     args, lane = take_opt(args, "--lane")
@@ -3439,7 +3439,10 @@ def cmd_post_merge(args: list[str]) -> int:
         "--map-job" in args,
         "--map-end" in args,
     )  # step 5's job and its stop hook (--help, step 5)
-    args = [a for a in args if a not in ("--unit-end", "--unit-run", "--map-job", "--map-end")]
+    # merge's routine unit's stop hook and fallback run (--help, merge)
+    routine_end_, routine_run = "--routine-end" in args, "--routine-run" in args
+    flags = ("--unit-end", "--unit-run", "--map-job", "--map-end", "--routine-end", "--routine-run")
+    args = [a for a in args if a not in flags]
     # the fallback unit's run: `--map-job --unit-run LIMIT` (_map), its unit's limit
     limit = args.pop() if unit_run and map_job and args[-1:] and args[-1].isdigit() else None
     if (map_job or map_end) and not args and lane is None and wait is None and repo is None:
@@ -3466,6 +3469,11 @@ def cmd_post_merge(args: list[str]) -> int:
             show_line,
             repo=repo,
         )
+    keep = [*(["--repo", repo] if repo else []), *(["--wait", wait] if wait is not None else [])]
+    if routine_end_ and not args and lane and NAME.fullmatch(lane):
+        e = os.environ
+        status = f"{e.get('EXIT_CODE', '')} {e.get('EXIT_STATUS', '')}".strip()
+        return routine_end(lane, e.get("SERVICE_RESULT", ""), status, keep)
     if not args and lane and NAME.fullmatch(lane) and wait is None and repo is None:
         return pm_show(lane)
     if len(args) != 2 or not lane or not NAME.fullmatch(lane):  # noqa: PLR2004
@@ -3477,6 +3485,10 @@ def cmd_post_merge(args: list[str]) -> int:
     if not SHA.fullmatch(args[1]):
         raise Refuse(f"HEAD must be the pinned head the PR merged at, 7 to 40 hex, got {args[1]!r}")  # noqa: EM102, TRY003
     pr, head, secs = pr_number(args[0]), args[1].lower(), pm_wait(wait)
+    if routine_run:  # merge's unit where no systemd user manager answers: bounded, then its end
+        me = str(Path(__file__).resolve().parent / "octo-feather-lane")
+        result, status = bounded([me, *routine_args(pr, head, lane, secs, repo)], PM_ROUTINE_LIMIT)
+        return routine_end(lane, result, status, keep)
     return (
         pm_unit_run(pr, head, lane, repo) if unit_run else run_routine(pr, head, lane, secs, repo)
     )
@@ -3833,6 +3845,9 @@ def cmd_relay(args: list[str]) -> int:
 def cmd_merge(args: list[str]) -> int:
     from lane_ticketing import cmd_done  # noqa: PLC0415
 
+    if "-h" in args or "--help" in args:  # its --help entry alone (merge's chunk up to relay's)
+        print(HELP["merge"].split("\n  octo-feather-lane relay ", 1)[0].rstrip())  # noqa: T201
+        return 0
     args, repo = take_repo(args)
     args, wait = take_opt(args, "--wait")
     if len(args) != 2:  # noqa: PLR2004
@@ -3868,8 +3883,76 @@ def cmd_merge(args: list[str]) -> int:
     except Refuse as e:
         print(f"octo-feather-lane merge: done {parent}: {e}", file=sys.stderr, flush=True)  # noqa: T201
         rc = 1
-    routine = run_routine(pr, head, lane, secs, repo)
-    return rc or (0 if routine in (0, 3) else 1)
+    return routine_start(lane, pr, head, secs, repo) or rc
+
+
+PM_ROUTINE_LIMIT = 3600  # s: merge's routine unit's limit (RuntimeMaxSec; the fallback's own kill)
+
+
+def routine_args(pr: int, head: str, lane: str, wait: int, repo: str | None) -> list[str]:
+    """`post-merge PR HEAD --lane LANE`, keeping the merge's --repo REPO and its --wait WAIT."""
+    keep = [*(["--repo", repo] if repo else []), *(["--wait", str(wait)] if wait != WAIT else [])]
+    return ["post-merge", str(pr), head, "--lane", lane, *keep]
+
+
+def routine_start(lane: str, pr: int, head: str, wait: int, repo: str | None) -> int:
+    """merge's last act (#1822): the post-merge routine in one transient unit detached from its caller, cwd the
+    merge's (--help, merge, routine), so a caller killed now (a tool timeout) cuts nothing. 0 started; 1 not."""  # noqa: E501
+    unit = f"octo-feather-post-merge-{lane}"
+    me = Path(__file__).resolve().parent / "octo-feather-lane"
+    log = post_merge_records(lanes_dir()) / f"{lane}.routine.log"
+    args = routine_args(pr, head, lane, wait, repo)
+    keep = args[5:]
+    managed = manager()
+    how = "systemd-run --user" if managed else "start_new_session"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    why = transient(
+        unit,
+        [str(me), *args],
+        hook=[str(me), "post-merge", "--lane", lane, "--routine-end", *keep],
+        fallback=[str(me), *args, "--routine-run"],
+        cwd=Path.cwd(),
+        limit=PM_ROUTINE_LIMIT,
+        log=log,
+        managed=managed,
+    )
+    if why:
+        print(  # noqa: T201
+            f"octo-feather-lane merge: post-merge: unit {unit} not started ({why}): its routine "
+            "not run; "
+            f"run it: {shlex.join(['octo-feather-lane', *args])}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
+    print(  # noqa: T201
+        f"post-merge: started unit {unit} ({how}, cwd {Path.cwd()}, limit {PM_ROUTINE_LIMIT}s), "
+        f"detached: its lines in {log}; its record: octo-feather-lane post-merge --lane {lane}",
+        flush=True,
+    )
+    return 0
+
+
+def routine_end(lane: str, result: str, status: str, keep: list[str]) -> int:
+    """merge's routine unit's end (its stop hook, or the fallback's after its bounded run): a routine that ended
+    before it finished (killed, timed out, crashed) told the director once, its rerun named; else nothing to tell
+    (a routine tells its own stop)."""  # noqa: E501
+    lanes, unit = lanes_dir(), f"octo-feather-post-merge-{lane}"
+    show_line(f"post-merge unit {unit} ended: {result} ({status})")
+    rec = read(records(lanes), lane)
+    if rec is None:
+        msg = f"no post-merge record for lane {lane} in {records(lanes)}: the unit's end not told"
+        raise Refused(msg)
+    if rec.steps and (len(rec.steps) == len(STEPS) or rec.steps[-1].outcome != "ok"):
+        return 0
+    why = f"post-merge unit {unit} ended {result} ({status}) before its routine finished"
+    args = routine_args(rec.pr, rec.head, lane, WAIT, None)
+    rerun = shlex.join(["octo-feather-lane", *args, *keep])
+    msg = (
+        f"post-merge {lane} PR #{rec.pr} stopped: {why}; fix it, then rerun `{rerun}` "
+        f"(the unit's lines: {records(lanes) / (lane + '.routine.log')})"
+    )
+    return tell_director(lanes, lane, why, msg, show_line)
 
 
 PM_UNIT_LIMIT = 900
@@ -4082,7 +4165,8 @@ lane record with no `pr` archives as above alone.
     "merge": """\
   octo-feather-lane merge PR HEAD [--wait SECONDS] [--repo O/R]
                                    the supervisor's merge of its lane's PR at the HEAD its merge ask named, then
-                                   `done` on the lane's parent and the post-merge routine for the lane
+                                   `done` on the lane's parent and the post-merge routine for the lane, detached
+                                   in a unit of its own, its lines in $(octo-feather-state)/post-merge/<lane>.routine.log
 
 `merge` (issue 1133, 1266, 1787; issue-lifecycle #gates-main-moved, #gates-merge-guard, #gates-merge-guard-owner)
 merges only what its merge ask's tier, the owner's answer or the director's relay allows (allowed, below). In order, each refusal before the merge exit 1 on stderr, nothing merged and nothing recorded:
@@ -4119,10 +4203,22 @@ merges only what its merge ask's tier, the owner's answer or the director's rela
   done     `done <key>` (below), its lines, <key> the tracker key of the record's `issue`, a lane key (comms
            #lane-record), as tracker_calls.py parent_key maps it (#1249); a failure is named on stderr and the
            routine still runs
-  routine  the post-merge routine for the lane, PR and HEAD (below), its lines and summary as `post-merge` prints
-           them, its record written
-Exit 0 when merged, done, and steps 1-7 ok (step 8 pending or ok); 1 otherwise. A merged lane's routine resumes
-with `post-merge PR HEAD --lane <name>`.
+  routine  the post-merge routine for the lane, PR and HEAD (below), detached from merge's caller (#1822), so a
+           caller that ends now (killed, as a tool timeout kills it) cuts nothing: merge's last act starts it in
+           one transient unit as archive starts its teardown (above): `systemd-run --user
+           --unit=octo-feather-post-merge-<lane>`, running `post-merge PR HEAD --lane <lane>` (merge's --repo and
+           --wait kept) in merge's cwd with its environment, bounded by RuntimeMaxSec 3600, its lines (as
+           `post-merge` prints them) appended to $(octo-feather-state)/post-merge/<lane>.routine.log, its stop hook
+           `post-merge --lane <lane> --routine-end`; where no systemd user manager answers, the same run in its
+           own session (`post-merge PR HEAD --lane <lane> --routine-run`), killed past the same limit, then the
+           same end. Prints `post-merge: started unit octo-feather-post-merge-<lane> (<how>, cwd <cwd>, limit
+           3600s), detached: its lines in <log>; its record: octo-feather-lane post-merge --lane <lane>` and
+           returns, never waiting for it. The routine tells the director its stop itself (post-merge, below); a
+           unit that ended before its routine finished (killed, timed out, crashed) is told once by its end, its
+           rerun named. A unit that cannot start (one of the lane's still running) is named on stderr with
+           the routine's command to run, exit 1
+Exit 0 when merged, done, and the routine's unit started; 1 otherwise. The routine's outcome is its record's
+(`post-merge --lane <name>`); a merged lane's routine resumes with `post-merge PR HEAD --lane <name>`.
 
   octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word is written>]
                           [--repo O/R]
@@ -4169,6 +4265,8 @@ holding "owner": LINK. HEAD not the PR's head refuses.
   octo-feather-lane post-merge --lane NAME --unit-end [--repo O/R]
                                    the teardown unit's stop hook (archive, above): its end recorded, then the
                                    director told (below)
+  octo-feather-lane post-merge --lane NAME --routine-end [--repo O/R] [--wait SECONDS]
+                                   merge's routine unit's stop hook (merge, above)
   octo-feather-lane post-merge --map-job [--unit-run]
   octo-feather-lane post-merge --map-end
                                    step 5's map job, run in its unit, and its stop hook (step 5, below); its

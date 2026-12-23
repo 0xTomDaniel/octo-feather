@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING
 from herdr_messaging import ASSETS, agent, lines
 from lane_merge import DIRECTOR, STEPS, SUPERVISOR, World
 from lane_post_merge import run1
-from testkit import HERE, Scratch, main, reflector
+from testkit import HERE, Scratch, detached, main, reflector, routine, systemd_run
 from testkit.realcase import (
     NO_CI,
     NO_CI_TAPES,
@@ -71,10 +71,7 @@ def asked_archive(asked: list[str], tape: str) -> None:
 
 def systemd(s: Scratch) -> Path:
     """The testkit's systemd stand-in as S's systemd-run (systemctl: testkit FAKES): its log."""
-    (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
-    log = s.root / "systemd.log"
-    s.env["FAKE_SYSTEMD_LOG"] = str(log)
-    return log
+    return systemd_run(s)
 
 
 def text(p: Path) -> str:
@@ -131,6 +128,7 @@ class Lane:
             cwd=self.t if cwd == "t" else self.wt,
             env={"PATH": self.w.path, **env},
         )
+        r = detached(self.s, args, r)
         said = f"$ octo-feather-lane {' '.join(args)}  # exit {r.rc}\n{r.out}\n{r.err}"
         sys.stdout.write(said.rstrip() + "\n")
         return r
@@ -293,7 +291,7 @@ def archive_tears_down(s: Scratch) -> None:
     wt = s.root / "wt"
     s.git(w.checkout, "worktree", "add", "-q", "-b", a, str(wt), head["headRefOid"])
     syslog = systemd(s)
-    w.lane("merge", str(n), head["headRefOid"][:12], "--repo", REALCASE)
+    routine(s, w.lane("merge", str(n), head["headRefOid"][:12], "--repo", REALCASE).out)
     merged = len(s.gh.log())
     (w.herdr / "prompt-watch").write_text(str(wt))
     r = w.lane("archive", a, cwd=wt)
@@ -304,7 +302,7 @@ def archive_tears_down(s: Scratch) -> None:
     ), r.out
     ended(syslog, unit)
     sys.stdout.write(text(w.top / "post-merge" / f"{a}.teardown.log"))
-    calls = [x for x in text(syslog).splitlines() if x.startswith("systemd-run")]
+    calls = [x for x in text(syslog).splitlines() if x.startswith("systemd-run") and unit in x]
     assert len(calls) == 1, calls
     for part in (
         f"--unit={unit}",
@@ -404,7 +402,7 @@ def no_manager(s: Scratch) -> None:
     r = t.run(0, "archive", "gh7", FAKE_SYSTEMD_OFFLINE="1")
     assert f"teardown: started unit {UNIT} (start_new_session, " in r.out, r.out
     t.wait_record_unit()
-    assert not [x for x in t.text(t.syslog).splitlines() if x.startswith("systemd-run")], (
+    assert not [x for x in t.text(t.syslog).splitlines() if f"--unit={UNIT}" in x], (
         "systemd-run ran"
     )
     torn_down(t, "start_new_session")
@@ -417,7 +415,7 @@ def archive_waits(s: Scratch) -> None:
     runs steps 3-6 itself, archives and starts the unit; one more message, the end."""
     t = Lane(s)
     (t.t / "a").write_text("mine\n")
-    t.merged(1)
+    t.merged()
     assert len(t.said()) == 1, t.said()
     assert "step 3 kit refresh stopped: checkout " in t.said()[0], t.said()
     before = t.tree()
@@ -427,7 +425,7 @@ def archive_waits(s: Scratch) -> None:
     assert t.tree() == before, "a lane file moved"
     assert "director already told" in r.out, r.out
     assert len(t.said()) == 1, t.said()
-    assert "systemd-run" not in t.text(t.syslog), "unit started"
+    assert f"--unit={UNIT}" not in t.text(t.syslog), "unit started"
     (t.t / "a").write_text("")
     r = t.run(0, "archive", "gh7")
     assert any(x.startswith("step 3 kit refresh: ok: ") for x in r.out.split("\n")), r.out
@@ -451,7 +449,7 @@ def red_main(s: Scratch) -> None:
     m = t.w.lane.m
     m12 = m[:12]
     s.gh.store("run/11.json", run1("check", "completed", "failure", 11, m))
-    t.merged(1)
+    t.merged()
     stop = f"main CI red on {m12}: check failure https://github.com/o/r/actions/runs/11"
     said = t.said()
     assert len(said) == 1, said
@@ -473,7 +471,7 @@ def red_main(s: Scratch) -> None:
         assert t.tree() == before, "a lane file moved"
         assert len(t.said()) == 1, t.said()
         assert t.w.lane.head() == t.w.lane.b, "kit install moved"
-        assert "systemd-run" not in t.text(t.syslog), "unit started"
+        assert f"--unit={UNIT}" not in t.text(t.syslog), "unit started"
     s.gh.store("run/13.json", run1("check", "completed", "success", 13, sb))
     r = t.run(0, "archive", "gh7")
     green = (
@@ -554,13 +552,13 @@ def no_main_ci(s: Scratch) -> None:
 
 def director_unread(s: Scratch) -> None:
     """issue-lifecycle#acceptance-red-main-stops (#1172): a red main CI with director.toml
-    unreadable: `merge` stops at step 2, exit 1; its NOT-told line names director.toml unread and
+    unreadable: `merge`'s routine stops at step 2; its NOT-told line names director.toml unread and
     how to find the director's pane for the re-send, never pane `None`; nothing reached Herdr."""
     t = Lane(s)
     s.gh.store("run/11.json", run1("check", "completed", "failure", 11, t.w.lane.m))
     path = t.w.st / "director.toml"
     path.write_text("pane = [\n")
-    r = t.run(1, "merge", "7", t.w.h, "--repo", "o/r", cwd="t")
+    r = t.run(0, "merge", "7", t.w.h, "--repo", "o/r", cwd="t")
     line = next((x for x in r.out.split("\n") if x.startswith("director NOT told: ")), "")
     assert line.startswith(f"director NOT told: {path} unread ("), r.out
     assert "None" not in line, line
@@ -572,7 +570,7 @@ def director_unread(s: Scratch) -> None:
 def watch_gh_gone(s: Scratch) -> None:
     """issue-lifecycle#acceptance-red-main-stops (#1172): the merge commit's push run in progress
     and gh gone right after step 2's first run list (every gh on PATH masked, a wrapper removing
-    itself): `merge` shows `step 2 main CI: stopped: ...` naming gh, exit 1, no traceback; the
+    itself): `merge`'s routine shows `step 2 main CI: stopped: ...` naming gh, no traceback; the
     director told the stop once."""
     t = Lane(s)
     m = t.w.lane.m
@@ -586,7 +584,7 @@ def watch_gh_gone(s: Scratch) -> None:
     )
     gh.chmod(0o755)
     t.w.path = os.pathsep.join([str(gone), t.w.lane.path["rec"] + str(ASSETS), s.env["PATH"]])
-    r = t.run(1, "merge", "7", t.w.h, "--repo", "o/r", cwd="t")
+    r = t.run(0, "merge", "7", t.w.h, "--repo", "o/r", cwd="t")
     assert not gh.exists(), "gh never gone"
     stop = "step 2 main CI: stopped: gh not on PATH: "
     assert any(x.startswith(stop) for x in r.out.split("\n")), r.out

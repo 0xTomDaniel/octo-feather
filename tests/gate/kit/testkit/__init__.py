@@ -144,6 +144,37 @@ def unit_ended(log: Path, unit: str, *, wait: bool) -> bool:
         return True
 
 
+def systemd_run(s: Scratch) -> Path:
+    """The systemd stand-in (systemd.py) as S's systemd-run, once (systemctl: FAKES), each unit's
+    end in its log (FAKE_SYSTEMD_LOG): that log."""
+    if not (s.bin / "systemd-run").exists():
+        (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
+    return Path(s.env.setdefault("FAKE_SYSTEMD_LOG", str(s.root / "systemd.log")))
+
+
+STARTED = re.compile(
+    r"post-merge: started unit (\S+) \(.*\), detached: its lines in (\S+); its record: "
+)
+
+
+def routine(s: Scratch, out: str) -> str:
+    """The lines of the post-merge routine `octo-feather-lane merge` started detached, as its OUT
+    names the unit and its log (`post-merge: started unit ...`), once that unit (systemd_run's)
+    ended; no such line fails naming OUT."""
+    m = next((m for x in out.split("\n") if (m := STARTED.match(x))), None)
+    assert m, f"no detached routine started: {out}"
+    unit_ended(Path(s.env["FAKE_SYSTEMD_LOG"]), m.group(1), wait=True)
+    return Path(m.group(2)).read_text().rstrip("\n")
+
+
+def detached(s: Scratch, args: Sequence[str], r: Ran) -> Ran:
+    """R, a run of octo-feather-lane ARGS: for a merge that started its detached routine, its output
+    followed by the routine's lines (routine), once its unit ended."""
+    if tuple(args[:1]) != ("merge",) or "post-merge: started unit " not in r.out:
+        return r
+    return Ran(r.rc, f"{r.out}\n{routine(s, r.out)}", r.err)
+
+
 def unroute(s: Scratch, *keep: str) -> None:
     """S's env without a Herdr pane's route or the kit's agent vars (every HERDR_* and
     OCTO_FEATHER_* one), but its factory scratch dir (Scratch) and KEEP."""

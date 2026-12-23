@@ -67,7 +67,19 @@ import shutil
 import sys
 from typing import TYPE_CHECKING, cast
 
-from testkit import FIXTURES, Scratch, clock, fixture, kit, kit_locked, main, reflector
+from testkit import (
+    FIXTURES,
+    Scratch,
+    clock,
+    detached,
+    fixture,
+    kit,
+    kit_locked,
+    main,
+    reflector,
+    routine,
+    systemd_run,
+)
 from testkit.realcase import REALCASE, Case, RealCase, merged_view, recorded, recordings
 
 if TYPE_CHECKING:
@@ -121,6 +133,7 @@ DUE = (
 def world(s: Scratch, *tapes: str) -> RealCase:
     """The real case's world (the module docstring), gh answering from TAPES."""
     w = RealCase(s, *tapes, case=DIGEST)
+    systemd_run(s)  # each merge's detached routine runs in a unit of the stand-in's
     # each merge's CI wait reads GitHub afresh (its recorded run list), never the shared answer
     # the first merge left: the call log is the tapes' (scripts/ci_wait.py, the poll interval)
     s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"
@@ -135,14 +148,18 @@ def merge_a(s: Scratch, w: RealCase) -> None:
     m1 = merge_commit(DIGEST.tape, DIGEST.pr)
     s.git(w.checkout, "update-ref", "refs/remotes/origin/main", f"{m1}^1")
     s.git(w.origin, "update-ref", "refs/heads/main", m1)
-    w.lane("merge", str(DIGEST.pr), head(DIGEST.tape, DIGEST.pr)[:12], "--repo", REALCASE)
+    routine(
+        s,
+        w.lane("merge", str(DIGEST.pr), head(DIGEST.tape, DIGEST.pr)[:12], "--repo", REALCASE).out,
+    )
 
 
 def merge_b(s: Scratch, w: RealCase) -> Ran:
     """Lane gh50's `merge 52` from the director's checkout as its supervisor."""
     s.git(w.origin, "update-ref", "refs/heads/main", merge_commit(TAPE_B, PR_B))
     lane_b = ["merge", str(PR_B), head(TAPE_B, PR_B)[:12], "--repo", REALCASE]
-    return shown(s.run([kit("octo-feather-lane"), *lane_b], cwd=w.checkout, env=B), lane_b)
+    r = s.run([kit("octo-feather-lane"), *lane_b], cwd=w.checkout, env=B)
+    return shown(detached(s, lane_b, r), lane_b)
 
 
 def digest_told(w: RealCase) -> list[str]:
