@@ -144,8 +144,13 @@ def changed(sha: str) -> list[str]:
 
 
 def empty(sha: str) -> bool:
-    """Whether SHA changes no file (a root commit is diffed against the empty tree)."""
-    return run(["git", "-C", root, "diff-tree", "--root", "--quiet", "-r", sha]).returncode == 0
+    """Whether SHA changes no file (a root commit is diffed against the empty tree); if so its
+    notice line is printed."""
+    if run(["git", "-C", root, "diff-tree", "--root", "--quiet", "-r", sha]).returncode:
+        return False
+    subj = (git("log", "-1", "--format=%s", sha) or "").strip()
+    out(f"owner field: {sha[:12]} {subj}: passed without it, changes no file")
+    return True
 
 
 def shaped(sha: str, under: dict[str, tuple[str, str]]) -> bool:
@@ -275,11 +280,7 @@ def main() -> None:
         if why and qc_status(sha):
             qc += 1
             continue
-        if why and shaped(sha, under):
-            continue
-        if why and empty(sha):
-            subj = (git("log", "-1", "--format=%s", sha) or "").strip()
-            out(f"owner field: {sha[:12]} {subj}: passed without it, changes no file")
+        if why and (shaped(sha, under) or empty(sha)):
             continue
         if why and sha in proto:
             subj = (git("log", "-1", "--format=%s", sha) or "").strip()
