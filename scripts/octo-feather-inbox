@@ -322,7 +322,7 @@ def answer_slip(args: list[str], words: list[str]) -> str:
         return "--words given more than once"
     if len(args) > 1:  # a choice (the words after ID) and --words
         return f"both an answer ({shown(args[1:])}) and --words given; give one"
-    return f"no answer to {args[0]} given" if args else "an ID and one answer needed"
+    return f"no answer to {shown(args)} given" if args else "an ID and one answer needed"
 
 
 def cmd_answer(args: list[str]) -> int:
