@@ -1777,12 +1777,14 @@ def link_skills(dirs: dict[str, str], repo: Path) -> None:
             f.write(f"/.agents/skills/{n}\n")
 
 
-def offered_skills(role_file: Path, repo: Path) -> dict[str, Path]:
+def offered_skills(role_file: Path, repo: Path, config: dict[str, str]) -> dict[str, Path]:
     """Skill name to the folder the launch of ROLE_FILE in the case repo REPO offers it from
     (pi-role --launch-set, run there: the one resolver; a mapped skill through its link,
-    link_skills). Raises CalledProcessError when pi-role refuses."""
+    link_skills), its env overridden by CONFIG as the role's launch's is (role_launch `config`).
+    Raises CalledProcessError when pi-role refuses."""
     cmd = [str(KIT / "scripts" / "pi-role"), "--launch-set", str(role_file)]
-    r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True)
+    env = {**os.environ, **config}
+    r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True, env=env)
     files = cast("dict[str, object]", json.loads(r.stdout)["files"])
     folders = [f[:-1] for f in files if f.endswith("/")]
     return {Path(f).name: Path(f) for f in folders}
@@ -1846,8 +1848,10 @@ def role_launch(
     setting nothing, a launcher with no overlay: a kit before #1767, or a withheld one); `model`
     and `thinking`, as launched: MODEL (--model), else the overlay's, else the role file's;
     `mode`, `box`, or `default` with WITHHOLD (octo-feather-qa --role-default: the box's overlay
-    withheld, a config home without it made in the scratch dir WITHHOLD); `env`, the words that
-    start the sandboxed launch's command (an `env` setting that config home, else none); `binds`,
+    withheld, a config home without it made in the scratch dir WITHHOLD); `config`, the env
+    overrides every launch of the role for the run reads, the run's planning too (plan), {} or
+    XDG_CONFIG_HOME that config home; `env`, the words that start the sandboxed launch's command
+    (an `env` setting them, else none); `binds`,
     the paths bound read-only into the sandbox for it (the overlay file at its own path, or that
     config home), else None. Raises RuntimeError when the launcher refuses the role file."""
     path = kit / "agents" / f"{role}.md"
@@ -1879,10 +1883,11 @@ def role_launch(
             "overlay": None,
             **ran,
             "mode": "default",
+            "config": {"XDG_CONFIG_HOME": str(view)},
             "env": ["env", f"XDG_CONFIG_HOME={view}"],
             "binds": [str(view)],
         }
-    none: Result = {"mode": "box", "env": [], "binds": None}
+    none: Result = {"mode": "box", "config": {}, "env": [], "binds": None}
     if not sets:
         return {"default": default, "overlay": None, **ran, **none}
     import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
@@ -1947,15 +1952,23 @@ class Plan:
         return cls(facts, int(calls), float(secs), setup, fake_qa=fake_qa)
 
 
-def plan(
-    suite: Result, case: Result, facts: list[Fact], repo: tuple[Path, str], *, kit: Path
+def plan(  # noqa: PLR0913  # the run's launch config (role_launch) joins its case and kit
+    suite: Result,
+    case: Result,
+    facts: list[Fact],
+    repo: tuple[Path, str],
+    *,
+    kit: Path,
+    config: dict[str, str] | None = None,
 ) -> Plan:
     """The plan of one run of CASE (of SUITE) graded on FACTS, in the case repo REPO (its dir and
-    HEAD, as set up), on the kit KIT. The case's skills map is linked into the case repo first
-    (link_skills), so the launch the role gets, and the one graded here, takes it there."""
+    HEAD, as set up), on the kit KIT, the role's launch asked under CONFIG (role_launch `config`:
+    a --role-default run's planning never reads the box's overlay). The case's skills map is
+    linked into the case repo first (link_skills), so the launch the role gets, and the one graded
+    here, takes it there."""
     link_skills(check_evals().skill_dirs(suite, case), repo[0])
     if any("skill" in f for f in facts):
-        offered = offered_skills(kit / "agents" / f"{case['role']}.md", repo[0])
+        offered = offered_skills(kit / "agents" / f"{case['role']}.md", repo[0], config or {})
         facts = [skill_source(f, kit, repo[0], offered) if "skill" in f else f for f in facts]
     facts, shims = ran_setup(facts, repo[1])
     if case.get("review"):  # it keeps what it sent through its stand-ins (--help, Review)

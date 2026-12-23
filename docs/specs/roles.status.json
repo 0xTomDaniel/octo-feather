@@ -167,8 +167,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261222T174354Z-f27df2e7",
-      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
+      "record": "20261223T113643Z-d879ef38",
+      "commit": "66ef723888da81c5ce8f086c9055bb6e5a7033bb",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
@@ -314,22 +314,12 @@
       ]
     },
     "acceptance-overlay-eval": {
-      "status": "built",
-      "pr": 1781,
-      "record": "20261222T173654Z-1d62d909",
-      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
-      "tests": [
-        "tests/gate/kit/role_overlay_eval.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-overlay-qc": {
-      "status": "built",
-      "pr": 1781,
-      "record": "20261222T173654Z-688cda72",
-      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
-      "tests": [
-        "tests/gate/kit/role_overlay_eval.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-overlay-eval-default": {
       "status": "planned",

@@ -599,9 +599,9 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
             src = fixture_src(*cast("tuple[Path, object, Path]", (evals, fx, scratch)))
             repo, head = cast("tuple[Path, str]", fixture_copy(src, scratch, case, evals))
             # pi-role refusing the case's skills fails it here; launch: its defaults, the box's role overlay, as launched (--help, Launch record)
-            # --role-default: the box's overlay withheld (--help)
-            planned, launch = (grading.plan(suite, case, facts, (repo, head), kit=kit),
-                               grading.role_launch(kit, case["role"], model, withhold=scratch if role_default else None))
+            # --role-default: the box's overlay withheld (--help), from the plan's own launch questions too
+            planned = grading.plan(suite, case, facts, (repo, head), kit=kit, config=(
+                launch := grading.role_launch(kit, case["role"], model, withhold=scratch if role_default else None))["config"])
         except (RuntimeError, subprocess.CalledProcessError, OSError) as e:
             why = e.stderr.strip()[-200:] if isinstance(e, subprocess.CalledProcessError) and e.stderr else str(e)
             return recorded(grading.Run("FAIL", [f"fixture: {why}; case not run"], role_model), {"suite": suite["suite"], **case, **kits})
