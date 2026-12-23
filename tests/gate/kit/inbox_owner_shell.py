@@ -161,6 +161,14 @@ SLIPS = (  # (arguments, the line each prints)
         ),
     ),
     (
+        ("answer", "gh98-1\n"),
+        (
+            "octo-feather-inbox answer: no answer to 'gh98-1\\n' given; usage: "
+            "octo-feather-inbox answer ID --words TEXT|-, answer ID CHOICE, or answer ID "
+            "more-info [--words TEXT|-]"
+        ),
+    ),
+    (
         ("answer", "gh98-1", "--words"),
         (
             "octo-feather-inbox answer: --words needs a value; usage: "
