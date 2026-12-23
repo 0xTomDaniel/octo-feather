@@ -215,8 +215,9 @@ compared by what it produces for the run's role (the rule: spec quality#qc-fallb
 launch_change), named `scripts/pi-role changed (<how its launch differs, or why it cannot answer>)`. Stale by model (the rule: spec
 quality#qc-fallback): a role file whose only change is its frontmatter's `model:` line is not named stale; a run's
 model is result.json's, else input.json's, the role file's its `model:` line at HEAD; each distinct one adds
-`; stale by model: ran <model>, agents/<role>.md at HEAD <h> names <model>` to the line (just qc reads the role from
-it: octo-feather-qc --help), --json its `stale_by_model`, one {role, ran, named} each, else []. The files a role launches with
+`; stale by model: ran <model>, agents/<role>.md at HEAD <h> names <model>` to the line, --json its `stale_by_model`,
+one {role, ran, named} each, else []. Run by a qc demo ($QC_SCREENSHOTS set: octo-feather-qc --help), it also
+appends each pin's --json record, one JSON line, to $QC_SCREENSHOTS/qa-verdict.jsonl, which just qc reads. The files a role launches with
 are asked of the launcher at HEAD, `scripts/pi-role --launch-set agents/<role>.md` (its launch set's files: spec
 roles#launch-set), run from an empty dir, so a skill a case's fixture selects is compared as a fixture file; a path
 outside the repo (an external skill) is not compared, and a launcher that lists no launch is insufficient evidence,
@@ -256,7 +257,8 @@ fake gh or fake octo-feather-qa of the case aside), against the record, the kit 
 line; else `cross-check: ok`. With --json, stdout is instead one JSON array, an object per argument: pin, verdict,
 stored (the stored verdict), run, kit, runs, ran (one {dir, model, thinking, role_overlay: its file or null, off_default:
 {key: the role file's default} for each that differs} per run read), insufficient (each reason it cannot be judged,
-the stale ones aside), stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
+the stale ones aside), freshness (`fresh`, `stale`, or `missing` when a run is missing or unreadable: no freshness judged; its one reader,
+eval_grading.Freshness), stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
 null and []), and info, the open record's information (null when it has no information line): would_stale (null
 when not compared), one {path, reason, dir, windows} per path (dir the listed dir of a listed entry, else null; windows the
 open-record windows that opened the path or listed its dir, a listed dir's outside window aside, each {run, call,
@@ -1152,6 +1154,9 @@ def qa_root() -> Path:
 def verdicts(argv: list[str]) -> int:
     """--verdict [--json] RUN_ID/SUITE/CASE...: each case's stored verdict and its freshness against HEAD (--help, Verdict)."""
     judged = grading.verdict(argv, cwd=os.getcwd(), qa_dir=qa_root())
+    if os.environ.get("QC_SCREENSHOTS"):   # a qc demo's capture dir: its records for qc to read (--help, Verdict)
+        with Path(os.environ["QC_SCREENSHOTS"], grading.VERDICT_RECORDS).open("a") as f:
+            f.writelines(json.dumps(r) + "\n" for r in judged.records)
     if argv[:1] == ["--json"]:
         print(json.dumps(judged.records, indent=2), flush=True)
     for line in [] if argv[:1] == ["--json"] else judged.lines:

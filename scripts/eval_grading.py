@@ -1839,6 +1839,17 @@ def check_evals() -> ModuleType:
     return mod
 
 
+def launcher(kit: Path) -> ModuleType:
+    """KIT's launcher, scripts/pi-role, loaded: its role file reader (frontmatter, parse) and its
+    overlay merge. Raises SystemExit as pi-role does."""
+    loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
+    spec = importlib.util.spec_from_loader("pi_role", loader)
+    assert spec is not None
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
 def role_launch(
     kit: Path, role: str, model: str | None = None, *, withhold: Path | None = None
 ) -> Result:
@@ -1856,12 +1867,8 @@ def role_launch(
     the paths bound read-only into the sandbox for it (the overlay file at its own path, or that
     config home), else None. Raises RuntimeError when the launcher refuses the role file."""
     path = kit / "agents" / f"{role}.md"
-    loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
-    spec = importlib.util.spec_from_loader("pi_role", loader)
-    assert spec is not None
-    mod = importlib.util.module_from_spec(spec)
     try:
-        loader.exec_module(mod)
+        mod = launcher(kit)
         fm, _ = mod.parse(str(path))
         sets = cast(
             "dict[str, str]",
@@ -3561,7 +3568,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         line = f"INSUFFICIENT {suite}/{cid}: run {rid}: missing: {why[0]}"
         rec = Pinned.json(
             arg, "INSUFFICIENT", why, [], None, stored=None, run=rid, kit=None, runs=None
-        )
+        ) | {"freshness": "missing"}
         return Pinned("INSUFFICIENT", line, why, None, rec)
     runs = [
         cast("Result", r)
@@ -3700,29 +3707,35 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             runs=count,
             ran=[{k: v for k, v in x.items() if k not in ("said", "unproven")} for x in ran],
             stale_by_model=[m.json() for m in moved],
-        ),
+        )
+        | {"freshness": "missing" if missing else "stale" if stale else "fresh"},
     )
 
 
-def front_split(text: str) -> tuple[str | None, str]:
-    """(the model role file TEXT's frontmatter names, None when none; the text without that line):
-    a role file's frontmatter is the block between a first `---` line and the next (by_model's rule:
-    quality #qc-fallback)."""
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].rstrip() != "---":
-        return None, text
-    end = next((n for n, ln in enumerate(lines[1:], 1) if ln.rstrip() == "---"), 0)
-    if not end:
-        return None, text
-    model: str | None = None
-    rest = [lines[0]]
-    for ln in lines[1:end]:
-        k, colon, v = ln.partition(":")
-        if colon and k.strip() == "model":  # read as the launcher reads it (scripts/pi-role parse)
-            model = v.strip().strip('"')
-        else:
-            rest.append(ln)
-    return model, "".join(rest + lines[end:])
+def without_model(text: str) -> str:
+    """Role file TEXT with its frontmatter's `model:` line dropped, the rest byte for byte: the
+    frontmatter as this kit's launcher finds it (pi-role frontmatter); TEXT unchanged with none."""
+    fm = launcher(KIT).frontmatter(text)
+    head = f"---\n{fm[0]}\n---" if fm else ""
+    if not fm or not text.startswith(head):
+        return text
+    kept = [ln for ln in str(fm[0]).split("\n") if ln.partition(":")[0].strip() != "model"]
+    return "---\n" + "\n".join(kept) + "\n---" + text[len(head) :]
+
+
+def named_model(text: str) -> str | None:
+    """The model role file TEXT names, as this kit's launcher reads it with no overlay (pi-role
+    parse, as role_launch reads the role file); None when it names none or the launcher refuses
+    the file."""
+    with tempfile.TemporaryDirectory(prefix="qa-verdict-role-") as d:
+        p = Path(d) / "role.md"
+        p.write_text(text)
+        try:
+            fm, _ = launcher(KIT).parse(str(p))
+        except SystemExit:
+            return None
+    model = cast("dict[str, object]", fm).get("model")
+    return model if isinstance(model, str) and model else None
 
 
 def role_text(top: str, rev: str, role: str) -> str | None:
@@ -3737,7 +3750,7 @@ def model_only(top: str, sha: str, head: str, roles: list[str]) -> set[str]:
     out: set[str] = set()
     for r in roles:
         was, now = role_text(top, sha, r), role_text(top, head, r)
-        if was is not None and now is not None and front_split(was)[1] == front_split(now)[1]:
+        if was is not None and now is not None and without_model(was) == without_model(now):
             out.add(f"agents/{r}.md")
     return out
 
@@ -3752,7 +3765,7 @@ class ByModel:
     named: str
 
     def said(self, head: str) -> str:
-        """Its words on the --verdict line (STALE_BY_MODEL reads them back)."""
+        """Its words on the --verdict line."""
         return (
             f"stale by model: ran {self.ran}, agents/{self.role}.md at HEAD {head[:12]} names "
             f"{self.named}"
@@ -3762,14 +3775,36 @@ class ByModel:
         return {"role": self.role, "ran": self.ran, "named": self.named}
 
 
-# The words ByModel.said puts on a --verdict line; group 1 the role (octo-feather-qc reads it from
-# an eval-backed demo's output: the row names each role, issue-lifecycle #spec-status-model).
-STALE_BY_MODEL = re.compile(r"; stale by model: ran \S+, agents/([\w.-]+)\.md at HEAD \w+ names ")
+# --verdict's records in a qc demo's capture dir (octo-feather-qa --help, Verdict)
+VERDICT_RECORDS = "qa-verdict.jsonl"
 
 
-def stale_by_model(output: str) -> list[str]:
-    """The roles OUTPUT's --verdict lines name stale by model, sorted, each once."""
-    return sorted({m.group(1) for m in STALE_BY_MODEL.finditer(output)})
+@dataclass(frozen=True)
+class Freshness:
+    """One --verdict --json record as its readers take it (Freshness.read): STALE, each stale item
+    `<path> <reason>` (None when no freshness was judged: a run missing or unreadable), BY_MODEL,
+    the roles stale by model, and SAID, what it said when no freshness was judged."""
+
+    stale: tuple[str, ...] | None
+    by_model: tuple[str, ...]
+    said: str
+
+    @staticmethod
+    def read(rec: object) -> Freshness:
+        """REC, one object of --verdict --json's array (octo-feather-qa --help, Verdict): a record
+        without a `freshness` this reader knows judged none."""
+        r = cast("Result", rec) if isinstance(rec, dict) else {}
+        how, why = r.get("freshness"), r.get("insufficient")
+        said = "; ".join(str(x) for x in cast("list[object]", why)) if isinstance(why, list) else ""
+        if how not in ("fresh", "stale"):
+            return Freshness(None, (), f"{r.get('pin')}: {how or 'no freshness'}: {said}")
+        stale = cast("list[Result]", r.get("stale") or [])
+        roles = cast("list[Result]", r.get("stale_by_model") or [])
+        return Freshness(
+            tuple(f"{x.get('path')} {x.get('reason')}" for x in stale),
+            tuple(sorted({str(x.get("role")) for x in roles})),
+            said,
+        )
 
 
 def by_model(top: str, head: str, got: list[tuple[Result, Result, Result]]) -> list[ByModel]:
@@ -3780,7 +3815,7 @@ def by_model(top: str, head: str, got: list[tuple[Result, Result, Result]]) -> l
     for inp, _, res in got:
         role = str(inp.get("role"))
         text = role_text(top, head, role)
-        named = front_split(text)[0] if text is not None else None
+        named = named_model(text) if text is not None else None
         ran = res.get("model") or inp.get("model")
         if isinstance(ran, str) and ran and named and ran != named:
             out[ByModel(role, ran, named)] = None

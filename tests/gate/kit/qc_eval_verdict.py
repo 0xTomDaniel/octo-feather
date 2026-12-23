@@ -420,11 +420,9 @@ def said(
 
 
 def verdict_stale_model(s: Scratch) -> None:
-    """--verdict in the judged repo (quality#acceptance-qc-eval-stale-model): a head changing only
-    the worker role file's model line gives RUN's stored PASS, exit 0, marked stale by model naming
-    the model it ran and the role file's at that head (line and --json), RUN2, run on that model,
-    fresh; a head changing the role file's thinking line, or its body beside its model, is
-    INSUFFICIENT, exit 77, naming the role file."""
+    """--verdict, line and --json, in the judged repo on the model world: RUN and RUN2 at a head
+    moving the worker role file's model line, RUN at heads moving its thinking line and its body
+    with its model (the rule: quality #qc-fallback; what each gives: the asserts)."""
     r, h1 = model_world(s)
     lines, _, js = said(s, r, PIN, want=0)
     assert lines[0].endswith(f"; fresh at HEAD {h1[:12]}"), lines
@@ -454,27 +452,41 @@ def verdict_stale_model(s: Scratch) -> None:
 
 
 def qc_stale_model(s: Scratch) -> None:
-    """`octo-feather-qc` (quality#acceptance-qc-eval-stale-model) on a head changing only the
-    worker role file's model line: the demo pinned to RUN passes, its result naming the worker
-    stale by model, the report printing it; its row is built with stale_by_model ["worker"],
-    which the status check accepts and `show` names."""
-    r, h1 = model_world(s)
-    change(s, r, h1, role(model=NEW))
+    """`octo-feather-qc` on the model world: `qc 5 acceptance-a` on main, then on a lane branch
+    whose one commit moves the worker role file's model line `qc 9` with no id, its report and
+    status row read back, then `octo-feather-spec-status check` and `show` (the rules: quality
+    #qc-reprove, issue-lifecycle #spec-status-model; where qc reads the roles: octo-feather-qc
+    --help; what each gives: the asserts)."""
+    r, _ = model_world(s)
+    qc(s, r, "5", "acceptance-a", want=0)
+    row = json.loads((r / STATUS).read_text())["criteria"]["acceptance-a"]
+    assert (row["status"], row["pr"], "stale_by_model" in row) == ("built", 5, False), row
+    s.git(r, "checkout", "-q", "-b", "lane")
+    (r / "agents/worker.md").write_text(role(model=NEW)[0][1])
+    s.git(r, "commit", "-qam", "worker model")
     head = s.git(r, "rev-parse", "HEAD")
-    ran = qc(s, r, "5", "acceptance-a", want=0)
+    ran = qc(s, r, "9", want=0)
     sys.stdout.write(f"{ran.out}\n{ran.err}\n")
-    assert "\n  stale by model: worker\n" in ran.out, ran.out
-    [res] = cast("list[dict[str, object]]", reports(s, head)[-1]["results"])
+    assert "\n  made stale by this lane: agents/worker.md\n  stale by model: worker\n" in ran.out, (
+        ran.out
+    )
+    rep = reports(s, head)[-1]
+    [res] = cast("list[dict[str, object]]", rep["results"])
     assert (res["verdict"], res["evidence"], res["stale_by_model"]) == (
         "pass",
         "complete",
         ["worker"],
     ), res
+    # read from the --json records the demo's --verdict wrote to its capture dir, never its line
+    [cap] = cast("list[dict[str, object]]", rep["captures"])
+    assert cap["screenshots"] == ["qa-verdict.jsonl"], cap
+    assert res["reprove"] == {"paths": ["agents/worker.md"]}, res
     assert f"stale by model: ran {OLD}, agents/worker.md at HEAD {head[:12]} names {NEW}" in str(
         res["output"]
     ), res
     row = json.loads((r / STATUS).read_text())["criteria"]["acceptance-a"]
-    assert (row["status"], row["pr"], row["stale_by_model"]) == ("built", 5, ["worker"]), row
+    got = (row["status"], row["pr"], row["commit"], row["stale_by_model"])
+    assert got == ("built", 5, head, ["worker"]), row
     st = kit("octo-feather-spec-status")
     s.run([st, "check", "docs/specs"], cwd=r)
     shown = s.run([st, "show", STATUS], cwd=r).out
