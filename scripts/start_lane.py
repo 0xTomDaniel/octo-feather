@@ -380,26 +380,29 @@ def workspaces(err: type[Exception]) -> dict[str, str]:
 
 def agents_in(space: str, err: type[Exception]) -> list[str]:
     """The agents Herdr runs in workspace SPACE, each its name or pane: `herdr agent list`
-    validated at this edge (each a pane_id and workspace_id string, hand-written as workspaces()).
-    An entry is an agent when Herdr names it (name) or the agent it detected (agent); one with
-    neither is a bare pane."""
+    validated at this edge (each a pane_id and workspace_id string, its name and agent each a
+    string or null when there; hand-written, kit scripts stay stdlib-only: #edge-validation-kit),
+    so a malformed answer is refused before any workspace is closed. An entry is an agent when
+    Herdr names it (name) or the agent it detected (agent); one with neither is a bare pane."""
     d = json_object(run(err, "exists", ["herdr", "agent", "list"]), "herdr agent list", err)
     result = d.get("result")
     got = cast("dict[str, object]", result).get("agents") if isinstance(result, dict) else None
-    each = [
-        cast("dict[str, object]", a) for a in cast("list[object]", got or []) if isinstance(a, dict)
-    ]
+    listed = cast("list[object]", got) if isinstance(got, list) else None
+    each = [cast("dict[str, object]", a) for a in listed or [] if isinstance(a, dict)]
     if (
-        not isinstance(got, list)
-        or len(each) != len(cast("list[object]", got))
+        listed is None
+        or len(each) != len(listed)
         or not all(
-            isinstance(a.get("pane_id"), str) and isinstance(a.get("workspace_id"), str)
+            isinstance(a.get("pane_id"), str)
+            and isinstance(a.get("workspace_id"), str)
+            and all(a.get(k) is None or isinstance(a.get(k), str) for k in ("name", "agent"))
             for a in each
         )
     ):
         msg = (
             f"step exists: herdr agent list printed {json.dumps(d)[:200]}, want result.agents,"
-            " each a pane_id and workspace_id string: check the herdr on PATH"
+            " each a pane_id and workspace_id string, its name and agent each a string or null:"
+            " check the herdr on PATH; nothing changed"
         )
         raise err(msg)
     return [
