@@ -18,11 +18,12 @@ Drive criterion: `inbox#acceptance-agent-refused`
 - `list` the owner's open asks, one line each, or `inbox: nothing needs the owner`.
 - `raise question LANE TITLE` the director's question in the name of lane LANE's supervisor, only in the director's pane.
 - `show ID` one ask: its fields, then how to answer it or the answer on record.
+- A usage slip (arguments matching no form, as `show ID approve`): one line naming the slip and the right form on stderr, exit 64, never the whole help (`octo-feather-inbox --help`).
 - `answer ID --words TEXT|-` the owner's words: recorded, the lane's issue commented, the supervisor woken and the director told one line each; refused, nothing recorded, when the comment fails or from an agent's pane (what it reads and what it proves: scripts/inbox.py, AGENT_DECLARED).
 
 ## How to get to it (user POV)
 
-- The owner, in any terminal on the factory's box, nothing running: `octo-feather-inbox list`, `show ID`, `answer ID --words ...` (`octo-feather-inbox --help`). The director, in its pane: `octo-feather-inbox raise question LANE TITLE`.
+- The owner, in his own login shell on the factory's box (never an agent's pane), nothing running: `octo-feather-inbox list`, `show ID`, `answer ID --words ...` (`octo-feather-inbox --help`). His shell finds it through README's link into `~/.local/bin`; `just install-check`'s `inbox` line proves it (features/install-check.md). The director, in its pane: `octo-feather-inbox raise question LANE TITLE`.
 - What it reads and writes: scripts/inbox.py, its record docstring.
 
 ## Driving it with verify-octo-feather
@@ -47,4 +48,5 @@ The world, under `scratch/inbox-question/`: a scratch state whose lane gh98 name
 ## Gotchas
 
 - The comment's body is its tape's request: a change to its wording, or a clock off the recorded minute, fails `answer`, exit 1, `the comment on issue 98 failed (... fake gh: no recording for call 1 ...)`; re-recording posts a real comment on realcase #98 (tests/gate/kit/inbox_question.py's docstring names the world).
+- The drive runs every case through the contract's entry, never from a login shell, and replays no usage slip. Both are proven by `tests/gate/kit/test_inbox_owner_shell.py`. `answer_lines` runs `show`'s `or:` line as printed and its `answer:` line, with the words in place of `TEXT|-`, from a login shell with no agent environment. `usage_slips` replays the slips, `show gh98-1 approve` first, each one line and exit 64, with the agent refusal unchanged. By hand: `scripts/octo-feather-inbox show gh1835-1 approve; echo $?` prints the one line and 64.
 - The driving agent carries `PI_CODING_AGENT`, which the drive's env keeps: a case that answers as the owner must unset it, as `answer` does, or it is refused like an agent.
