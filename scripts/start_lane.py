@@ -820,7 +820,7 @@ another brief (its kept `specs`).
 The box's settings (spec issue-lifecycle #lanes-start), usage_reserve, lane_limit and usage_brake_off_until, are read
 by the brake from the box file ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml (one per box, outside the kit's
 tracked source, so the owner's edit takes effect on the next start with no commit), else the kit install's
-gate-budget.toml (the kit's defaults), else the spec's (usage_reserve 0.1, lane_limit 7, usage_brake_off_until
+gate-budget.toml (the kit's defaults), else the spec's (usage_reserve 0.1, lane_limit 10, usage_brake_off_until
 unset); no environment variable or flag sets them. The kit's template, <install>/box.template.toml, lists each with
 its default and meaning, commented out, so a copy changes nothing; its header says how to put it in place. Each line
 below names each value's source: `box file <path>`, `kit default <install>/gate-budget.toml`, or `kit default
@@ -846,7 +846,7 @@ parked. Parked: the latest parked line for its supervisor in its hand-off log be
 of role supervisor, or with no name or the key as its name, as octo-feather-handoff parked reads it) names the pane the
 record holds as `supervisor`; octo-feather-start --resume repoints the record, so a resumed lane is working. Every
 other open lane is working, one whose supervisor ended unparked (or whose record or log cannot be read) included; no
-Herdr call. The working lanes are set against lane_limit (the box's settings, above; 7 when unset), parked
+Herdr call. The working lanes are set against lane_limit (the box's settings, above; 10 when unset), parked
 ones taking no place; at or over it the start is refused, exit 1, in one line, `refused (room): <n> of <limit> lanes
 working (lane_limit <limit> from <source>): <each working lane's key, a session's named>; <p> parked,
 not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in

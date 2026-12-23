@@ -51,7 +51,7 @@ BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merg
 BOX = "box.toml"  # a box config file (box_config.path)
 TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
-LIMIT = 7  # the spec's default lane limit (#lanes-start)
+LIMIT = 10  # the spec's default lane limit (#lanes-start)
 WEEK = dt.timedelta(days=7)
 FLOOR = dt.timedelta(hours=6)  # the week's average taken over no less than its first six hours
 LAST = (dt.timedelta(hours=1), dt.timedelta(hours=6))  # the last hours' burn: a reading this old
