@@ -582,6 +582,10 @@
         "tests/gate/kit/test_qc_open_record.py"
       ]
     },
+    "acceptance-qc-eval-stale-model": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-qc-sandbox-maintained": {
       "status": "built",
       "pr": 1016,

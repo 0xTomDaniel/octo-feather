@@ -1257,6 +1257,10 @@
         "tests/gate/kit/test_spec_status_prior.py"
       ]
     },
+    "acceptance-status-model-falls": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-status-prior-never-up": {
       "status": "built",
       "pr": 1506,
@@ -1283,6 +1287,10 @@
       "tests": [
         "tests/gate/kit/lane_merge_prior.py"
       ]
+    },
+    "acceptance-digest-stale-model-count": {
+      "status": "planned",
+      "pr": null
     },
     "acceptance-digest-prior-count": {
       "status": "built",

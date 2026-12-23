@@ -331,6 +331,18 @@
         "tests/gate/kit/role_overlay_eval.py"
       ]
     },
+    "acceptance-overlay-eval-default": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-eval-default-box": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-not-default-proof": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-overlay-merge-ask": {
       "status": "built",
       "pr": 1781,
