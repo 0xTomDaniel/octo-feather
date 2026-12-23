@@ -1819,9 +1819,24 @@ def drive_qc_eval_verdict(f: Feature) -> None:
     qc = ("just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/demo.status.json", "7", "acceptance-a")
     bound = re.escape(f"qc sandbox: ok   qa runs read-only: {sc / 'state' / 'octo-feather' / 'qa'} at ")
     fresh = r"PASS s1/c1: stored PASS, run \S+, kit \w+, runs 2/2 passed; fresh at HEAD"
-    cases = (("fresh", head), ("second-head", None), ("stale", "role"), ("opened", "notes"), ("json", "notes"), ("no-record", "gone"))
+    cases = (("fresh", head), ("second-head", None), ("stale", "role"), ("opened", "notes"), ("json", "notes"), ("no-record", "gone"),
+             ("default-mode", "default"), ("overlay-made", "overlay"), ("overlay-line", "overlay"))
+    ovf = sc / "config" / "octo-feather" / "agents" / "worker.md"   # named by the record only: never read by the verdict
+
+    def launched(mode: str) -> None:
+        """Each run as an eval run records its launch (octo-feather-qa --help, Launch record): --role-default (MODE
+        default, no overlay, the role file's thinking), or on a box whose worker overlay set thinking high."""
+        ov = {"file": str(ovf), "sets": {"thinking": "high"}} if mode == "box" else None
+        for k in (1, 2):
+            for n, add in (("input.json", {"role_default": {"model": "m", "thinking": "medium"}, "role_overlay": ov, "role_mode": mode}),
+                           ("result.json", {"model": "m", "thinking": "high" if ov else "medium", "role_overlay": ov, "role_mode": mode})):
+                p = d / f"run-{k}" / n
+                p.write_text(json.dumps({**json.loads(p.read_text()), **add}))
+
     for name, at in cases:
         git("reset", "-q", "--hard", head)
+        if at in ("default", "overlay"):
+            launched("default" if at == "default" else "box")
         if at == "notes":
             (r / "NOTES.md").write_text("notes, changed\n")
             git("commit", "-q", "-am", "notes")
@@ -1837,6 +1852,9 @@ def drive_qc_eval_verdict(f: Feature) -> None:
         judged = git("rev-parse", "HEAD")
         if name == "json":   # the stale path's reason and the windows that opened it, as data
             f.run(name, "octo-feather-qa", "--verdict", "--json", pin)
+            continue
+        if name == "overlay-line":   # the verdict line itself: qc keeps an insufficient demo's stderr reason only
+            f.run(name, "octo-feather-qa", "--verdict", pin)
             continue
         f.run(name, *qc)
         # the demo's output, as the qc report keeps it (octo-feather-qc --help, Report)
@@ -1858,6 +1876,16 @@ def drive_qc_eval_verdict(f: Feature) -> None:
             == [(pin, "PASS", [], {"would_stale": want, "open_record": []})])
     f.check("no-record", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"])
             and re.search(info + "would stale: none; run-1, run-2: no open record$", c.o["demo"]))
+    f.check("default-mode", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out)
+            and re.search(fresh + r" \w+\n", c.o["demo"]) and "role file's default" not in c.o["demo"])
+    unproven = f"did not prove its role file's default: made under role overlay {ovf}, which set thinking high"
+    f.check("overlay-made", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
+            and f"exit 77, a step it needs could not run here): octo-feather-qa: insufficient evidence: {pin}: run {run} s1/c1/run-1: "
+            f"{unproven}" in c.out and not re.search(r"(?m)^FAIL ", c.out))
+    f.check("overlay-line", lambda c: c.code == 77
+            and re.search(r"(?m)^INSUFFICIENT s1/c1: stored PASS, .*; fresh at HEAD \w+; ran m thinking high, off its role file's "
+                          r"default \(thinking medium\) by role overlay " + re.escape(f"{ovf}; {unproven}") + "$", c.out)
+            and f"{pin}: run {run} s1/c1/run-1: {unproven}" in c.err)
     f.pre, f.env = [], {}
     say(f"qc-eval-verdict evidence: {f.d}")
 
@@ -2284,6 +2312,36 @@ def drive_qa_runs(f: Feature) -> None:
     f.check("capture-filter", lambda c: c.code == 0 and json.loads(c.o["result"]).get("capture_filter") == ["home"]
             and (m is None or (" kit:True" not in c.o["paths"]  # a kit under no home dir: nothing to write as `~`
                                and "vq/steady/run-1/sandbox.json kit:False tilde:True" in c.o["paths"])))
+    # --role-default (spec roles#role-overlay): the box's implementer overlay (a scratch XDG_CONFIG_HOME) sets thinking
+    # xhigh, the role file another; a run on the box launches with the overlay's, a --role-default run with the role
+    # file's, the overlay file left in place for every other launch.
+    ov = sc / "config" / "octo-feather" / "agents" / "implementer.md"
+    ov.parent.mkdir(parents=True)
+    ov.write_text("---\n# the box's deeper implementer\nthinking: xhigh\n---\n")
+    f.env = {**f.env, "XDG_CONFIG_HOME": str(sc / "config")}
+    own = next(x.split(":", 1)[1].strip() for x in (Path(f.s.repo) / "agents" / "implementer.md").read_text().splitlines()
+               if x.startswith("thinking:"))
+    for name, extra in (("box-overlay", ()), ("role-default", ("--role-default",))):
+        f.run(name, *qa, "--case", "steady", *extra)
+        runs = sorted((sc / "out").iterdir())
+        c = runs[-1] / "vq" / "steady"
+        f.obs(name, "result", (c / "result.json").read_text() if (c / "result.json").is_file() else "{}\n")
+        t = c / "transcript.jsonl"
+        f.obs(name, "argv", json.dumps(json.loads(t.read_text().splitlines()[0]).get("argv")) + "\n" if t.is_file() else "null\n")
+        f.obs(name, "overlay", ov.read_text())
+        f.obs(name, "show", subprocess.run([f"{f.s.repo}/scripts/pi-role", "--show", "implementer"], env=case_env(f.env),
+                                           capture_output=True, text=True, check=False).stderr)
+
+    def launched(c: Case, thinking: str, mode: str, overlay: object) -> bool:
+        r, argv = json.loads(c.o["result"]), cast("list[str]", json.loads(c.o["argv"]) or [])
+        return (c.code == 0 and (r.get("thinking"), r.get("role_mode"), r.get("role_overlay")) == (thinking, mode, overlay)
+                and "--thinking" in argv and argv[argv.index("--thinking") + 1] == thinking
+                and c.o["overlay"] == "---\n# the box's deeper implementer\nthinking: xhigh\n---\n"
+                and f"thinking xhigh from role overlay {ov}" in c.o["show"])
+    f.check("box-overlay", lambda c: launched(c, "xhigh", "box", {"file": str(ov), "sets": {"thinking": "xhigh"}})
+            and "role default" not in c.out)
+    f.check("role-default", lambda c: launched(c, own, "default", None) and own != "xhigh"
+            and re.search(r"(?m)^qa: run .*; role default: each role launched with no box role overlay \(--role-default\)", c.out))
     f.env = {}
     say(f"qa-runs evidence: {f.d}")
 
