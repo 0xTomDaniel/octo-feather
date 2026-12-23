@@ -41,10 +41,10 @@ the spec's, every output there, the demo ran to its end, every declared artifact
 status 0, else fail; a status that says the demo did not run to its end (schemas/qc.v<format>.schema.json, demo
 command) leaves it incomplete. Incomplete evidence is the result insufficient evidence, naming what is
 missing (quality spec #qc-results): never a failure to triage; it stays planned, and merge-ask fails naming it
-until a rerun gives it pass or fail. An eval-backed demo (`octo-feather-qa --verdict`) whose stdout names roles stale by
-model (its --help, Verdict: eval_grading.stale_by_model reads them) keeps its result, the result's `stale_by_model`
-naming each role, printed `stale by model: <role>, ...`, and a pass is built with each (octo-feather-spec-status built
---stale-by-model; issue-lifecycle #spec-status-model).
+until a rerun gives it pass or fail. Stale by model (quality spec #qc-fallback,
+issue-lifecycle #spec-status-model): the roles an eval-backed demo's stdout names so (octo-feather-qa --help, Verdict;
+read by eval_grading.stale_by_model) go in the result's `stale_by_model`, printed `stale by model: <role>, ...`, and
+on a pass to octo-feather-spec-status built --stale-by-model.
 A named criterion with neither a tagged test nor a declared demo gets, with no sandbox, model or judge started, the
 result insufficient evidence naming that it has neither (quality spec #qc-fallback, ADR 0035): no record, the judged
 head; it stays planned like any other insufficient evidence.

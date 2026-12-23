@@ -3562,7 +3562,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         or stale
         else verdict
     )
-    # stale by model only where nothing else is: an overlay-made run proves no default at all
+    # stale by model: quality #qc-fallback (an overlay-made run: roles #role-overlay)
     moved = [] if word == "INSUFFICIENT" else by_model(top, head, got)
     info, irec = informed(arg, top, (sha, head), (d, runs), paths)
     return Pinned(
@@ -3591,8 +3591,8 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
 
 def front_split(text: str) -> tuple[str | None, str]:
     """(the model role file TEXT's frontmatter names, None when none; the text without that line):
-    a role file's frontmatter is the block between a first `---` line and the next. Only the model
-    stands apart from the rest of a role file, its thinking level never (quality #qc-fallback)."""
+    a role file's frontmatter is the block between a first `---` line and the next (by_model's rule:
+    quality #qc-fallback)."""
     lines = text.splitlines(keepends=True)
     if not lines or lines[0].rstrip() != "---":
         return None, text
@@ -3618,7 +3618,7 @@ def role_text(top: str, rev: str, role: str) -> str | None:
 
 def model_only(top: str, sha: str, head: str, roles: list[str]) -> set[str]:
     """Each agents/<role>.md of ROLES that differs between SHA and HEAD only in its frontmatter's
-    model line (quality #qc-fallback: the model stands apart from the rest of it)."""
+    model line (quality #qc-fallback)."""
     out: set[str] = set()
     for r in roles:
         was, now = role_text(top, sha, r), role_text(top, head, r)
@@ -3630,7 +3630,7 @@ def model_only(top: str, sha: str, head: str, roles: list[str]) -> set[str]:
 @dataclass(frozen=True)
 class ByModel:
     """A run's model (RAN) other than the one its role file ROLE names at the judged head (NAMED):
-    its stored grading stands, marked stale by model (quality #qc-fallback)."""
+    stale by model (quality #qc-fallback)."""
 
     role: str
     ran: str

@@ -32,9 +32,8 @@ once, by the file's first init, and never moved.
 A built criterion `just qc` passed also names its evidence link (quality #qc-results):
   "record": "<evidence record id>", "commit": "<sha it was captured at>",
   "tests": ["<each test its demo declares>"...]   (empty with no declared demo)
-and, one whose stored eval runs just qc judged stale by model (issue-lifecycle #spec-status-model; --stale-by-model),
-  "stale_by_model": ["<each role whose model differs>"...]   (sorted, each once, never empty; built with a link only)
-so each role's count of criteria stale by model is read from the status files alone.
+and, stale by model (issue-lifecycle #spec-status-model; written by built --stale-by-model),
+  "stale_by_model": ["<role>"...]   (sorted, each once, never empty; built with a link only)
 A criterion id is the `data-anchor` of each `data-acceptance-criterion` element
 (Spec Chat's shaped-sections-v1 contract). `check` fails on a missing spec, a
 missing, extra or duplicate id, a status other than planned/prior/built, a planned

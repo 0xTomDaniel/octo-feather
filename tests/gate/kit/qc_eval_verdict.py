@@ -424,7 +424,7 @@ def verdict_stale_model(s: Scratch) -> None:
     the worker role file's model line gives RUN's stored PASS, exit 0, marked stale by model naming
     the model it ran and the role file's at that head (line and --json), RUN2, run on that model,
     fresh; a head changing the role file's thinking line, or its body beside its model, is
-    INSUFFICIENT, exit 77, naming the role file, as any other change to it."""
+    INSUFFICIENT, exit 77, naming the role file."""
     r, h1 = model_world(s)
     lines, _, js = said(s, r, PIN, want=0)
     assert lines[0].endswith(f"; fresh at HEAD {h1[:12]}"), lines

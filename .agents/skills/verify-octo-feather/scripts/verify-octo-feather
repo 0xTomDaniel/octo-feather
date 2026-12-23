@@ -1794,8 +1794,8 @@ def drive_qc_eval_verdict(f: Feature) -> None:
     insufficient evidence naming the role file at a head that changes it; the pass at a head changing NOTES.md, a file the
     runs opened, the demo's information line naming it (`--verdict --json` there: no stale path, its information naming
     the call that opened it and its command), and when the runs hold no open record, the information naming that
-    (octo-feather-qa --help, Verdict); at a head moving only the role file's model, the pass kept marked stale by model,
-    its row naming the role, the merge ask raising nothing on it, a moved thinking level insufficient instead."""
+    (octo-feather-qa --help, Verdict); then the cases stale-by-model, merge-ask, model-line and thinking-moved (what each
+    shows: features/qc-eval-verdict.md)."""
     sc = RUN_DIR / "scratch" / "qc-eval-verdict"
     r = sc / "repo"
     shutil.rmtree(sc, ignore_errors=True)
