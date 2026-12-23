@@ -4,6 +4,8 @@ record (scripts/inbox.py, its docstring). Stdlib only (AGENTS.md Rules, kit scri
 
 from __future__ import annotations
 
+import re
+import shlex
 import sys
 from typing import TextIO
 
@@ -283,7 +285,7 @@ def cmd_raise(args: list[str]) -> int:
     elif args[:1] == ["question"] and len(args) == 3 and args[2].strip():  # noqa: PLR2004
         r = inbox.raise_question(args[1], args[2], why, evidence)
     else:
-        msg = f"no question LANE TITLE nor review LANE LINK TITLE in: {' '.join(args) or 'nothing'}"
+        msg = f"no question LANE TITLE nor review LANE LINK TITLE in: {shown(args) or 'nothing'}"
         raise UsageError(msg)
     where = "is in" if r.new else "is already in"
     a = r.ask
@@ -308,10 +310,18 @@ def reached(r: inbox.Answered) -> None:
         out(f"lane {lane}'s supervisor not reached: {r.not_reached}")
 
 
+def shown(args: list[str]) -> str:
+    """ARGS as a shell would take them back (shlex.join), each control character escaped (a line
+    break as \\n), so a slip stays one line."""
+    return re.sub(r"[\x00-\x1f\x7f]", lambda m: repr(m[0])[1:-1], shlex.join(args))
+
+
 def answer_slip(args: list[str], words: list[str]) -> str:
     """What is wrong with answer ARGS (--words WORDS aside) that matched no form."""
     if len(words) > 1:
         return "--words given more than once"
+    if len(args) > 1:  # a choice (the words after ID) and --words
+        return f"both an answer ({shown(args[1:])}) and --words given; give one"
     return f"no answer to {args[0]} given" if args else "an ID and one answer needed"
 
 
@@ -401,12 +411,15 @@ def cmd_plain(verb: str, args: list[str]) -> int:
 def slip(verb: str, args: list[str]) -> str:
     """What is wrong with VERB ARGS that matched no form, the verbs list, show and dismiss."""
     if verb == "list":
-        return f"takes no arguments, got: {' '.join(args)}"
+        return f"takes no arguments, got: {shown(args)}"
     if not args:
         return "takes one ask ID, got none"
-    said = f"takes one ask ID, got {len(args)} arguments: {' '.join(args)}"
+    said = f"takes one ask ID, got {len(args)} arguments: {shown(args)}"
     if verb == "show":  # the slip seen (issue 1837): an answer typed after show
-        said += f"; to answer it: octo-feather-inbox answer {' '.join(args)}"
+        again = shown(args)  # the same arguments to answer, when the shell takes them back as is
+        fixed = f"{shown(args[:1])} CHOICE, or answer {shown(args[:1])} --words TEXT|-"
+        form = again if again == shlex.join(args) else fixed
+        said += f"; to answer it: octo-feather-inbox answer {form}"
     return said
 
 
@@ -434,7 +447,7 @@ def main(argv: list[str]) -> int:  # noqa: PLR0911 (one return per verb)
     if verb in ("-h", "--help"):
         out(HELP, end="")
         return 0
-    what = f"no command {verb}" if verb else "a command needed"
+    what = f"no command {shown([verb])}" if verb else "a command needed"
     out(
         f"octo-feather-inbox: {what}; usage: octo-feather-inbox list, show ID, answer ID ..., "
         "dismiss ID, raise ..., explain, read or reply ID ... (each form: octo-feather-inbox "
