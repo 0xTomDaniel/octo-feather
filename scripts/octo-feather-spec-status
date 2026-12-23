@@ -184,7 +184,7 @@ from spec_anchors import anchors
 import prototype_compare as pc
 # the walkthrough steps of a spec's prototype mockups at a commit, as QC's picture comparison reads them
 from prototype_compare import steps as prototype_steps
-# a role file's model line at a commit, as just qc's verdict reads it (role_text, front_split), found so too
+# a role file's model at a commit, as just qc's verdict reads it (role_text, named_model), found so too
 import eval_grading as eg
 
 STATUSES = ("planned", "prior", "built")
@@ -352,15 +352,15 @@ def base_errors(status: Path) -> tuple[list[str], str | None]:
 def model_falls(rel: str, top: Path, base: str, moved: dict[str, list[str]], was_rows: dict[str, object]) -> list[str]:
     """Each (row, role) of MOVED (a row's roles stale by model) that issue-lifecycle #acceptance-status-model-falls
     fails against WAS_ROWS, the default branch's copy at BASE. A role's model changed: its role file's model line
-    differs between BASE and HEAD, as just qc's verdict reads it (scripts/eval_grading.py, front_split)."""
+    differs between BASE and HEAD, as just qc's verdict reads it (scripts/eval_grading.py, named_model)."""
     if not moved:
         return []
     where = f"the default branch's copy (at {base[:12]})"
 
     def changed(role: str) -> bool:
         was, now = (eg.role_text(str(top), rev, role) for rev in (base, "HEAD"))
-        return (eg.front_split(was)[0] if was is not None else None) != (
-            eg.front_split(now)[0] if now is not None else None)
+        return (eg.named_model(was) if was is not None else None) != (
+            eg.named_model(now) if now is not None else None)
 
     errs: list[str] = []
     for k, roles in moved.items():

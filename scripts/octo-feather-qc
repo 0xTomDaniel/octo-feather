@@ -42,9 +42,10 @@ status 0, else fail; a status that says the demo did not run to its end (schemas
 command) leaves it incomplete. Incomplete evidence is the result insufficient evidence, naming what is
 missing (quality spec #qc-results): never a failure to triage; it stays planned, and merge-ask fails naming it
 until a rerun gives it pass or fail. Stale by model (quality spec #qc-fallback,
-issue-lifecycle #spec-status-model): the roles an eval-backed demo's stdout names so (octo-feather-qa --help, Verdict;
-read by eval_grading.stale_by_model) go in the result's `stale_by_model`, printed `stale by model: <role>, ...`, and
-on a pass to octo-feather-spec-status built --stale-by-model.
+issue-lifecycle #spec-status-model): the roles the --json records an eval-backed demo's `octo-feather-qa --verdict` wrote
+to its $QC_SCREENSHOTS (screenshots/qa-verdict.jsonl in the record: octo-feather-qa --help, Verdict) name, read by
+eval_grading.Freshness, go in the result's `stale_by_model`, printed `stale by model: <role>, ...`, and on a pass to
+octo-feather-spec-status built --stale-by-model.
 A named criterion with neither a tagged test nor a declared demo gets, with no sandbox, model or judge started, the
 result insufficient evidence naming that it has neither (quality spec #qc-fallback, ADR 0035): no record, the judged
 head; it stays planned like any other insufficient evidence.
@@ -131,7 +132,7 @@ from typing import Any, NoReturn, cast
 import lane_commits
 import prototype_compare
 from lane_commits import Stale
-from eval_grading import DEFAULT_TIMEOUT, stale_by_model
+from eval_grading import DEFAULT_TIMEOUT, VERDICT_RECORDS, Freshness
 
 Result = dict[str, Any]   # one claimed criterion's result (quality spec #qc-results)
 
@@ -605,10 +606,21 @@ def judged(i: str, cid: str, rid: str, head: str, text: str, root: str) -> Resul
     ) if bad] + (expected(json.loads((d / EXPECT).read_text()), r) if EXPECT in r["outputs"] else [])
     if missing:
         return res | {"missing": missing}
-    moved = stale_by_model((d / "demo.stdout").read_text())   # its eval runs' roles stale by model (quality #qc-fallback)
+    moved = by_model(d, r["outputs"])   # its eval runs' roles stale by model (quality #qc-fallback)
     return res | {"verdict": "pass" if rc == 0 else "fail", "command": (d / "demo.cmd").read_text().rstrip("\n"), "exit": rc,
                   "output": tail((d / "demo.stdout").read_text() + (d / "demo.stderr").read_text()),
                   "why": f"demo exit status {rc}", "evidence": "complete"} | ({"stale_by_model": moved} if moved else {})
+
+
+def by_model(d: Path, outputs: dict[str, Any]) -> list[str]:
+    """The roles stale by model of each `octo-feather-qa --verdict` record a demo stored (its capture dir's
+    qa-verdict.jsonl, the --json records: octo-feather-qa --help, Verdict), read in D, the record's outputs dir, by
+    eval_grading.Freshness, their one reader; none when the demo ran no --verdict."""
+    rel = f"screenshots/{VERDICT_RECORDS}"
+    if rel not in outputs:
+        return []
+    lines = (d / rel).read_text().splitlines()
+    return sorted({x for ln in lines if ln.strip() for x in Freshness.read(json.loads(ln)).by_model})
 
 
 def unfinished(rc: int) -> str:
