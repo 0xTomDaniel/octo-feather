@@ -40,6 +40,9 @@ like a shaper's commit they cannot be reworded, and they reach no tree a review 
 removes their change in the commit after C (octo-feather-spec-pr --help, strip), which carries
 `Owners: none` as its status commit does, and the lane that promotes it is reviewed. Any other
 field-less commit, the prototype's on a line no moved accepted_commit holds included, still fails.
+A commit that changes no file (its tree its parent's, as a wind-down `git commit --allow-empty`)
+passes without it, with one notice line (#1809): it can touch no owned rule. One that changes any
+file, whatever its message, needs the field.
 
 Base: --base REF, else $OCTO_FEATHER_BASE, else origin/$GITHUB_BASE_REF, else origin/main, else
 main. None: skip with a note locally, fail in CI.
@@ -138,6 +141,11 @@ def qc_status(sha: str) -> bool:
 def changed(sha: str) -> list[str]:
     files = (git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha) or "").split("\0")
     return [f for f in files if f]
+
+
+def empty(sha: str) -> bool:
+    """Whether SHA changes no file (a root commit is diffed against the empty tree)."""
+    return run(["git", "-C", root, "diff-tree", "--root", "--quiet", "-r", sha]).returncode == 0
 
 
 def shaped(sha: str, under: dict[str, tuple[str, str]]) -> bool:
@@ -268,6 +276,10 @@ def main() -> None:
             qc += 1
             continue
         if why and shaped(sha, under):
+            continue
+        if why and empty(sha):
+            subj = (git("log", "-1", "--format=%s", sha) or "").strip()
+            out(f"owner field: {sha[:12]} {subj}: passed without it, changes no file")
             continue
         if why and sha in proto:
             subj = (git("log", "-1", "--format=%s", sha) or "").strip()
