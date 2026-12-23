@@ -45,7 +45,7 @@ A tier 3 merge ask in the owner's inbox, waiting for the owner with its reasons 
 
 The rules: [issue-lifecycle#gates-tiers](../../../../docs/specs/issue-lifecycle.spec.html#gates-tiers), [#gates-tier-relay](../../../../docs/specs/issue-lifecycle.spec.html#gates-tier-relay), [#gates-merge-guard](../../../../docs/specs/issue-lifecycle.spec.html#gates-merge-guard), [#gates-digest](../../../../docs/specs/issue-lifecycle.spec.html#gates-digest), [#gates-tier-ruling](../../../../docs/specs/issue-lifecycle.spec.html#gates-tier-ruling). The tier block's form, each reason, Waits for, the incomplete block, merge's refusals and relay, the ask merge records, the digest's lines, the veto and the ruling: `octo-feather-lane --help` (merge-ask, merge, relay, digest, veto, ruling).
 
-A merge that goes starts its post-merge routine detached, in a unit of its own (#1822; `octo-feather-lane merge --help`, routine): the drive puts the testkit's systemd stand-in (`tests/gate/kit/testkit/systemd.py`) first on PATH as `systemd-run`, `systemctl` and `busctl`, never the box's manager, and each merge case reads the routine's lines (`step 1 merged: ok: ...`) from the log the merge names, once that unit ended, as its `routine` fact.
+Merge's post-merge routine: `octo-feather-lane merge --help` (routine). The drive puts the testkit's systemd stand-in (`tests/gate/kit/testkit/systemd.py`) first on PATH as `systemd-run`, `systemctl` and `busctl`, never the box's manager, and each merge case reads the routine's lines (`step 1 merged: ok: ...`) from the log the merge names, once that unit ended, as its `routine` fact.
 
 ## Sub-features
 
