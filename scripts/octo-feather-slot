@@ -23,9 +23,10 @@
       only after the grace; a grant by hand inside the grace wins, the head staying queued (the
       queue rule below).
   octo-feather-slot status
-      Each kind: its count, every grant (holder lane, since, expiry, granted by), whether a run
-      holds it now (the run's pid, lane, since, items), its queue in order (lane, since,
-      queued by) and, while a free slot waits out the grace for the head, since when.
+      Each kind: its count, its no-run bound (the queue rule below), every grant (holder lane,
+      since, expiry, granted by), whether a run holds it now (the run's pid, lane, since, items),
+      its queue in order (lane, since, queued by) and, while a free slot waits out the grace for
+      the head, since when.
   octo-feather-slot settle --kind heavy|eval [--after S]
       The one-shot queue check (the queue rule below): after S seconds (default 0), hands over
       each grant or free slot of KIND due to pass, or does nothing, then exits. Started
@@ -123,7 +124,10 @@ and the director (director.toml's `pane` in that session), once; KIND.log gets `
 over lane HOLDER to lane HEAD; queue left: LANES|none`:
   octo-feather-slot: KIND slot passed over lane HOLDER (no run within the BOUND s bound) to lane
   HEAD; queue left: LANES|none.
-With the queue empty a grant by the director or the queue stays, however long it goes unused.
+With the queue empty, such a grant (by the director or the queue) is ended by the first check past
+its since + the bound, every command's first (#1858: a status shows the slot free), nobody told;
+KIND.log gets `TIME KIND: lane HOLDER's grant by BY ended (no run started under it within the
+BOUND s bound)`.
 Manual moves: a lane granted by hand leaves the queue (at the next check, which every command
 makes first). `revoke LANE` drops LANE's grant and its queue place. A free slot (fewer grants than
 the kind's count) with the queue non-empty passes to the head a grace after it was freed by a
