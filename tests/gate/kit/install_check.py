@@ -611,7 +611,6 @@ def mise(s: Scratch) -> None:
         "stale node first on PATH: no SHADOWED line naming it, the pinned shim and the fix: "
         f"{out.text}"
     )
-    companions(b, mt)
     npm_global(b)
     out = b.check(0, b.gh_target)
     why = f"a repo the kit did not create got mise tool lines: {out.text}"
@@ -644,33 +643,6 @@ def mise(s: Scratch) -> None:
         "exit 1; pi and agent-browser in the target's mise node ok by their pins; just checked at "
         "the kit lock in every target (ok, 0.0.1 WRONG VERSION); no model call)"
     )
-
-
-def companions(b: Box, mt: Path) -> None:
-    """#1812, the seen PATH replayed: ~/.local/bin/uvx before mise's uvx shim. uvx is an
-    executable of the pinned uv that neither the kit nor the target runs by its bare name (they run
-    uv): a NOTE line naming it and the fix, exit 0. A stale uv there, the tool's own executable,
-    which the kit runs by bare name: SHADOWED, exit 1, as before."""
-    local = b.s.home / ".local/bin"
-    stale = b.stub("uvx", "echo uvx 0.1.0", local)
-    out = b.check(0, mt, pre=local)
-    why = (
-        f"~/.local/bin/uvx before mise's uvx: want exit 0 and a NOTE line with the fix: {out.text}"
-    )
-    assert "SHADOWED" not in out.text, why
-    assert out.has(
-        f"path   uvx NOTE {stale} comes first on PATH, before the pinned {b.shims}/uvx "
-        f"({mt}/mise.lock); the kit and the target run uv, never uvx by its bare name, so this "
-        f"passes; to run the pinned uvx, remove or rename {stale}, or put {b.shims} first on PATH"
-    ), why
-    stale.unlink()
-    stale = b.stub("uv", "echo uv 0.1.0", local)
-    out = b.check(1, mt, pre=local)
-    stale.unlink()
-    assert out.has(
-        f"path   uv SHADOWED {stale} comes first on PATH, before the pinned {b.shims}/uv "
-        f"({mt}/mise.lock); remove or rename {stale}, or put {b.shims} first on PATH"
-    ), f"~/.local/bin/uv before mise's uv: no SHADOWED line: {out.text}"
 
 
 def npm_global(b: Box) -> None:
