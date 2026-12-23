@@ -210,7 +210,9 @@ holding the run's input.json, grading.json and result.json) passed when its resu
 case is PASS when every run passed, else FAIL; a review case takes the latest maintainer verdict recorded for that
 run id (Review: REVIEWS/SUITE/CASE.jsonl), pass PASS, fail FAIL. Freshness (the rule and its file list: spec quality#qc-fallback): the run
 is stale when, between K (the run's kit_sha) and HEAD, git diff names one of those files, or the case's own entry (by
-id) in evals/SUITE/cases.json or reference/expectations.json differs, each named. Stale by model (the rule: spec
+id) in evals/SUITE/cases.json or reference/expectations.json differs, each named. The launcher, scripts/pi-role, is
+compared by what it produces for the run's role (the rule: spec quality#qc-fallback; how it is asked: scripts/eval_grading.py
+launch_change), named `scripts/pi-role changed (<how its launch differs, or why it cannot answer>)`. Stale by model (the rule: spec
 quality#qc-fallback): a role file whose only change is its frontmatter's `model:` line is not named stale; a run's
 model is result.json's, else input.json's, the role file's its `model:` line at HEAD; each distinct one adds
 `; stale by model: ran <model>, agents/<role>.md at HEAD <h> names <model>` to the line (just qc reads the role from

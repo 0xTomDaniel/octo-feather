@@ -1310,8 +1310,12 @@ covers = ["tests/gate/kit/cpu_budget.py", "tests/gate/kit/testkit/__init__.py"]
 covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-spec-status", "tests/gate/kit/qa_evidence.py", "tests/gate/kit/qc_eval_verdict.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
 
 # flip.py covers (#1423): tests tests/gate/kit/test_qc_eval_verdict.py::test_insufficient tests/gate/kit/test_qc_eval_verdict.py::test_same_verdict tests/gate/kit/test_qc_eval_verdict.py::test_verdict_freshness tests/gate/kit/test_qc_eval_verdict.py::test_verdict_insufficient
+# The launcher compared by what it produces (#1867): its tagged test ::test_verdict_launcher (octo-feather-qa --verdict on
+# runs stored by hand in a scratch target: a launcher edit leaving the role's launch the same fresh, exit 0; one adding an
+# extension, or a runs' kit launcher that cannot answer, INSUFFICIENT naming scripts/pi-role, exit 77; a model move beside
+# a launcher edit stale by model); no command, the gate's capture of it is the record.
 [demo."quality#acceptance-qc-eval-verdict"]
-covers = ["scripts/check-evals", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/fixtures/classify-stub/pi", "tests/fixtures/install-check/pi"]
+covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/fixtures/classify-stub/pi", "tests/fixtures/install-check/pi", "tests/gate/kit/qc_eval_verdict.py"]
 
 # Proven by its tagged tests tests/gate/kit/test_qc_eval_verdict.py::test_verdict_stale_model (octo-feather-qa --verdict,
 # with and without --json, on stored runs in a scratch target whose head changes only the role file's model line: the
