@@ -254,7 +254,8 @@ fake gh or fake octo-feather-qa of the case aside), against the record, the kit 
 line; else `cross-check: ok`. With --json, stdout is instead one JSON array, an object per argument: pin, verdict,
 stored (the stored verdict), run, kit, runs, ran (one {dir, model, thinking, role_overlay: its file or null, off_default:
 {key: the role file's default} for each that differs} per run read), insufficient (each reason it cannot be judged,
-the stale ones aside), stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
+the stale ones aside), freshness (`fresh`, `stale`, or `missing` when a run is missing or unreadable: no freshness judged; its one reader,
+eval_grading.Freshness), stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
 null and []), and info, the open record's information (null when it has no information line): would_stale (null
 when not compared), one {path, reason, dir, windows} per path (dir the listed dir of a listed entry, else null; windows the
 open-record windows that opened the path or listed its dir, a listed dir's outside window aside, each {run, call,
