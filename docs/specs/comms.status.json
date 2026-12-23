@@ -237,8 +237,8 @@
     "acceptance-report-owner-queue": {
       "status": "built",
       "pr": 1696,
-      "record": "20261222T173638Z-efc34cf4",
-      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
+      "record": "20261223T010357Z-6f8f43ff",
+      "commit": "3750604a80f77da29d2519d1ffe70f7130a2c2bf",
       "tests": [
         "tests/gate/kit/lane_report.py"
       ]
