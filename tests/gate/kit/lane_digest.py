@@ -101,7 +101,7 @@ def head(tape: str, pr: int) -> str:
 
 # The worked examples (tests/fixtures/merge-digest/README.md): the due digest's text, and its
 # sha256 as sha256sum gave it for that file.
-DUE_SHA = "c2f4aa808dc49b1d6c212b0e0c7a2d424c06032476441519a2e7b7fc9bdc55b1"
+DUE_SHA = "454a381b46abc5c02d6a84c571dbc48e88e1dc138d7eb240b68d6719a41185ad"
 
 
 def worked(name: str) -> str:
@@ -313,10 +313,13 @@ def digest_lists_the_day(s: Scratch) -> None:
         "  gh1491-prior-a: 2 prior",  # the recording: realcase PR #78's two specs with prior rows
         "  gh1491-prior-b: 1 prior",
         "  total: 3 prior in 2 of 6 specs",  # its 6 status files
+        "",
+        (f"Criteria stale by model on the default branch ({REALCASE}, docs/specs/*.status.json):"),
+        "  none",  # no row of those 6 is stale by model
     ]
     text = "\n".join(want)
     assert text == worked("day"), r.out
-    assert r.out == f"{text}\n\nsha256 3039b39f56ea", r.out
+    assert r.out == f"{text}\n\nsha256 7e59e8749075", r.out
 
 
 KIT_REPO, TAPE_MISSED, MISSED = "0xTomDaniel/octo-feather", "lane-digest-search-missed-1641", 1620
