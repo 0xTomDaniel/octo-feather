@@ -3665,7 +3665,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         if stale
         else f"fresh at HEAD {head[:12]}"
     )
-    # a run a box's role overlay set the model or thinking for never proves the role file's default
+    # the overlay rule: spec roles#role-overlay (off_default, `unproven`)
     word = (
         "INSUFFICIENT"
         if (
@@ -3791,9 +3791,9 @@ def off_default(dn: object, inp: Result, res: Result) -> Result:
     """One stored run's model and thinking as run (its result.json), the role overlay that set
     values (input.json, else result.json), and each of the two that differs from its role file's
     default (input.json role_default; --help, Verdict), with `said`, the verdict line's words when
-    one differs, else None; and `unproven`, why the run did not prove its role file's default when
-    its overlay set the model or thinking (roles spec #role-overlay), else None. A run stored before
-    these were recorded differs from nothing."""
+    one differs, else None; and `unproven`, the verdict's insufficient-evidence words when its
+    record names an overlay that set the model or thinking (rule: roles spec #role-overlay; words:
+    --help, Verdict), else None. A run stored before these were recorded differs from nothing."""
     default = inp.get("role_default")
     dflt = cast("Result", default) if isinstance(default, dict) else {}
     got = {k: res.get(k) for k in ("model", "thinking")}

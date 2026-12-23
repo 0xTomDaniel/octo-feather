@@ -232,7 +232,7 @@ default (spec roles#role-overlay: its result.json model or thinking not its inpu
 per distinct wording, `; ran <model> thinking <thinking>, off its role file's default (<key> <default>, ...)`, then
 ` by role overlay <file>` when an overlay set values; a run on its defaults, or stored before they were recorded,
 adds nothing. A run whose record names a role overlay that set the model or thinking (input.json, else result.json,
-`role_overlay` sets) never proves its role file's default (spec roles#acceptance-overlay-not-default-proof): the
+`role_overlay` sets) is insufficient evidence (the rule: spec roles#role-overlay): the
 line adds, once per distinct wording, after those words, `; did not prove its role file's default: made under role
 overlay <file>, which set <key> <value>, ...`, and the case is insufficient evidence, that reason (`run RUN_ID
 SUITE/CASE/<run dir>: ` and the same words) in --json's `insufficient` and the stderr line; prove the default with
