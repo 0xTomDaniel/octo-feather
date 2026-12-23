@@ -3,14 +3,16 @@
 branch's copy (issue-lifecycle #spec-status-model, #acceptance-status-model-falls; #1866). Driven
 only through the CLI, on a scratch git repo (spec_revision_init.Repo): main, the default branch,
 holds the accepted spec (criteria a, b, c), role files agents/worker.md and agents/reviewer.md and
-the status file with a built, not stale by model; the lane branches off it. What check reads:
-`octo-feather-spec-status` usage.
+the status file with a built, not stale by model, b prior and c planned; the lane branches off
+it. What check reads: `octo-feather-spec-status` usage.
 
   model_falls  a lane marking a stale by model for worker, no role file changed: check fails
            naming the status file, acceptance-a and worker; the lane changing worker's model line:
            passes; a row naming reviewer and worker, only worker's model changed: fails naming
            reviewer, never worker; a lane off a main whose copy already holds a stale by model for
-           worker: passes.
+           worker: passes. The same lane marking b (prior on main) and c (planned on main) stale by
+           model for worker: fails naming each; a lane adding criterion d, built stale by model for
+           worker (no row on main): fails naming d.
 """
 
 from __future__ import annotations
@@ -35,16 +37,16 @@ def role(r: Repo, name: str, model: str) -> None:
     p.write_text(f"---\nname: {name}\nmodel: {model}\nthinking: high\n---\n\n# {name}\n")
 
 
-def built_a(r: Repo, base: str, *roles: str) -> None:
-    """acceptance-a built in PR 7 with an evidence link, stale by model for each of ROLES."""
+def built_a(r: Repo, base: str, *roles: str, cid: str = "acceptance-a") -> None:
+    """CID built in PR 7 with an evidence link, stale by model for each of ROLES."""
     moved = [x for ro in roles for x in ("--stale-by-model", ro)]
-    r.built("7", "acceptance-a", *LINK, base, *moved)
+    r.built("7", cid, *LINK, base, *moved)
 
 
-def fails(r: Repo, *roles: str) -> str:
-    """check exits 1 naming the status file, acceptance-a and each of ROLES; its stderr."""
+def fails(r: Repo, *roles: str, cid: str = "acceptance-a") -> str:
+    """check exits 1 naming the status file, CID and each of ROLES; its stderr."""
     err = r.s.run([S, "check", str(r.dir)], want=1).err
-    lines = [ln for ln in err.splitlines() if ln.startswith(f"{r.st}: acceptance-a: ")]
+    lines = [ln for ln in err.splitlines() if ln.startswith(f"{r.st}: {cid}: ")]
     for ro in roles:
         assert any(f"stale by model for {ro}" in ln for ln in lines), f"no line on {ro}: {err}"
     return err
@@ -57,7 +59,8 @@ def model_falls(s: Scratch) -> None:
     role(r, "reviewer", "m-rev")
     r.init(base)
     built_a(r, base)
-    r.commit("main: a built, not stale by model")
+    r.with_row("acceptance-c", {"status": "planned", "pr": None})
+    r.commit("main: a built, not stale by model; b prior; c planned")
     s.git(r.root, "checkout", "-q", "main")
     s.git(r.root, "merge", "-q", "--ff-only", "lane2")
     s.git(r.root, "checkout", "-q", "-b", "lane3")
@@ -81,6 +84,23 @@ def model_falls(s: Scratch) -> None:
     r.commit("main: a stale by model for worker")
     s.git(r.root, "checkout", "-q", "-b", "lane4")
     assert r.s.run([S, "check", str(r.dir)]).out == OK, "the default copy already held it"
+
+    for cid in ("acceptance-b", "acceptance-c"):  # main holds b prior, c planned
+        built_a(r, base, "worker", cid=cid)
+    r.commit("b and c built, stale by model for worker")
+    for cid in ("acceptance-b", "acceptance-c"):
+        fails(r, "worker", cid=cid)
+
+    s.git(r.root, "checkout", "-q", "-b", "lane5", "main")
+    r.spec.write_text(r.spec.read_text().replace("</section>", (
+        '<p data-acceptance-criterion data-anchor="acceptance-d"><span data-acceptance-scenario>'
+        "Given a user, When acceptance-d runs,</span> <span data-acceptance-outcome>then it prints "
+        "ok.</span></p>\n</section>")))  # fmt: skip
+    rev = r.commit("revision: d added")
+    r.init(rev)
+    built_a(r, base, "worker", cid="acceptance-d")
+    r.commit("d built, stale by model for worker: main holds no row d")
+    fails(r, "worker", cid="acceptance-d")
 
 
 if __name__ == "__main__":

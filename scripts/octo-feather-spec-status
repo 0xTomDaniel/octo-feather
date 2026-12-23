@@ -365,10 +365,8 @@ def model_falls(rel: str, top: Path, base: str, moved: dict[str, list[str]], was
     errs: list[str] = []
     for k, roles in moved.items():
         old = was_rows.get(k)
-        if not (isinstance(old, dict) and cast("Entry", old).get("status") == "built"):
-            continue
-        had = cast("Entry", old).get(MODEL)
-        errs += [f"{rel}: {k}: stale by model for {r}: {where} holds it built and not stale by model for {r}, and "
+        had = cast("Entry", old).get(MODEL) if isinstance(old, dict) else None
+        errs += [f"{rel}: {k}: stale by model for {r}: {where} holds it {held(was_rows.get(k))}, not stale by model for {r}, and "
                  f"this lane did not change agents/{r}.md's model; fix: keep its row as that copy holds it "
                  f"(issue-lifecycle #spec-status-model)"
                  for r in roles if not (isinstance(had, list) and r in had) and not changed(r)]
