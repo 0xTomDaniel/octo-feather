@@ -195,11 +195,14 @@ def box(s: Scratch) -> None:
     ), f"state folder without lanes/: no MISSING line naming mkdir -p: {out.text}"
     kit_install(b)
     kit_live(b)
+    b.owner_link(b.kitinst)
+    owner_inbox(b)
     tools(b)
     b.nomodel()
     say(
         "install-check-box: ok (box facts: kernel, userns, state, kit install (a clone or a "
-        "detached worktree at main, OCTO_FEATHER_KIT_INSTALL set or not), agent-browser Chrome, "
+        "detached worktree at main, OCTO_FEATHER_KIT_INSTALL set or not), the owner's login shell "
+        "finding the kit's octo-feather-inbox, agent-browser Chrome, "
         "ffmpeg each ok and each gap named with its fix, the sharing step printed; herdr, gh, jq, "
         "git MISSING with their install; no model call)"
     )
@@ -267,6 +270,63 @@ def gh_malformed(b: Box, real: Path) -> None:
         assert not out.find(judged), f"gh answer {bad}: an account judged: {out.text}"
 
 
+def owner_inbox(b: Box) -> None:
+    """The owner's inbox command in his own login shell (#1837): a box whose login shell finds no
+    octo-feather-inbox (the seen gap: no link, ~/.local/bin not on its PATH) MISSING naming the
+    fix, exit 1; that fix run as printed, install-check ok naming the link, and a login shell with
+    no agent environment runs `octo-feather-inbox list`; another octo-feather-inbox found first
+    NOT THE KIT'S naming the link over it, exit 1."""
+    home, kit = b.s.home, b.kitinst
+    link = home / ".local/bin/octo-feather-inbox"
+    link.unlink()
+    (home / ".profile").unlink()
+    out = b.check(1, b.gh_target)
+    fix = (
+        f"mkdir -p ~/.local/bin && ln -sfn {kit}/scripts/octo-feather-inbox "
+        "~/.local/bin/octo-feather-inbox && echo 'export PATH=\"$HOME/.local/bin:$PATH\"' >> ~/"
+    )  # then the login shell's profile file
+    rx = (
+        r"inbox  MISSING (\S+) -il \(your login shell, no agent environment\) finds no "
+        r"octo-feather-inbox, so the owner cannot answer his inbox \(only he answers an ask, never "
+        rf"from an agent's pane\); ({re.escape(fix)}\S+), then open a new login shell"
+    )
+    m = next((m for x in out.text.splitlines() if (m := re.fullmatch(rx, x))), None)
+    assert m, f"no login-shell inbox command: no MISSING line naming the fix: {out.text}"
+    shell, printed = m[1], m[2]
+    b.run(0, ["sh", "-c", printed], home, {"HOME": str(home), "PATH": "/usr/bin:/bin"}, printed)
+    out = b.check(0, b.gh_target)
+    assert out.has(
+        f"inbox  ok  {link} (the kit install's octo-feather-inbox, found by {shell} -il (your "
+        "login shell, no agent environment))"
+    ), f"the printed fix run: no ok line: {out.text}"
+    owner = {"HOME": str(home), "TERM": "dumb", "XDG_STATE_HOME": str(b.t / "state")}
+    ran = b.run(
+        None,
+        [
+            "env",
+            "-i",
+            *(f"{k}={v}" for k, v in owner.items()),
+            shell,
+            "-ilc",
+            "octo-feather-inbox list",
+        ],
+        home,
+        owner,
+        "the owner's login shell",
+    )
+    assert ran.rc == 0, f"octo-feather-inbox list from the owner's login shell: {ran.text}"
+    assert ran.has("inbox: nothing needs the owner"), ran.text
+    link.unlink()
+    b.stub("octo-feather-inbox", "exit 0", link.parent)
+    out = b.check(1, b.gh_target)
+    assert out.has(
+        f"inbox  NOT THE KIT'S {link} is the octo-feather-inbox {shell} -il (your login shell, no "
+        f"agent environment) finds, not {kit}/scripts/octo-feather-inbox (the kit install's); "
+        f"ln -sfn {kit}/scripts/octo-feather-inbox {link}"
+    ), f"another octo-feather-inbox first: no NOT THE KIT'S line naming the link: {out.text}"
+    b.owner_link(kit)
+
+
 def kit_install(b: Box) -> None:
     """The kit install: detached on main ok; on another branch NOT ON MAIN naming git switch
     main; a worktree (the box's layout: the main checkout first in git worktree list, the install
@@ -328,6 +388,7 @@ def kit_live(b: Box) -> None:
     b.git("clone", "-q", str(t / "kit-o.git"), str(t / "kitmain"))
     b.git("-C", str(t / "kitmain"), "worktree", "add", "-q", "--detach", str(live_dir), "main")
     (live_dir / "node_modules").symlink_to(ROOT / "node_modules")
+    b.owner_link(live_dir)  # README's link, from this install
 
     def live(want: int) -> Out:
         """install-check from the kit install's own justfile, OCTO_FEATHER_KIT_INSTALL unset."""
