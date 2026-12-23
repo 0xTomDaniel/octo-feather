@@ -672,6 +672,30 @@ covers = ["agents/implementer.md", "scripts/box_config.py", "scripts/eval_gradin
 [demo."roles#acceptance-overlay-qc"]
 covers = ["scripts/eval_grading.py", "scripts/octo-feather-qa", "tests/gate/kit/role_overlay_eval.py", "tests/gate/kit/testkit/recordings/qa-role-overlay"]
 
+# Proven by its tagged test tests/gate/kit/test_role_overlay_eval.py::test_overlay_eval_default (octo-feather-qa
+# --role-default runs one shaper case in the qc sandbox, real Pi, the testkit's provider standing in at the shaper role
+# file's model only, the scratch HOME's .config holding a shaper overlay setting another model: the first request
+# carries the role file's model and thinking, the run's first line says the default mode, input.json and result.json
+# name the role file's model and thinking, role_overlay null, role_mode default): no command, the gate's capture of
+# that test is the record. Covers: as acceptance-overlay-eval's, the shaper's role file for the implementer's.
+[demo."roles#acceptance-overlay-eval-default"]
+covers = ["agents/shaper.md", "scripts/box_config.py", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/gate/kit/role_overlay_eval.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/provider.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# Proven by the same test, test_overlay_eval_default: while that --role-default run is live (the provider has seen its
+# request) and after it, the shaper overlay file is in place byte for byte and `pi-role --show shaper` under that
+# XDG_CONFIG_HOME says the overlay's model and file: no command, the gate's capture of that test is the record.
+[demo."roles#acceptance-overlay-eval-default-box"]
+covers = ["agents/shaper.md", "scripts/box_config.py", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/gate/kit/role_overlay_eval.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/provider.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# Proven by its tagged test tests/gate/kit/test_role_overlay_eval.py::test_overlay_not_default_proof (octo-feather-qa
+# --verdict, with and without --json, in a clone of the kit at their kit commit, on the two real stored runs of
+# testkit/recordings/qa-role-overlay: the one made under the implementer's overlay setting thinking is INSUFFICIENT,
+# exit 77, its line keeping the off-default words and saying it did not prove its role file's default, naming the
+# overlay file; the one with none beside it PASS, nothing after its freshness): no command, the gate's capture of that
+# test is the record (a command at the kit's HEAD would stale the pin once the launcher changes).
+[demo."roles#acceptance-overlay-not-default-proof"]
+covers = ["scripts/eval_grading.py", "scripts/octo-feather-qa", "tests/gate/kit/role_overlay_eval.py", "tests/gate/kit/testkit/recordings/qa-role-overlay"]
+
 # Proven by its tagged test tests/gate/kit/test_lane_stale.py::test_lane_stale_overlay (implementers spawned by the
 # kit copy's herdr-spawn over the testkit's Herdr stand-in, the scratch XDG_CONFIG_HOME's implementer overlay added,
 # changed and removed: `octo-feather-lane stale` names the overlay file added, changed, gone): no command, the gate's

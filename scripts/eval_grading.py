@@ -1835,12 +1835,13 @@ def check_evals() -> ModuleType:
     return mod
 
 
-def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
+def role_launch(kit: Path, role: str, model: str | None = None, *, box: bool = True) -> Result:
     """What ROLE launches with on KIT, as KIT's launcher merges it (scripts/pi-role --help, Role
     overlay; roles spec #role-overlay), asked of that launcher before the run: `default`, the role
     file's model and thinking; `overlay`, the box's role overlay that sets values over them, {file,
-    sets}, else None (no overlay file, one setting nothing, or a launcher with no overlay: a kit
-    before #1767); `model` and `thinking`, as launched: MODEL (--model), else the overlay's, else
+    sets}, else None (no overlay file, one setting nothing, a launcher with no overlay: a kit
+    before #1767, or BOX False: a launch with the box's overlay withheld, octo-feather-qa
+    --role-default); `model` and `thinking`, as launched: MODEL (--model), else the overlay's, else
     the role file's. Raises RuntimeError when the launcher refuses the role file."""
     path = kit / "agents" / f"{role}.md"
     loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
@@ -1852,7 +1853,7 @@ def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
         fm, _ = mod.parse(str(path))
         sets = cast(
             "dict[str, str]",
-            mod.overlay(str(path), fm, say=False) if hasattr(mod, "overlay") else {},
+            mod.overlay(str(path), fm, say=False) if box and hasattr(mod, "overlay") else {},
         )
     except SystemExit as e:
         msg = f"pi-role: {e.code}"
@@ -1868,6 +1869,27 @@ def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
 
     f = box_config.path(os.environ, Path(mod.OVERLAY_DIR) / path.name)
     return {"default": default, "overlay": {"file": str(f), "sets": sets}, **ran}
+
+
+def no_overlay(scratch: Path) -> Path:
+    """SCRATCH/config, the config home a launch with the box's role overlay withheld reads
+    (octo-feather-qa --help, --role-default): the box's (${XDG_CONFIG_HOME:-~/.config}) with
+    octo-feather/agents, where its role overlays are, an empty dir; every other entry, and every
+    other entry of its octo-feather/, a link to the box's own, so the launch reads the rest of its
+    config as any launch does. The box's overlay files stay where they are."""
+    import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
+
+    box = box_config.path(os.environ, "agents")  # <config home>/octo-feather/agents
+    view = scratch / "config"
+    (view / box.parent.name / box.name).mkdir(parents=True)
+    for d, skip, at in (
+        (box.parent.parent, box.parent.name, view),
+        (box.parent, box.name, view / box.parent.name),
+    ):
+        for e in sorted(d.iterdir()) if d.is_dir() else []:
+            if e.name != skip:
+                (at / e.name).symlink_to(e)
+    return view
 
 
 @dataclass(frozen=True)
@@ -2155,6 +2177,7 @@ def record(
         "model": run.model,
         "thinking": run.thinking,
         "role_overlay": inputs.get("role_overlay"),
+        "role_mode": inputs.get("role_mode"),
         "seconds": secs,
         "stop": w.get("stop"),
         "tool_calls": w.get("tool_calls"),
@@ -2291,6 +2314,7 @@ RUN_KEYS = (
     "model",
     "thinking",
     "role_overlay",
+    "role_mode",
     "seconds",
     "stop",
     "tool_calls",
@@ -2918,6 +2942,7 @@ RUN_INPUT_KEYS = (
     "model",
     "role_default",
     "role_overlay",
+    "role_mode",
     "fixture_head",
     "max_tool_calls",
     "timeout_s",
@@ -3485,25 +3510,37 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         if stale
         else f"fresh at HEAD {head[:12]}"
     )
-    word = "INSUFFICIENT" if missing or stale else verdict
+    # a run a box's role overlay set the model or thinking for never proves the role file's default
+    word = (
+        "INSUFFICIENT"
+        if (
+            unproven := [
+                f"run {rid} {suite}/{cid}/{x['dir']}: {x['unproven']}" for x in ran if x["unproven"]
+            ]
+        )
+        or missing
+        or stale
+        else verdict
+    )
     info, irec = informed(arg, top, (sha, head), (d, runs), paths)
     return Pinned(
         word,
         f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}"
-        + "".join(f"; {x}" for x in dict.fromkeys(x["said"] for x in ran if x["said"])),
-        missing + [str(x) for x in stale],
+        + "".join(f"; {x}" for x in dict.fromkeys(x["said"] for x in ran if x["said"]))
+        + "".join(f"; {x}" for x in dict.fromkeys(x["unproven"] for x in ran if x["unproven"])),
+        missing + unproven + [str(x) for x in stale],
         info,
         Pinned.json(
             arg,
             word,
-            missing,
+            missing + unproven,
             stale,
             irec,
             stored=verdict,
             run=rid,
             kit=sha,
             runs=count,
-            ran=[{k: v for k, v in x.items() if k != "said"} for x in ran],
+            ran=[{k: v for k, v in x.items() if k not in ("said", "unproven")} for x in ran],
         ),
     )
 
@@ -3512,13 +3549,27 @@ def off_default(dn: object, inp: Result, res: Result) -> Result:
     """One stored run's model and thinking as run (its result.json), the role overlay that set
     values (input.json, else result.json), and each of the two that differs from its role file's
     default (input.json role_default; --help, Verdict), with `said`, the verdict line's words when
-    one differs, else None. A run stored before these were recorded differs from nothing."""
+    one differs, else None; and `unproven`, why the run did not prove its role file's default when
+    its overlay set the model or thinking (roles spec #role-overlay), else None. A run stored before
+    these were recorded differs from nothing."""
     default = inp.get("role_default")
     dflt = cast("Result", default) if isinstance(default, dict) else {}
     got = {k: res.get(k) for k in ("model", "thinking")}
     off = {k: dflt[k] for k, v in got.items() if v and dflt.get(k) and v != dflt[k]}
     ov = inp.get("role_overlay") or res.get("role_overlay")
     file = cast("Result", ov).get("file") if isinstance(ov, dict) else None
+    sets = cast("Result", ov).get("sets") if isinstance(ov, dict) else None
+    set_ = (
+        {k: v for k, v in cast("Result", sets).items() if k in ("model", "thinking") and v}
+        if isinstance(sets, dict)
+        else {}
+    )
+    unproven = (
+        f"did not prove its role file's default: made under role overlay {file}, which set "
+        + ", ".join(f"{k} {v}" for k, v in set_.items())
+        if set_
+        else None
+    )
     said = (
         f"ran {got['model']} thinking {got['thinking']}, off its role file's default ("
         + ", ".join(f"{k} {v}" for k, v in off.items())
@@ -3527,7 +3578,14 @@ def off_default(dn: object, inp: Result, res: Result) -> Result:
         if off
         else None
     )
-    return {"dir": dn, **got, "role_overlay": file, "off_default": off, "said": said}
+    return {
+        "dir": dn,
+        **got,
+        "role_overlay": file,
+        "off_default": off,
+        "said": said,
+        "unproven": unproven,
+    }
 
 
 @dataclass(frozen=True)
