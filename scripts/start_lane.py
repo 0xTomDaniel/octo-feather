@@ -378,11 +378,42 @@ def workspaces(err: type[Exception]) -> dict[str, str]:
     return {w["label"]: w["workspace_id"] for w in reversed(each)}
 
 
+def agents_in(space: str, err: type[Exception]) -> list[str]:
+    """The agents Herdr runs in workspace SPACE, each its name or pane: `herdr agent list`
+    validated at this edge (each a pane_id and workspace_id string, hand-written as workspaces()).
+    An entry is an agent when Herdr names it (name) or the agent it detected (agent); one with
+    neither is a bare pane."""
+    d = json_object(run(err, "exists", ["herdr", "agent", "list"]), "herdr agent list", err)
+    result = d.get("result")
+    got = cast("dict[str, object]", result).get("agents") if isinstance(result, dict) else None
+    each = [
+        cast("dict[str, object]", a) for a in cast("list[object]", got or []) if isinstance(a, dict)
+    ]
+    if (
+        not isinstance(got, list)
+        or len(each) != len(cast("list[object]", got))
+        or not all(
+            isinstance(a.get("pane_id"), str) and isinstance(a.get("workspace_id"), str)
+            for a in each
+        )
+    ):
+        msg = (
+            f"step exists: herdr agent list printed {json.dumps(d)[:200]}, want result.agents,"
+            " each a pane_id and workspace_id string: check the herdr on PATH"
+        )
+        raise err(msg)
+    return [
+        str(a.get("name") or a["pane_id"])
+        for a in each
+        if a["workspace_id"] == space and (a.get("name") or a.get("agent"))
+    ]
+
+
 # What a stopped start keeps, in lanes/<key>.start.json (`octo-feather-lane --help`, start): its
 # ask, then each step's fact once that step is done. Gone once the start finishes.
 ASKED = ("ticket", "goal", "outcome", "brief_sha256", "specs")
 SENDS = ("goal", "brief")
-KEPT = {*ASKED, "main", "pane", "name", "workspace", "started_at"} | {
+KEPT = {*ASKED, "main", "supervisor_begun", "pane", "name", "workspace", "started_at"} | {
     f"{s}_{k}" for s in SENDS for k in ("sent", "unknown")
 }
 # herdr-say exits that prove nothing was typed (herdr-comms SKILL.md, Send a message): a send that
@@ -397,6 +428,9 @@ class Kept:
     path: Path
     facts: dict[str, str]
     err: type[Exception]
+    # The Herdr workspace its supervisor step began and left with no agent (stopped): closed
+    # before that step runs again.
+    left: str | None = None
 
     def done(self, step: str, made: str, **facts: str) -> None:
         """STEP done with FACTS, written whole (a rename); ERR naming it and MADE when not."""
@@ -466,7 +500,8 @@ class Kept:
 def stopped(lane: Lane, ask: Ask, lanes: Path, err: type[Exception]) -> Kept:
     """What a stopped start of LANE kept in lanes/<key>.start.json (its ask alone when none did).
     ERR when it was another ask, or when a record, worktree, branch or workspace of the lane exists
-    that no stopped start left, naming each; nothing changed (#acceptance-lane-start-exists)."""
+    that no stopped start left, naming each; nothing changed (#acceptance-lane-start-exists). The
+    stopped start's own workspace (which one: `octo-feather-lane --help`, start) is Kept.left."""
     kept = lanes / f"{lane.key}.start.json"
     sha = hashlib.sha256(ask.brief.encode("utf-8")).hexdigest()
     p = {"ticket": lane.ticket, "goal": ask.goal, "outcome": ask.outcome, "brief_sha256": sha}
@@ -492,11 +527,14 @@ def stopped(lane: Lane, ask: Ask, lanes: Path, err: type[Exception]) -> Kept:
     record = lanes / f"{lane.key}.toml"
     branch = run(err, "exists", ["git", "branch", "--list", lane.key], lane.checkout)
     space = workspaces(err).get(lane.key)
+    left = None
+    if space is not None and "supervisor_begun" in p and "pane" not in p:
+        left = None if agents_in(space, err) else space
     found = [
         ("started_at", record.exists(), f"lane record {record}"),
         ("main", lane.worktree.exists(), f"worktree {lane.worktree}"),
         ("main", bool(branch), f"branch {lane.key}"),
-        ("pane", space is not None, f"Herdr workspace {lane.key} ({space})"),
+        ("pane", space is not None and not left, f"Herdr workspace {lane.key} ({space})"),
     ]
     if there := [what for step, exists, what in found if exists and step not in p]:
         msg = (
@@ -504,7 +542,7 @@ def stopped(lane: Lane, ask: Ask, lanes: Path, err: type[Exception]) -> Kept:
             " supervisor started (a finished start, or another lane of this key)"
         )
         raise err(msg)
-    return Kept(kept, p, err)
+    return Kept(kept, p, err, left)
 
 
 def write(path: Path, text: str, mode: str, made: str, err: type[Exception]) -> None:
@@ -555,6 +593,10 @@ def start(args: list[str], lanes: Path, err: type[Exception]) -> str:  # noqa: P
         kept.done("worktree", made, main=main)
     main = facts["main"]
     if "pane" not in facts:
+        if kept.left:
+            run(err, "supervisor", ["herdr", "workspace", "close", kept.left])
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        kept.done("supervisor", made, supervisor_begun=now)
         kept.done("supervisor", f"{made}, a supervisor", **supervisor(lane.ticket, wt, made, err))
     pane, name = facts["pane"], facts["name"]
     made += f", supervisor {pane} in workspace {facts['workspace']}"
@@ -741,7 +783,7 @@ worktree, branch, main commit, then each --spec's lines, below), then FILE's tex
 #handoff-director-prod: issue, note); prints `key=<key> pane=<pane> issue=<TICKET>` (with --new, the filed key). Each step that fails stops it,
 exit 1, naming the step and what it made so far; a failed herdr-say is never retried within a run. A stopped start keeps
 lanes/<key>.start.json beside the record (its ticket, title, outcome and brief's sha256, then each done step's fact:
-main commit, supervisor pane, name and workspace, started_at, goal_sent, brief_sent, and goal_unknown or
+main commit, supervisor_begun, supervisor pane, name and workspace, started_at, goal_sent, brief_sent, and goal_unknown or
 brief_unknown: a send begun, or one herdr-say ended neither delivered nor rejected); the same start run again
 (spec #acceptance-lane-start-rerun) continues from the step that stopped, skipping each done one, so the lane gets one
 worktree, one supervisor, one record, the goal and the brief once each and one director log line; a rerun with
@@ -750,7 +792,12 @@ typed) is sent on the rerun. A send left unknown (any other failure, a timeout 1
 #delivery-unknown) is never sent again blind: the rerun refuses, exit 1, naming the step, the supervisor's pane and
 what to look at there; look, then rerun the same start with --shown STEP when the pane shows the message (counted
 sent), or --absent STEP when it does not and the pane is not compacting (sent once more). Naming either for a step
-with no unknown send is refused. Once the start finishes the file is gone, and a rerun
+with no unknown send is refused. The supervisor step is kept begun (supervisor_begun) before octo-feather-start makes
+the lane's workspace, so a start stopped in its supervisor's spawn before the agent started (killed while the spawn
+waits at memory admission: #1813) is continued by the same start run again: the Herdr workspace labelled <key> it
+left, holding no agent (herdr agent list), is the stopped start's own, closed (herdr workspace close), and the
+supervisor started anew. A workspace labelled <key> holding an agent, or there while the stopped start kept no
+supervisor step begun, is none it made: refused as above. Once the start finishes the file is gone, and a rerun
 is refused as any existing lane.
 
 --spec SPEC (prototyping #story-build-context, #acceptance-build-context; issue-lifecycle #lanes-promotion), once per

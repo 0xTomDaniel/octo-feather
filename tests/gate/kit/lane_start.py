@@ -76,6 +76,20 @@ Seams (ticket #1157, recorded before any test): issue-lifecycle#acceptance-lane-
            (the goal once in the pane); `--absent brief` is refused, no brief send being unknown;
            with `--shown goal` the start finishes: the goal and the brief once each.
 
+Seam (ticket #1857, recorded before any test): rule `octo-feather-lane start` (docs/adr/0024,
+#1813), the same Herdr stand-in, GitHub the real recording TAPE only (taped_world; issue 1457, key
+gh1457); the start killed (its process group, SIGKILL, as the director's timeout killed #1813's)
+where herdr-spawn has made the supervisor's tab, its spawn's wait ahead (testkit.held_at_stat at
+jq, kill): the workspace gh1457 there, two tabs, no agent, lanes/gh1457.start.json kept.
+
+  stopped_spawn  the same start run again continues: it closes that workspace, starts the
+           supervisor gh1457 in a new one, the only gh1457 Herdr lists, one tab; one worktree at
+           origin's main, one record, nothing kept of the start; the goal, then the brief sent.
+  stopped_refused  that workspace holding a live agent (another, working): the same start exits 1
+           naming the workspace, as today, nothing closed, made or sent; then, no agent in it, the
+           start's file as a start kept before it recorded its supervisor step begun (#1813's: its
+           ask and main), so a workspace it did not make: refused the same.
+
 Seam (ticket #1159, recorded before any test): `octo-feather-lane start`, as above.
 
   help_    `start --help` and `start -h`, the kit install behind its origin's main: exit 0, stdout
@@ -258,7 +272,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 
 import tomllib
-from testkit import HERE, ROOT, Ran, Scratch, kit, kit_locked, main, unroute
+from testkit import HERE, ROOT, Ran, Scratch, held_at_stat, kit, kit_locked, main, unroute
 from testkit.jsonwalk import at, seq
 
 if TYPE_CHECKING:
@@ -273,6 +287,7 @@ DIRECTOR = {"OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w0:p1", "HERDR_WO
 # tape): refused_off_ended's and started_off's GitHub, the fake gh's store being frozen.
 TAPE = HERE / "recordings" / "lane-kit-refresh.json"
 TAPE_ISSUE = "1457"
+TAPE_KEY = f"gh{TAPE_ISSUE}"
 # The brake's route (issue 1346): a dummy key that must show nowhere, and the real route's answers
 # recorded by scripts/lane_brake.py record (each file's note), replayed by testkit/provider.py.
 KEY = "testkit-dummy-anthropic-key-1346"
@@ -1020,6 +1035,106 @@ def rerun(s: Scratch) -> None:
     show(f"third run: exit 1, {err}")
 
 
+# Where herdr-spawn reads the supervisor's pane from its tab create, its spawn's wait (memory
+# admission, then readiness) still ahead: jq's one call with this filter in a lane start.
+SPAWN_WAIT = '[ "$2" = ".result.root_pane.pane_id // empty" ]'
+
+
+def killed_in_spawn(s: Scratch, checkout: Path, cmd: list[str]) -> str:
+    """CMD, a lane start of TAPE_ISSUE, killed (its process group, SIGKILL) while its supervisor's
+    spawn waits: its workspace made, labelled its key, with two tabs and no agent, as #1813 saw it.
+    That workspace's id."""
+    d = s.root / "herdr"
+    r = held_at_stat(
+        s, cmd, lambda: None, cwd=checkout, env=DIRECTOR, prog="jq", when=SPAWN_WAIT, kill=True
+    )
+    assert r.rc == -9, r
+    labels: dict[str, str] = json.loads((d / "workspaces.json").read_text())
+    space = next(w for w, label in labels.items() if label == TAPE_KEY)
+    agents = json.loads((d / "agents.json").read_text())
+    held = [g for g in agents.values() if g["workspace_id"] == space]
+    assert len(held) == 2, agents
+    assert not [g for g in held if g["name"]], held
+    kept = s.home / ".local" / "state" / "octo-feather" / "lanes" / f"{TAPE_KEY}.start.json"
+    assert kept.exists()
+    show(f"killed in the spawn wait: workspace {TAPE_KEY} ({space}), two tabs, no agent")
+    return space
+
+
+def stopped_spawn(s: Scratch) -> None:
+    d, checkout = taped_world(s, reads=2)
+    cmd = lane_cmd(s, TAPE_ISSUE)
+    lanes = s.home / ".local" / "state" / "octo-feather" / "lanes"
+    wt = checkout.with_name(f"target-{TAPE_KEY}")
+    space = killed_in_spawn(s, checkout, cmd)
+
+    out = s.run(cmd, cwd=checkout, env=DIRECTOR).out
+    m = re.fullmatch(rf"key={TAPE_KEY} pane=(\S+) issue={TAPE_ISSUE}", out.splitlines()[-1])
+    assert m, out
+    pane = m.group(1)
+    assert supervised(d, TAPE_KEY) == pane
+    show(f"the same start again: {out.splitlines()[-1]}")
+    listed = json.loads(s.run(["herdr", "workspace", "list"]).out)["result"]["workspaces"]
+    lane = [(w["workspace_id"], w["tab_count"]) for w in listed if w["label"] == TAPE_KEY]
+    assert lane == [(pane.split(":")[0], 1)], listed
+    calls = [c for c in (d / "log").read_text().splitlines() if c.startswith("workspace ")]
+    made = [c.split(" --cwd")[0] for c in calls if c.split()[1] in ("create", "close")]
+    assert made == [
+        f"workspace create --label {TAPE_KEY}",
+        f"workspace close {space}",
+        f"workspace create --label {TAPE_KEY}",
+    ], calls
+    show(f"the stopped start's workspace {space} closed, supervisor {TAPE_KEY} at {pane}, one tab")
+    trees = s.git(checkout, "worktree", "list", "--porcelain").splitlines()
+    assert [x for x in trees if x.startswith("worktree ")] == [
+        f"worktree {checkout}",
+        f"worktree {wt}",
+    ], trees
+    assert s.git(wt, "rev-parse", "HEAD") == s.git(checkout, "rev-parse", "origin/main")
+    assert sorted(p.name for p in lanes.iterdir()) == [f"{TAPE_KEY}.toml"], list(lanes.iterdir())
+    goal = (
+        f"/goal {OUTCOME} for {TAPE_KEY}, delivered through implement-spec; done when an owner gate"
+        " is pending (review link or merge ask sent) or PR merged and lane torn down"
+    )
+    sent = (d / "prompts").read_text().splitlines()
+    assert sent[0] == f"{pane}\t{goal}", sent
+    assert sent[1] == f"{pane}\tLane facts (octo-feather-lane start):", sent
+    show(f"one worktree {wt.name}, one record; {pane} received the goal, then the brief")
+
+
+def stopped_refused(s: Scratch) -> None:
+    d, checkout = taped_world(s, reads=3)
+    cmd = lane_cmd(s, TAPE_ISSUE)
+    kept = s.home / ".local" / "state" / "octo-feather" / "lanes" / f"{TAPE_KEY}.start.json"
+    space = killed_in_spawn(s, checkout, cmd)
+    calls = len((d / "log").read_text().splitlines())
+
+    agents = json.loads((d / "agents.json").read_text())
+    other = {"name": "other", "pane_id": f"{space}:p9", "workspace_id": space}
+    agents[f"{space}:p9"] = other | {"tab_id": f"{space}:t9", "agent_status": "working"}
+    (d / "agents.json").write_text(json.dumps(agents))
+    err = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1).err
+    assert f"lane {TAPE_KEY} exists: Herdr workspace {TAPE_KEY} ({space});" in err, err
+    assert json.loads((d / "agents.json").read_text()) == agents
+    show(f"a live agent in it: exit 1, {err}")
+    del agents[f"{space}:p9"]
+    (d / "agents.json").write_text(json.dumps(agents))
+
+    # What a start kept before it recorded its supervisor step begun (#1813's file: its ask and
+    # main): the workspace there is none it made.
+    facts = json.loads(kept.read_text())
+    begun = [k for k in facts if k not in ("ticket", "goal", "outcome", "brief_sha256", "main")]
+    kept.write_text(json.dumps({k: v for k, v in facts.items() if k not in begun}))
+    err = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1).err
+    assert f"lane {TAPE_KEY} exists: Herdr workspace {TAPE_KEY} ({space});" in err, err
+    assert json.loads((d / "agents.json").read_text()) == agents
+    show(f"a stopped start that made no workspace: exit 1, {err}")
+    made = ("workspace create", "workspace close", "tab create", "tab close", "agent start")
+    later = (d / "log").read_text().splitlines()[calls:]
+    assert not [c for c in later if c.startswith(made)], later
+    assert not (d / "prompts").exists()
+
+
 def unknown_send(s: Scratch) -> None:
     d, checkout, main_ = world(s)
     brief = s.root / "brief.md"
@@ -1698,6 +1813,8 @@ if __name__ == "__main__":
         exists,
         unknown_send,
         rerun,
+        stopped_spawn,
+        stopped_refused,
         behind_kit,
         help_,
     )
