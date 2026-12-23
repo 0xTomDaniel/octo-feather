@@ -143,6 +143,40 @@ def qc_status_commit(s: Scratch) -> None:
     assert "a writer commit with no field" in err, err
 
 
+# Real commit a5ff2cbf (lane gh1758, PR #1781, #1809): the wind-down commit, empty, no field.
+WIND_DOWN = (
+    "WIP(gh1758): wind down for usage throttle; 64646f93 (#1767 round 2) merged but its "
+    "integrate gate was stopped, unproven"
+)
+
+
+def empty_commit_passes(s: Scratch) -> None:
+    """#1809 replayed: a lane whose only unchecked commit is the wind-down commit a5ff2cbf, empty
+    and with no Owner field, passes with one notice line naming it (scripts/check-owner-field
+    --help, Who owes it: a commit that changes no file)."""
+    repo = _lane(s)
+    s.git(repo, "commit", "-q", "--amend", "-m", REAL + "\nOwners: none\n")
+    s.git(repo, "commit", "-q", "--allow-empty", "-m", WIND_DOWN)
+    sha = s.git(repo, "rev-parse", "HEAD")
+    out, _ = check(s, repo, 0)
+    assert any(
+        ln.startswith(f"owner field: {sha[:12]} WIP(gh1758)") and "changes no file" in ln
+        for ln in out.splitlines()
+    ), out
+    assert "ok (1 commit(s)" in out, out
+
+
+def changed_commit_refused(s: Scratch) -> None:
+    """The same wind-down message on a commit that changes a file still owes the field: refused,
+    named with the fix."""
+    repo = _lane(s)
+    s.git(repo, "commit", "-q", "--amend", "-m", REAL + "\nOwners: none\n")
+    sha = _commit(s, repo, "wip", WIND_DOWN)
+    _, err = check(s, repo, 1)
+    assert f"{sha[:12]} WIP(gh1758)" in err, err
+    assert "`Owners: none` when there is none" in err, err
+
+
 def _write(s: Scratch, repo: Path, files: dict[str, str], msg: str) -> str:
     for name, text in files.items():
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
@@ -290,6 +324,8 @@ if __name__ == "__main__":
         refuse_then_amend,
         reword_older,
         qc_status_commit,
+        empty_commit_passes,
+        changed_commit_refused,
         accepted_history,
         writer_refused,
         prototype_history,
