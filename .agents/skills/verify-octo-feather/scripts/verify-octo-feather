@@ -1758,6 +1758,27 @@ def launcher(f: Feature, r: Path, *, copy: bool = False) -> None:
         (r / "scripts" / "pi-role").symlink_to(f"{f.s.repo}/scripts/pi-role")
 
 
+# A scratch target's launcher that delegates every call to the kit's real one (REAL, filled in) and answers as it does,
+# but for --json one `--extension <its kit>/extensions/e.ts` more in the args, and for --launch-set itself named among
+# the files (the real one names its own path, outside the target), so octo-feather-qa --verdict compares it.
+MORE_EXTENSION = """#!/usr/bin/env python3
+import json, os, subprocess, sys
+p = subprocess.run([REAL, *sys.argv[1:]], capture_output=True, text=True)
+sys.stderr.write(p.stderr)
+out = p.stdout
+if p.returncode == 0 and sys.argv[1:2] in (["--json"], ["--launch-set"]):
+    d = json.loads(out)
+    if sys.argv[1] == "--json":
+        kit = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[2])))
+        d["args"] += ["--extension", os.path.join(kit, "extensions", "e.ts")]
+    else:
+        d["files"][os.path.realpath(__file__)] = None
+    out = json.dumps(d) + "\\n"
+sys.stdout.write(out)
+sys.exit(p.returncode)
+"""
+
+
 def opens(kit: Path, files: list[str], call: str | None = None) -> dict[str, object]:
     """A canned stored run's sandbox.json fields `octo-feather-qa --verdict` reads besides its attempts: the proof line
     naming the kit under test and a whole open record of FILES (eval-cases schema, Open record); with CALL, its windows:
@@ -1889,13 +1910,12 @@ def drive_qc_eval_verdict(f: Feature) -> None:
         elif at in ("model", "thinking"):   # the role file's frontmatter names a model (the runs ran m) or a thinking level
             (r / "agents" / "worker.md").write_text(ROLE_FILES[0][1].replace("---\nthe", f"{at}: {'p/new' if at == 'model' else 'max'}\n---\nthe"))
             git("commit", "-q", "-am", at)
-        elif at in ("reworded", "extension"):   # the launcher edited: its launch the same, or one extension more for every role
-            text = (r / "scripts" / "pi-role").read_text()
-            old = 'EXTENSIONS = ("resume-on-error.ts", "spend-ledger.ts")'
-            if old not in text:
-                die(f"qc-eval-verdict: the kit's scripts/pi-role holds no line {old}")
-            new = "# reworded, the launch the same\n" + old if at == "reworded" else old.replace(")", ', "e.ts")')
-            (r / "scripts" / "pi-role").write_text(text.replace(old, new))
+        elif at == "reworded":   # the launcher edited, its launch the same: a comment appended
+            with (r / "scripts" / "pi-role").open("a") as h:
+                h.write("# reworded, the launch the same\n")
+            git("commit", "-q", "-am", at)
+        elif at == "extension":   # the launcher replaced by one delegating to the kit's real CLI, one extension more in --json
+            (r / "scripts" / "pi-role").write_text(MORE_EXTENSION.replace("REAL", json.dumps(f"{f.s.repo}/scripts/pi-role")))
             git("commit", "-q", "-am", at)
         judged = git("rev-parse", "HEAD")
         if name == "json":   # the stale path's reason and the windows that opened it, as data
@@ -1947,10 +1967,10 @@ def drive_qc_eval_verdict(f: Feature) -> None:
                           r"default \(thinking medium\) by role overlay " + re.escape(f"{ovf}; {unproven}") + "$", c.out)
             and f"{pin}: run {run} s1/c1/run-1: {unproven}" in c.err)
     f.check("launcher-same", lambda c: c.code == 0 and re.search(r"(?m)^PASS s1/c1: stored PASS, .*; fresh at HEAD \w+$", c.out))
-    launch = r"scripts/pi-role changed \(its launch of agents/worker\.md differs: \+ --extension; \+ <KIT>/extensions/e\.ts\)"
+    launch = r"scripts/pi-role changed \(its launch of agents/worker\.md differs: \+ --extension; \+ <KIT>/extensions/e\.ts[;)]"
     f.check("launcher-launch", lambda c: c.code == 77 and re.search(r"(?m)^INSUFFICIENT s1/c1: stored PASS, .*; stale at HEAD \w+: "
-                                                                   + launch + "$", c.out)
-            and re.search(f"{re.escape(pin)}: {launch}$", c.err))
+                                                                   + launch, c.out)
+            and re.search(f"{re.escape(pin)}: {launch}", c.err))
     f.pre, f.env = [], {}
     say(f"qc-eval-verdict evidence: {f.d}")
 

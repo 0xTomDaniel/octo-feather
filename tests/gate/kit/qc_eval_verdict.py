@@ -497,35 +497,34 @@ def qc_stale_model(s: Scratch) -> None:
 # The launcher world (quality#acceptance-qc-eval-verdict, its launcher clause: spec quality
 # #qc-fallback; seam on #1867): a launcher at the target's boundary answering --launch-set as
 # PI_ROLE does, and --json and --print-env in pi-role's forms (scripts/pi-role --help), each
-# naming its kit root, its --json the role file's model. {extra} adds to its --json args, {more}
-# a line to its script.
+# naming its kit root, its --json naming {model}, the model the fixture gives it. {extra} adds to
+# its --json args, {more} a line to its script.
 LAUNCHER = r"""#!/bin/sh
 top=$(cd "$(dirname "$0")/.." && pwd -P)
-model=$(sed -n 's/^model: //p' "$2")
 {more}case $1 in
 --launch-set) printf '{{"files": {{"%s": "", "%s/scripts/pi-role": "", '\
 '"%s/extensions/e.ts": ""}}}}\n' \
   "$2" "$top" "$top";;
---json) printf '{{"args": ["--model", "%s", "--extension", "%s/extensions/e.ts"{extra}], '\
-'"path": "%s/bin:/usr/bin"}}\n' "$model" "$top" "$top";;
+--json) printf '{{"args": ["--model", "{model}", "--extension", "%s/extensions/e.ts"{extra}], '\
+'"path": "%s/bin:/usr/bin"}}\n' "$top" "$top";;
 --print-env) printf 'GIT_CONFIG_VALUE_0=%s/scripts/merge %%O\n' "$top";;
 *) exit 64;;
 esac
 """
 
 
-def launcher(extra: str = "", more: str = "") -> tuple[tuple[str, str], ...]:
-    """The launcher, EXTRA added to its --json args, MORE a line of its script."""
-    return (("scripts/pi-role", LAUNCHER.format(extra=extra, more=more)),)
+def launcher(model: str = OLD, extra: str = "", more: str = "") -> tuple[tuple[str, str], ...]:
+    """The launcher, its --json naming MODEL, EXTRA added to its --json args, MORE a line of its
+    script."""
+    return (("scripts/pi-role", LAUNCHER.format(model=model, extra=extra, more=more)),)
 
 
 def verdict_launcher(s: Scratch) -> None:
-    """--verdict in the judged repo on runs stored at a kit whose launcher answers: a head editing
-    only the launcher, its launch for the role the same, fresh, exit 0; one whose launch adds an
-    extension, INSUFFICIENT, exit 77, naming the launcher; a head moving the role file's model line
-    beside a launcher edit, stale by model, never the launcher; runs stored at a kit whose launcher
-    cannot answer (--print-env refused), at a head where it can, INSUFFICIENT naming the
-    launcher."""
+    """--verdict in the judged repo (the launcher clause: quality #qc-fallback) on runs stored at
+    a kit whose launcher answers, at heads: the launcher reworded (fresh, 0); its --json adding an
+    extension (77, naming it); the role file's model line moved, the launcher naming the new model
+    (stale by model, 0); and runs stored at a kit whose launcher refuses --print-env (77, naming
+    it)."""
     r = target(s, {**FILES, **dict(role()), **dict(launcher())}, exe=("scripts/pi-role",))
     sha = s.git(r, "rev-parse", "HEAD~1")
     store(s, sha, model=OLD)
@@ -548,7 +547,7 @@ def verdict_launcher(s: Scratch) -> None:
     assert "scripts/pi-role changed" in err, err
     stale = cast("list[dict[str, object]]", js[0]["stale"])
     assert [x["path"] for x in stale] == ["scripts/pi-role"], js
-    change(s, r, h1, (*role(model=NEW), *launcher(more=edit)))
+    change(s, r, h1, (*role(model=NEW), *launcher(model=NEW, more=edit)))
     h3 = s.git(r, "rev-parse", "HEAD")[:12]
     lines, _, js = said(s, r, PIN, want=0)
     assert lines == [
@@ -562,7 +561,7 @@ def verdict_launcher(s: Scratch) -> None:
     s.git(r, "reset", "-q", "--hard", h1)
     change(s, r, h1, launcher(more='[ "$1" = --print-env ] && exit 2\n'))
     old = s.git(r, "rev-parse", "HEAD")
-    (r / "scripts/pi-role").write_text(LAUNCHER.format(extra="", more=edit))
+    (r / "scripts/pi-role").write_text(launcher(more=edit)[0][1])
     s.git(r, "commit", "-qam", "the launcher answers --print-env")
     shutil.rmtree(s.root / "qa")
     store(s, old, model=OLD)
