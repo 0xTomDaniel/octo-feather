@@ -6,20 +6,23 @@ OCTO_FEATHER_QA_DIR at its first commit, judged through octo-feather-qc running 
 `octo-feather-qa --verdict RUN/s1/c1`. No model, no live Herdr. --verdict's freshness rules, run
 as the command in the judged repo (verdict_freshness, verdict_insufficient; seam on #1365): a
 target holding the implementer's role, launched by the kit's pi-role, its stored runs produced on
-its own suite as the command does (testkit/qa_box.py, Qa.evaluation), at its first commit."""
+its own suite as the command does (testkit/qa_box.py, Qa.evaluation), at its first commit. A role
+file's model line moved (quality#acceptance-qc-eval-stale-model, seams on #1865): --verdict
+(verdict_stale_model) and qc's demo and status row (qc_stale_model), on runs stored by hand."""
 
 from __future__ import annotations
 
 import json
 import re
 import shutil
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, cast
 
 from testkit import ROOT, Scratch, kit, main, tool_homes
 from testkit.opens import opens_whole
 from testkit.qa_box import Config, Qa
-from testkit.qc import qc, reports, target
+from testkit.qc import STATUS, qc, reports, target
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -70,10 +73,11 @@ def store(  # noqa: PLR0913  # a stored run's own fields
     run: str = RUN,
     *,
     opened: tuple[str, ...] = (),
+    model: str | None = None,
 ) -> None:
     """A stored run RUN of s1/CASE at kit SHA, one run per VERDICTS (--runs), as
     octo-feather-qa writes it, each run's open record whole: OPENED, the kit files it opened
-    beyond its launch (testkit/opens.py)."""
+    beyond its launch (testkit/opens.py); MODEL, the model each run's result.json records."""
     d = s.root / "qa" / run / "s1" / str(case["id"])
     runs: list[dict[str, object]] = []
     for k, v in enumerate(verdicts, 1):
@@ -100,7 +104,15 @@ def store(  # noqa: PLR0913  # a stored run's own fields
         )
         (rd / "grading.json").write_text(json.dumps({"facts": facts, "deciding": []}))
         (rd / "result.json").write_text(
-            json.dumps({"suite": "s1", "id": case["id"], "verdict": v, **kits})
+            json.dumps(
+                {
+                    "suite": "s1",
+                    "id": case["id"],
+                    "verdict": v,
+                    **kits,
+                    **({"model": model} if model else {}),
+                }
+            )
         )
         runs.append({"run": k, "dir": f"run-{k}", "verdict": v})
     top: dict[str, object] = {
@@ -371,7 +383,113 @@ def verdict_overlay(s: Scratch) -> None:
     assert "evals/fixtures/ov tree changed" in out.splitlines()[-1], out
 
 
+# The model world (quality#acceptance-qc-eval-stale-model): the worker's role file names a model
+# and thinking level, its runs recorded on that model (OLD); a head moving only its model line.
+OLD, NEW = "p/old-model", "p/new-model"
+RUN2 = "20260101T000001Z-def456"
+ROLE_FILE = "---\nname: worker\nmodel: {model}\nthinking: {thinking}\n---\n\nthe worker role\n"
+
+
+def role(model: str = OLD, thinking: str = "high", body: str = "") -> tuple[tuple[str, str], ...]:
+    """The worker's role file naming MODEL and THINKING, BODY added to its text."""
+    return (("agents/worker.md", ROLE_FILE.format(model=model, thinking=thinking) + body),)
+
+
+def model_world(s: Scratch) -> tuple[Path, str]:
+    """The target, its worker role file naming OLD, and runs RUN (on OLD) and RUN2 (on NEW: made
+    with --model before the default moved) stored at its first commit; (repo, its head)."""
+    r = target(s, {**FILES, **dict(role())}, exe=("scripts/pi-role",))
+    sha = s.git(r, "rev-parse", "HEAD~1")
+    store(s, sha, model=OLD)
+    store(s, sha, run=RUN2, model=NEW)
+    s.env["OCTO_FEATHER_QA_DIR"] = str(s.root / "qa")
+    s.env |= tool_homes()
+    return r, s.git(r, "rev-parse", "HEAD")
+
+
+def said(
+    s: Scratch, r: Path, *pins: str, want: int
+) -> tuple[list[str], str, list[dict[str, object]]]:
+    """`octo-feather-qa --verdict PINS` in R, exiting WANT, then with --json: (stdout lines, the
+    last stderr line, the --json records)."""
+    q = kit("octo-feather-qa")
+    ran = s.run([q, "--verdict", *pins], cwd=r, want=want)
+    sys.stdout.write(f"{ran.out}\n{ran.err}\n")
+    js = json.loads(s.run([q, "--verdict", "--json", *pins], cwd=r, want=want).out)
+    return ran.out.splitlines(), (ran.err.splitlines() or [""])[-1], js
+
+
+def verdict_stale_model(s: Scratch) -> None:
+    """--verdict in the judged repo (quality#acceptance-qc-eval-stale-model): a head changing only
+    the worker role file's model line gives RUN's stored PASS, exit 0, marked stale by model naming
+    the model it ran and the role file's at that head (line and --json), RUN2, run on that model,
+    fresh; a head changing the role file's thinking line, or its body beside its model, is
+    INSUFFICIENT, exit 77, naming the role file."""
+    r, h1 = model_world(s)
+    lines, _, js = said(s, r, PIN, want=0)
+    assert lines[0].endswith(f"; fresh at HEAD {h1[:12]}"), lines
+    assert js[0]["stale_by_model"] == [], js
+    sha = s.git(r, "rev-parse", "HEAD~1")[:12]  # the runs' kit
+    change(s, r, h1, role(model=NEW))
+    h2 = s.git(r, "rev-parse", "HEAD")[:12]
+    lines, _, js = said(s, r, PIN, f"{RUN2}/s1/c1", want=0)
+    assert lines[0] == (
+        f"PASS s1/c1: stored PASS, run {RUN}, kit {sha}, "
+        f"runs 2/2 passed; fresh at HEAD {h2}; stale by model: ran {OLD}, agents/worker.md "
+        f"at HEAD {h2} names {NEW}"
+    ), lines
+    assert lines[1].endswith(f"; fresh at HEAD {h2}"), lines
+    assert (js[0]["verdict"], js[0]["stale"], js[0]["insufficient"]) == ("PASS", [], []), js
+    assert js[0]["stale_by_model"] == [{"role": "worker", "ran": OLD, "named": NEW}], js
+    assert js[1]["stale_by_model"] == [], js
+    for files in (role(thinking="max"), role(model=NEW, body="a new rule\n")):
+        change(s, r, h1, files)
+        lines, err, js = said(s, r, PIN, want=INSUFFICIENT)
+        assert lines[0].startswith(f"INSUFFICIENT s1/c1: stored PASS, run {RUN}"), lines
+        assert "stale by model" not in lines[0], lines
+        assert lines[0].endswith(": agents/worker.md changed"), lines
+        assert err.startswith("octo-feather-qa: insufficient evidence: "), err
+        assert err.endswith("agents/worker.md changed"), err
+        assert js[0]["stale_by_model"] == [], js
+
+
+def qc_stale_model(s: Scratch) -> None:
+    """`octo-feather-qc` (quality#acceptance-qc-eval-stale-model) on a head changing only the
+    worker role file's model line: the demo pinned to RUN passes, its result naming the worker
+    stale by model, the report printing it; its row is built with stale_by_model ["worker"],
+    which the status check accepts and `show` names."""
+    r, h1 = model_world(s)
+    change(s, r, h1, role(model=NEW))
+    head = s.git(r, "rev-parse", "HEAD")
+    ran = qc(s, r, "5", "acceptance-a", want=0)
+    sys.stdout.write(f"{ran.out}\n{ran.err}\n")
+    assert "\n  stale by model: worker\n" in ran.out, ran.out
+    [res] = cast("list[dict[str, object]]", reports(s, head)[-1]["results"])
+    assert (res["verdict"], res["evidence"], res["stale_by_model"]) == (
+        "pass",
+        "complete",
+        ["worker"],
+    ), res
+    assert f"stale by model: ran {OLD}, agents/worker.md at HEAD {head[:12]} names {NEW}" in str(
+        res["output"]
+    ), res
+    row = json.loads((r / STATUS).read_text())["criteria"]["acceptance-a"]
+    assert (row["status"], row["pr"], row["stale_by_model"]) == ("built", 5, ["worker"]), row
+    st = kit("octo-feather-spec-status")
+    s.run([st, "check", "docs/specs"], cwd=r)
+    shown = s.run([st, "show", STATUS], cwd=r).out
+    row_line = r"acceptance-a: built \(PR #5\), .*, stale by model: worker$"
+    assert re.search(row_line, shown, re.MULTILINE), shown
+
+
 if __name__ == "__main__":
     main(
-        same_verdict, insufficient, carry, verdict_freshness, verdict_insufficient, verdict_overlay
+        same_verdict,
+        insufficient,
+        carry,
+        verdict_freshness,
+        verdict_insufficient,
+        verdict_overlay,
+        verdict_stale_model,
+        qc_stale_model,
     )

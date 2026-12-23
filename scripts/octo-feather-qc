@@ -41,7 +41,10 @@ the spec's, every output there, the demo ran to its end, every declared artifact
 status 0, else fail; a status that says the demo did not run to its end (schemas/qc.v<format>.schema.json, demo
 command) leaves it incomplete. Incomplete evidence is the result insufficient evidence, naming what is
 missing (quality spec #qc-results): never a failure to triage; it stays planned, and merge-ask fails naming it
-until a rerun gives it pass or fail.
+until a rerun gives it pass or fail. Stale by model (quality spec #qc-fallback,
+issue-lifecycle #spec-status-model): the roles an eval-backed demo's stdout names so (octo-feather-qa --help, Verdict;
+read by eval_grading.stale_by_model) go in the result's `stale_by_model`, printed `stale by model: <role>, ...`, and
+on a pass to octo-feather-spec-status built --stale-by-model.
 A named criterion with neither a tagged test nor a declared demo gets, with no sandbox, model or judge started, the
 result insufficient evidence naming that it has neither (quality spec #qc-fallback, ADR 0035): no record, the judged
 head; it stays planned like any other insufficient evidence.
@@ -100,7 +103,7 @@ Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run an
 (each demo's capture;
 `spec`, the status file's spec slug; `pr`, the PR; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
 state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
-`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `compare` on one a
+`stale_by_model` [roles] on one so (above), `reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `compare` on one a
 prototype step illustrates ({record, steps: each step and width's figures, over, missing}; on a fail by it, `proof`
 there, the record its own proof gave), `prior` true on a prior
 row judged beside the claims with `proof`, its proof's kind (tagged test or demo), `run` on a demo's, the session of
@@ -128,7 +131,7 @@ from typing import Any, NoReturn, cast
 import lane_commits
 import prototype_compare
 from lane_commits import Stale
-from eval_grading import DEFAULT_TIMEOUT
+from eval_grading import DEFAULT_TIMEOUT, stale_by_model
 
 Result = dict[str, Any]   # one claimed criterion's result (quality spec #qc-results)
 
@@ -602,9 +605,10 @@ def judged(i: str, cid: str, rid: str, head: str, text: str, root: str) -> Resul
     ) if bad] + (expected(json.loads((d / EXPECT).read_text()), r) if EXPECT in r["outputs"] else [])
     if missing:
         return res | {"missing": missing}
+    moved = stale_by_model((d / "demo.stdout").read_text())   # its eval runs' roles stale by model (quality #qc-fallback)
     return res | {"verdict": "pass" if rc == 0 else "fail", "command": (d / "demo.cmd").read_text().rstrip("\n"), "exit": rc,
                   "output": tail((d / "demo.stdout").read_text() + (d / "demo.stderr").read_text()),
-                  "why": f"demo exit status {rc}", "evidence": "complete"}
+                  "why": f"demo exit status {rc}", "evidence": "complete"} | ({"stale_by_model": moved} if moved else {})
 
 
 def unfinished(rc: int) -> str:
@@ -1514,8 +1518,10 @@ def write_status(g: Named, pr: int, passed: list[str], verdicts: dict[str, Resul
     status.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for i in (i for i in g.ids if i in passed):   # built with its evidence link (quality spec #qc-results): complete evidence was captured at the head
         tests = [a for t in verdicts[i].get("tests") or g.demos.get(i, {}).get("tests", []) for a in ("--test", str(t))]
+        roles: list[str] = verdicts[i].get("stale_by_model") or []
+        moved = [a for r in roles for a in ("--stale-by-model", r)]
         b = subprocess.run([str(STATUS_TOOL), "built", str(status), str(first.get(i, pr)), i, "--record", verdicts[i]["record"],
-                            "--commit", verdicts[i]["head"], *tests], capture_output=True, text=True)
+                            "--commit", verdicts[i]["head"], *tests, *moved], capture_output=True, text=True)
         if b.returncode:
             die(3, f"status entry for {i} not written: {b.stderr.strip()}; report {g.report}")
 
@@ -1526,6 +1532,7 @@ def shown(g: Named, verdicts: dict[str, Result], passed: list[str], head: str) -
         v = verdicts[i]
         print(f"{v['verdict'].upper()} {i}: $ {v['command']}\n  {v.get('why', '')}\n  {decided(v)}"
               + (f"\n  made stale by this lane: {', '.join(v['reprove']['paths'])}" if v.get("reprove") else "")
+              + (f"\n  stale by model: {', '.join(v['stale_by_model'])}" if v.get("stale_by_model") else "")
               + (f"\n  prior criterion: {prior_said(v, g, i)}" if v.get("prior") else ""))
     short = [i for i in g.ids if verdicts[i]["verdict"] == "insufficient evidence" and i not in g.prior]
     if short:
