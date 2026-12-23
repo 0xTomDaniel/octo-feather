@@ -4,22 +4,12 @@
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-spend-bench": {
-      "status": "built",
-      "pr": 1720,
-      "record": "20261222T173654Z-bb49fae7",
-      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
-      "tests": [
-        "tests/qa-bench.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-spend-judge": {
-      "status": "built",
-      "pr": 1720,
-      "record": "20261222T173655Z-17ab8677",
-      "commit": "49d47877ee0b6c03cb530792f8c786893d3dc453",
-      "tests": [
-        "tests/gate/kit/lane_judge.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-spend-reconcile": {
       "status": "built",
