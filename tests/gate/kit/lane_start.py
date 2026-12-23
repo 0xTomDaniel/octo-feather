@@ -150,12 +150,12 @@ the ticket is read.
 
 Seam (ticket #1347, recorded before any test): issue-lifecycle#acceptance-lane-start-room,
 `octo-feather-lane start`, the same stand-ins; the limit lane_limit in the scratch kit install's
-gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
+gate-budget.toml, none there (usage_carried's usage_reserve alone), so 10 (#1863).
 
-  started  six open lane records there before (lanes(): four in the top state dir, two in a
-           session's, beside an archived one and a stopped start's file, neither open): `room: 6
-           of 7 lanes open` printed first, then the usage line, and the lane starts.
-  refused  last, seven open lane records (lanes(): five in the top dir, two in session s2's),
+  started  nine open lane records there before (lanes(): seven in the top state dir, two in a
+           session's, beside an archived one and a stopped start's file, neither open): `room: 9
+           of 10 lanes open` printed first, then the usage line, and the lane starts.
+  refused  last, ten open lane records (lanes(): eight in the top dir, two in session s2's),
            the route the replaying provider logging each request (full): exit 1 naming the
            count, the limit, gate-budget.toml, each open lane's key and the fix, though the usage
            would refuse too (room first); nothing printed on stdout, no request to the provider,
@@ -164,16 +164,16 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
 
 Seams (ticket #1667, recorded before any test): issue-lifecycle#acceptance-lane-start-room and
 #acceptance-lane-start-parked, `octo-feather-lane start`, the same stand-ins. The room counts
-working lanes only (the room line `room: <n> of 7 lanes working, <p> parked`); which lane is parked:
+working lanes only (the room line `room: <n> of 10 lanes working, <p> parked`); which is parked:
 `octo-feather-lane --help`, start. lanes() makes gh10 a resumed lane, its log's supervisor parked
 line naming an older pane than its record's, so working; parked() makes parked lanes, each its
 record's pane in its log's parked line (a top dir one named for its lane, a session's with no
 name), beside a worker's parked line.
 
-  started  besides its six working lanes, seven parked (the limit's worth): `room: 6 of 7 lanes
-           working, 7 parked` printed first, and the lane starts.
-  refused  besides its seven working lanes (gh10 the resumed one among them), two parked: the
-           refusal names 7 of 7 working and the working lanes' keys only, then `2 parked, not
+  started  besides its nine working lanes, ten parked (the limit's worth): `room: 9 of 10 lanes
+           working, 10 parked` printed first, and the lane starts.
+  refused  besides its ten working lanes (gh10 the resumed one among them), two parked: the
+           refusal names 10 of 10 working and the working lanes' keys only, then `2 parked, not
            counted`; nothing made, as before.
 
 Seam (ticket #1465, recorded before any test): prototyping#acceptance-build-context,
@@ -239,13 +239,13 @@ store entry; each start of its issue, 1457), the route replaying the recording (
 course 62%) unless named, the box file in the scratch config dir:
 
   settings_file  XDG_CONFIG_HOME set, its box file usage_reserve 0.2 and the owner's edit,
-           lane_limit 12: the start prints each change (0.1 -> 0.2, 7 -> 12, logged), then the
+           lane_limit 12: the start prints each change (0.1 -> 0.2, 10 -> 12, logged), then the
            room line `0 of 12` and the usage line under 80% (reserve 20%), each from the box
            file, and starts.
   settings_logged  the box file (HOME's .config) lane_limit 12, a count no earlier start saw, the
            route at a closed port: the start says the change and starts; the same start
            again (refused as existing, after the brake) says none; the director log holds
-           exactly one setting line: lane_limit, value 12, previous 7, the file.
+           exactly one setting line: lane_limit, value 12, previous 10, the file.
   settings_template  the scratch install's gate-budget.toml the kit's own, box.template.toml
            copied into place unchanged (HOME's .config, XDG_CONFIG_HOME unset): the start goes
            on, its room and usage lines today's committed defaults as worked literals (TEMPLATE_*:
@@ -497,8 +497,8 @@ def unset(s: Scratch, why: str = "none in {budget}") -> str:
 
 
 def room_line(s: Scratch, n: int, parked: int = 0, source: str = "") -> str:
-    """The room line, N of 7 working, PARKED parked, the limit from SOURCE (unset by default)."""
-    return f"room: {n} of 7 lanes working, {parked} parked (lane_limit from {source or unset(s)})"
+    """The room line, N of 10 working, PARKED parked, the limit from SOURCE (unset by default)."""
+    return f"room: {n} of 10 lanes working, {parked} parked (lane_limit from {source or unset(s)})"
 
 
 def lanes(s: Scratch, n: int) -> list[str]:
@@ -540,11 +540,11 @@ def parked(s: Scratch, n: int) -> None:
 
 
 def clear(s: Scratch, r: Ran, host: str) -> str:
-    """R, a start on the replayed recording at HOST, six lanes working and seven parked, printed the
+    """R, a start on the replayed recording at HOST, nine lanes working and ten parked, printed the
     room line, then the usage line (CLEAR), and stored that one reading, the key nowhere; its other
     line."""
     room, usage, out = r.out.split("\n")
-    assert room == room_line(s, 6, 7), room
+    assert room == room_line(s, 9, 10), room
     show(f"printed first: {room}")
     assert usage == CLEAR.format(host=host, source=unset(s)), usage
     show(f"then: {usage}")
@@ -558,8 +558,8 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
 
 def started(s: Scratch) -> None:  # noqa: PLR0915 (one start, each observation shown in order)
     d, checkout, main_ = world(s)
-    lanes(s, 6)
-    parked(s, 7)
+    lanes(s, 9)
+    parked(s, 10)
     brief = s.root / "brief.md"
     brief.write_text(BRIEF)
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
@@ -878,22 +878,23 @@ def sub_issue(s: Scratch) -> None:
 
 
 def full(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
-    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at seven working lanes and two
+    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at ten working lanes and two
     parked besides (the module's docstring, refused)."""
-    keys = lanes(s, 7)
+    keys = lanes(s, 10)
     parked(s, 2)
     asked, calls, before = s.root / "provider.log", len(s.gh.log()), readings(s).read_text()
     with replaying(s, RECORDED, "--log", str(asked)):
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     want = (
-        f"refused (room): 7 of 7 lanes working (lane_limit 7 from {unset(s)}): {', '.join(keys)};"
-        " 2 parked, not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or"
+        f"refused (room): 10 of 10 lanes working (lane_limit 10 from {unset(s)}):"
+        f" {', '.join(keys)}; 2 parked, not counted; nothing made: archive a lane"
+        " (octo-feather-lane archive NAME) or"
         f" raise lane_limit in {box(s)}, then rerun"
     )
     assert want in r.err, r.err
     assert "\n" not in r.err.strip(), r.err
     assert r.out == "", r.out
-    show(f"seven lanes working, two parked: exit 1, {r.err.strip()}")
+    show(f"ten lanes working, two parked: exit 1, {r.err.strip()}")
     assert not asked.exists(), asked.read_text()
     assert readings(s).read_text() == before
     show("the provider received no request; nothing more stored")
@@ -1355,7 +1356,7 @@ def usage_off_forms(s: Scratch, checkout: Path, cmd: list[str]) -> None:
     usage = past_brake(s, checkout, cmd, '"2026-12-10T03:00:00"', {"OCTO_FEATHER_NOW": NOW})
     why = f"GET {host}/v1/models: [Errno 111] Connection refused"
     assert usage == OFF_CARRIED.format(why=why, budget=kit_budget(s)), usage
-    # Bare, so no TOML: usage_reserve and lane_limit unread too (0.1, 7), the carried course under
+    # Bare, so no TOML: usage_reserve and lane_limit unread too (0.1, 10), the carried course under
     # the line, each source naming the file unreadable.
     unread = unset(s, "{budget} unreadable")
     usage = past_brake(
@@ -1443,7 +1444,7 @@ def settings_file(s: Scratch) -> None:
     mine = f"box file {f}"
     assert out[:2] == [
         f"setting changed: usage_reserve 0.1 -> 0.2 ({mine}), logged in {log}",
-        f"setting changed: lane_limit 7 -> 12 ({mine}), logged in {log}",
+        f"setting changed: lane_limit 10 -> 12 ({mine}), logged in {log}",
     ], out
     assert out[2] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from {mine})", out
     usage = SETTINGS_USAGE.format(host="{host}", line="80%", keep="20%", source=mine)
@@ -1460,7 +1461,7 @@ def settings_logged(s: Scratch) -> None:
     log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
     closed(s)
     first = s.run(lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR).out.split("\n")
-    assert first[0] == f"setting changed: lane_limit 7 -> 12 (box file {f}), logged in {log}"
+    assert first[0] == f"setting changed: lane_limit 10 -> 12 (box file {f}), logged in {log}"
     assert first[1] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from box file {f})"
     assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", first[-1]), first
     show(f"first start: {first[0]}")
@@ -1473,7 +1474,7 @@ def settings_logged(s: Scratch) -> None:
     assert f"lane gh{TAPE_ISSUE} exists: " in r.err, r.err
     show(f"second start, the same file: no change said, then {r.err.strip()}")
     got = settings_lines(s)
-    want = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 7, "file": str(f)}
+    want = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 10, "file": str(f)}
     assert got == [want], got
     show(f"after two starts the director log holds one setting line: {got}")
 
@@ -1528,7 +1529,7 @@ def settings_bad(s: Scratch) -> None:
             'lane_limit = "ten"\n',
             (
                 f"refused (settings): {f}: lane_limit 'ten' is no count (a whole number, 0 or"
-                f" more); nothing made: set it as lane_limit = 7, {fix}"
+                f" more); nothing made: set it as lane_limit = 10, {fix}"
             ),
         ),
         ("lane_limit = -1\n", f"{f}: lane_limit '-1' is no count"),
@@ -1593,7 +1594,7 @@ def help_(s: Scratch) -> None:
         "`refused (usage,",
         "OCTO_FEATHER_NOW (an ISO time",
         "the override is ignored",
-        "lane_limit (the box's settings, above; 7 when unset)",
+        "lane_limit (the box's settings, above; 10 when unset)",
         "`room: <n> of <limit> lanes working, <p> parked (lane_limit from <source>)`",
         "the latest parked line for its supervisor",
         "`refused (room): ",

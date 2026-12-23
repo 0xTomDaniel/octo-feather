@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import difflib
 import fcntl
+import functools
 import glob
 import hashlib
 import html.parser
@@ -7978,9 +7979,21 @@ def lane_unset(kit: Path) -> str:
     return f"kit default (#lanes-start; none in {kit / 'gate-budget.toml'})"
 
 
+@functools.cache
+def lane_default() -> int:
+    """The default lane limit as its owner (issue-lifecycle #lanes-start) reaches a user: `octo-feather-lane start
+    --help` through the run's entry, its `else the spec's (usage_reserve R, lane_limit N` clause; never restated here."""
+    code, out = output([load_state().kit, "octo-feather-lane", "start", "--help"], env=case_env())
+    m = re.search(r"else the spec's \(usage_reserve \S+,\s+lane_limit (\d+)", out)
+    if code != 0 or m is None:
+        why = f"octo-feather-lane start --help (exit {code}) names no default lane_limit: {out[:200]!r}"
+        raise RuntimeError(why)
+    return int(m.group(1))
+
+
 def lane_room(kit: Path, n: int, parked: int = 0) -> str:
-    """The room line: N of 7 lanes working, PARKED parked, lane_limit unset (lane_unset)."""
-    return f"room: {n} of 7 lanes working, {parked} parked (lane_limit from {lane_unset(kit)})"
+    """The room line: N of the default (lane_default) lanes working, PARKED parked, lane_limit unset (lane_unset)."""
+    return f"room: {n} of {lane_default()} lanes working, {parked} parked (lane_limit from {lane_unset(kit)})"
 
 
 def lane_route(sc: Path, host: str) -> None:
@@ -8082,8 +8095,9 @@ def lane_start_unknown(f: Feature, w: CommsWorld, store: Path, checkout: str, br
 def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief: str) -> None:
     """issue-lifecycle#acceptance-lane-start-room: lanes gh905, gh906, gh907 and gh909 working in the director's session
     (verify), one record in the top state dir (gh920, resumed: its log's supervisor parked line names an older pane than
-    its record) and two in session s2's make seven working, the lane limit (lane_limit, none in the kit install's
-    gate-budget.toml after the usage case, so 7), seven parked lanes besides (lane_parked): a start of 910 is refused on
+    its record), the top's gh940 on to fill the limit, and two in session s2's make the lane limit's worth working
+    (lane_limit, none in the kit install's gate-budget.toml after the usage case, so the default: lane_default), seven
+    parked lanes besides (lane_parked): a start of 910 is refused on
     the room, though the usage would refuse too, naming the working count, the limit, the file, each working lane, the
     parked count and the fix; the route the replaying provider logging each request: none; no ticket read, nothing
     made."""
@@ -8092,6 +8106,10 @@ def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief
     (top / "lanes" / "gh920.toml").write_text('supervisor = "w9:p1"\n')
     old = {"at": "2026-12-01T00:00:00Z", "kind": "parked", "pane": "w9:p0", "name": "gh920", "role": "supervisor"}
     (top / "lanes" / "gh920.handoffs.jsonl").write_text(json.dumps(old) + "\n")
+    limit = lane_default()
+    fill = [f"gh{940 + i}" for i in range(limit - 7)]  # beyond verify's four, gh920 and s2's two
+    for k in fill:
+        (top / "lanes" / f"{k}.toml").write_text('supervisor = "w9:p3"\n')
     (top / "sessions" / "s2" / "lanes").mkdir(parents=True)
     for k in ("gh921", "gh922"):
         (top / "sessions" / "s2" / "lanes" / f"{k}.toml").write_text('supervisor = "w9:p2"\n')
@@ -8103,7 +8121,8 @@ def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief
     try:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
         lane_route(w.sc, host)
-        say(f"seven working lanes (verify's gh905 gh906 gh907 gh909, the top's gh920 resumed, s2's gh921 gh922), seven parked"
+        say(f"{limit} working lanes (verify's gh905 gh906 gh907 gh909, the top's gh920 resumed and {' '.join(fill)},"
+            f" s2's gh921 gh922), seven parked"
             f" (the top's gh930 to gh935, s2's gh936); brake route {host}, logging requests")
         f.run("room", "sh", "-c", LANE_START, "sh", checkout, "910", LANE_TITLE, "a scratch proof", brief)
     finally:
@@ -8116,17 +8135,18 @@ def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief
     made += [x for x in (store / "log").read_text()[len(gh):].splitlines() if not x.startswith("repo view")]
     made += [f"provider asked: {asked.read_text()}"] if asked.exists() else []
     f.obs("room", "made", "\n".join(made))
-    keys = ("gh920, gh921 (session s2), gh922 (session s2), gh905 (session verify), gh906 (session verify), gh907 (session verify),"
-            " gh909 (session verify)")
+    keys = ", ".join(["gh920", *fill, "gh921 (session s2)", "gh922 (session s2)", "gh905 (session verify)",
+                      "gh906 (session verify)", "gh907 (session verify)", "gh909 (session verify)"])
     f.check("room", lambda c: c.code == 1 and c.out == "" and (
-        f"refused (room): 7 of 7 lanes working (lane_limit 7 from {lane_unset(budget.parent)}): {keys}; 7 parked, not counted;"
+        f"refused (room): {limit} of {limit} lanes working (lane_limit {limit} from {lane_unset(budget.parent)}): {keys};"
+        " 7 parked, not counted;"
         " nothing made: archive a lane"
         f" (octo-feather-lane archive NAME) or raise lane_limit in {LANE_BOX.format(sc=w.sc)}, then rerun") in c.err
         and c.o["made"] == "")
 
 
 def lane_parked(top: Path) -> None:
-    """Seven parked lanes under the state dir TOP (the limit's worth): gh930 to gh935 in its lanes/, each its supervisor's
+    """Seven parked lanes under the state dir TOP: gh930 to gh935 in its lanes/, each its supervisor's
     parked line (role supervisor, named for the lane) naming its record's pane, and gh936 in session s2's, its line with no
     name; each log a worker's parked line besides (`octo-feather-lane --help`, start)."""
     for i in range(7):
@@ -8139,12 +8159,13 @@ def lane_parked(top: Path) -> None:
 
 
 def lane_start_parked(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
-    """issue-lifecycle#acceptance-lane-start-parked: after the room case, its three top and s2 working records archived
-    away (gh920, gh921, gh922), so four working and the seven parked (the limit's worth); the kit install's
+    """issue-lifecycle#acceptance-lane-start-parked: after the room case, its top and s2 working records archived
+    away (gh920, gh940 on, gh921, gh922), so four working and the seven parked; the kit install's
     gate-budget.toml emptied (usage_reserve 0.1), the route replaying the recording: `start 912` starts, its room line
     counting four working and seven parked, then the usage line (CLEAR, under 90%)."""
     top = w.sc / "home" / ".local" / "state" / "octo-feather"
-    (top / "lanes" / "gh920.toml").unlink()
+    for k in ("gh920", *(f"gh{940 + i}" for i in range(lane_default() - 7))):
+        (top / "lanes" / f"{k}.toml").unlink()
     for k in ("gh921", "gh922"):
         (top / "sessions" / "s2" / "lanes" / f"{k}.toml").unlink()
     issue = json.loads((store / "issue" / "905.json").read_text()) | {"number": 912, "title": "Beside parked lanes",
@@ -8156,7 +8177,7 @@ def lane_start_parked(f: Feature, w: CommsWorld, store: Path, checkout: Path, ki
     try:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
         lane_route(w.sc, host)
-        say(f"gh920, gh921, gh922 removed (four working, seven parked); {kit / 'gate-budget.toml'} empty; brake route {host}")
+        say(f"gh920, gh940 on, gh921, gh922 removed (four working, seven parked); {kit / 'gate-budget.toml'} empty; brake route {host}")
         f.run("parked", "sh", "-c", LANE_START, "sh", str(checkout), "912", "Beside parked lanes", "a scratch proof",
               str(w.sc / "brief.md"))
     finally:
@@ -8423,7 +8444,7 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     f.obs("settings-bad", "made", made("gh913"))
     f.check("settings-bad", lambda c: c.code == 1 and c.out == "" and (
         f"refused (settings): {box}: lane_limit 'ten' is no count (a whole number, 0 or more); nothing made: set it as"
-        f" lane_limit = 7, or remove it for the kit default, then rerun (the settings, their defaults and meanings:"
+        f" lane_limit = {lane_default()}, or remove it for the kit default, then rerun (the settings, their defaults and meanings:"
         f" {kit / 'box.template.toml'})") in c.err and c.err.count("\n") == 1 and c.o["made"] == "")
 
     shutil.copy(Path(f.s.repo) / "gate-budget.toml", budget)
