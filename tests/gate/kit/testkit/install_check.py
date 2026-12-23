@@ -17,7 +17,9 @@ unshare (refused while userns-off exists), ffmpeg, rg. Real: mise, uv, just, git
 installs the caller's (MISE_DATA_DIR, UV_PYTHON_INSTALL_DIR, UV_CACHE_DIR, the gh line's locked
 jsonschema, kept while HOME is a fresh dir; nothing is installed). The state folder with its
 lanes/, the commit identity, and the live kit install (a clone of a bare origin, on main) are made
-fresh.
+fresh. The owner's login shell (the user's passwd shell, run -il by the recipe) reads the scratch
+HOME: its ~/.profile puts ~/.local/bin on PATH, where octo-feather-inbox links to the kit
+install's (owner_link, README's box setup).
 
 PATH (#422 item 10): `hide` drops only the named programs, each PATH dir holding one mirrored minus
 them (links to the rest), never dropped, so the tools sharing its dir stay. `clean` is the caller's
@@ -137,8 +139,9 @@ class Box:
         self.git("init", "-q", "--bare", str(t / "kit-origin.git"))
         self.git("clone", "-q", str(t / "kit-origin.git"), str(t / "kitinst"))
         self.kitinst = t / "kitinst"
-        self.git("-C", str(self.kitinst), "commit", "-q", "--allow-empty", "-m", "one")
+        self.kit_inbox()
         self.git("-C", str(self.kitinst), "push", "-q", "origin", "main")
+        self.owner_link(self.kitinst)
         # mise's own just, linked: its dir on the recipe's PATH (never one holding a linear), the
         # link resolving to mise's install, so install-check's PATH rule holds.
         (self.bin / "just").symlink_to(asked("mise", "which", "just"))
@@ -159,6 +162,25 @@ class Box:
             self.git("init", "-q", str(d))
         (self.lin_target / "sub").mkdir()
         shutil.copy(FIXTURES / "install-check/linear/.octo-feather.toml", self.lin_target)
+
+    def kit_inbox(self) -> None:
+        """The kit install's first commit: its octo-feather-inbox the kit's own, a tracked link, so
+        every worktree of it holds it."""
+        (self.kitinst / "scripts").mkdir()
+        (self.kitinst / "scripts/octo-feather-inbox").symlink_to(
+            ROOT / "scripts/octo-feather-inbox"
+        )
+        self.git("-C", str(self.kitinst), "add", "scripts")
+        self.git("-C", str(self.kitinst), "commit", "-q", "-m", "one")
+
+    def owner_link(self, kit: Path) -> None:
+        """The owner's ~/.local/bin/octo-feather-inbox, README's link, to KIT's, that dir on his
+        login shell's PATH as Debian's ~/.profile puts it."""
+        (self.s.home / ".profile").write_text('PATH="$HOME/.local/bin:$PATH"\n')
+        link = self.s.home / ".local/bin/octo-feather-inbox"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(kit / "scripts/octo-feather-inbox")
 
     def git(self, *args: str) -> None:
         """git ARGS with the scratch identity and main as the first branch."""

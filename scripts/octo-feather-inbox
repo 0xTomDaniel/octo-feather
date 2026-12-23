@@ -35,7 +35,10 @@ usage:
 The owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can
 answer is an ask, raised by the kit command that makes it, and the owner's answer goes straight
 to whoever waits. It reads and writes only the factory's own records (what they are:
-scripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>.
+scripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>. A usage
+slip (a command or its arguments matching no form above) prints one line naming it and the right
+form, exit 64. The owner runs it from his own login shell: box setup links it into ~/.local/bin
+(README, Bootstrap a box), and `just install-check` proves that shell finds it.
 
 list: each open ask on one line, approvals above questions above notices, then the one blocking
 more lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,
@@ -149,6 +152,26 @@ it waits, that line in place of how to answer it. Exit 0; 1 refused, nothing rec
 """
 
 
+# Each verb's right form, the one line a usage slip prints after naming it (issue 1837: never the
+# whole help).
+FORMS = {
+    "list": "octo-feather-inbox list",
+    "show": "octo-feather-inbox show ID",
+    "dismiss": "octo-feather-inbox dismiss ID",
+    "raise": "octo-feather-inbox raise question LANE TITLE, or raise review LANE LINK TITLE, each "
+    "[--why TEXT]... [--evidence LINK]...",
+    "answer": "octo-feather-inbox answer ID --words TEXT|-, answer ID CHOICE, or answer ID "
+    "more-info [--words TEXT|-]",
+    "explain": "octo-feather-inbox explain ID TEXT|-",
+    "read": "octo-feather-inbox read ID ANSWER",
+    "reply": "octo-feather-inbox reply ID TEXT|-",
+}
+
+
+class UsageError(Exception):
+    """A usage slip, the message naming it: one line with the verb's right form, exit 64."""
+
+
 def out(*parts: object, file: TextIO = sys.stdout, end: str = "\n") -> None:
     file.write(" ".join(str(p) for p in parts) + end)
 
@@ -245,7 +268,7 @@ def opts(args: list[str], flag: str) -> tuple[list[str], list[str]]:
             v = next(it, None)
             if v is None:
                 msg = f"{flag} needs a value"
-                raise Refuse(msg)
+                raise UsageError(msg)
             got.append(v)
         else:
             rest.append(x)
@@ -260,11 +283,8 @@ def cmd_raise(args: list[str]) -> int:
     elif args[:1] == ["question"] and len(args) == 3 and args[2].strip():  # noqa: PLR2004
         r = inbox.raise_question(args[1], args[2], why, evidence)
     else:
-        msg = (
-            "usage: octo-feather-inbox raise question LANE TITLE | review LANE LINK TITLE "
-            "[--why TEXT]... [--evidence L]..."
-        )
-        raise Refuse(msg)
+        msg = f"no question LANE TITLE nor review LANE LINK TITLE in: {' '.join(args) or 'nothing'}"
+        raise UsageError(msg)
     where = "is in" if r.new else "is already in"
     a = r.ask
     out(f"inbox: {a.gate} {a.id} {where} the owner's inbox; who waits: {who(a)} ({r.pane})")
@@ -288,6 +308,13 @@ def reached(r: inbox.Answered) -> None:
         out(f"lane {lane}'s supervisor not reached: {r.not_reached}")
 
 
+def answer_slip(args: list[str], words: list[str]) -> str:
+    """What is wrong with answer ARGS (--words WORDS aside) that matched no form."""
+    if len(words) > 1:
+        return "--words given more than once"
+    return f"no answer to {args[0]} given" if args else "an ID and one answer needed"
+
+
 def cmd_answer(args: list[str]) -> int:
     args, words = opts(args, "--words")
     if len(args) > 1 and " ".join(args[1:]).replace("-", " ") == "more info" and len(words) < 2:  # noqa: PLR2004
@@ -308,9 +335,7 @@ def cmd_answer(args: list[str]) -> int:
             out(f"director NOT told: {r.director}")
         return 0
     if len(args) != 1 or len(words) != 1:
-        msg = "usage: octo-feather-inbox answer ID --words TEXT|-, answer ID CHOICE, or answer ID "
-        msg += "more-info [--words TEXT|-]"
-        raise Refuse(msg)
+        raise UsageError(answer_slip(args, words))
     text = sys.stdin.read() if words[0] == "-" else words[0]
     if not text.strip():
         msg = f"the owner's words needed: --words TEXT, or - and them on stdin; {args[0]} as it was"
@@ -338,8 +363,9 @@ def cmd_answer(args: list[str]) -> int:
 def cmd_says(verb: str, args: list[str]) -> int:
     """The waiting supervisor's explain ID TEXT|-, reply ID TEXT|- or read ID ANSWER."""
     if len(args) < 2 or (verb != "read" and len(args) != 2):  # noqa: PLR2004
-        msg = f"usage: octo-feather-inbox {verb} ID {'ANSWER' if verb == 'read' else 'TEXT|-'}"
-        raise Refuse(msg)
+        what = "ANSWER" if verb == "read" else "TEXT|- (quote words with spaces)"
+        msg = f"takes an ID and {what}, got {len(args)} argument{'' if len(args) == 1 else 's'}"
+        raise UsageError(msg)
     if verb == "read":
         r = inbox.read(args[0], " ".join(args[1:]))
         how = r.ask.answer.get("answer")
@@ -363,19 +389,41 @@ def cmd_dismiss(aid: str) -> int:
     return 0
 
 
+def cmd_plain(verb: str, args: list[str]) -> int:
+    """list, show ID or dismiss ID; any other arguments a usage slip."""
+    if verb == "list" and not args:
+        return cmd_list()
+    if verb != "list" and len(args) == 1:
+        return (cmd_show if verb == "show" else cmd_dismiss)(args[0])
+    raise UsageError(slip(verb, args))
+
+
+def slip(verb: str, args: list[str]) -> str:
+    """What is wrong with VERB ARGS that matched no form, the verbs list, show and dismiss."""
+    if verb == "list":
+        return f"takes no arguments, got: {' '.join(args)}"
+    if not args:
+        return "takes one ask ID, got none"
+    said = f"takes one ask ID, got {len(args)} arguments: {' '.join(args)}"
+    if verb == "show":  # the slip seen (issue 1837): an answer typed after show
+        said += f"; to answer it: octo-feather-inbox answer {' '.join(args)}"
+    return said
+
+
 def main(argv: list[str]) -> int:  # noqa: PLR0911 (one return per verb)
     verb, args = (argv[0], argv[1:]) if argv else ("", [])
     try:
-        if verb == "list" and not args:
-            return cmd_list()
-        if verb in ("show", "dismiss") and len(args) == 1:
-            return (cmd_show if verb == "show" else cmd_dismiss)(args[0])
+        if verb in ("list", "show", "dismiss"):
+            return cmd_plain(verb, args)
         if verb == "raise":
             return cmd_raise(args)
         if verb == "answer":
             return cmd_answer(args)
         if verb in ("explain", "read", "reply"):
             return cmd_says(verb, args)
+    except UsageError as e:
+        out(f"octo-feather-inbox {verb}: {e}; usage: {FORMS[verb]}", file=sys.stderr)
+        return 64
     except Refuse as e:
         out(f"octo-feather-inbox {verb}: {e}", file=sys.stderr)
         return 1
@@ -383,8 +431,17 @@ def main(argv: list[str]) -> int:  # noqa: PLR0911 (one return per verb)
         for aid, why in inbox.TOLD.items():
             if why:
                 out(f"inbox: director NOT told of ask {aid}: {why}", file=sys.stderr)
-    out(HELP, end="", file=sys.stdout if verb in ("-h", "--help") else sys.stderr)
-    return 0 if verb in ("-h", "--help") else 64
+    if verb in ("-h", "--help"):
+        out(HELP, end="")
+        return 0
+    what = f"no command {verb}" if verb else "a command needed"
+    out(
+        f"octo-feather-inbox: {what}; usage: octo-feather-inbox list, show ID, answer ID ..., "
+        "dismiss ID, raise ..., explain, read or reply ID ... (each form: octo-feather-inbox "
+        "--help)",
+        file=sys.stderr,
+    )
+    return 64
 
 
 if __name__ == "__main__":
