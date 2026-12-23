@@ -489,6 +489,85 @@ def qc_stale_model(s: Scratch) -> None:
     assert re.search(row_line, shown, re.MULTILINE), shown
 
 
+# The launcher world (quality#acceptance-qc-eval-verdict, its launcher clause: spec quality
+# #qc-fallback; seam on #1867): a launcher at the target's boundary answering --launch-set as
+# PI_ROLE does, and --json and --print-env in pi-role's forms (scripts/pi-role --help), each
+# naming its kit root, its --json the role file's model. {extra} adds to its --json args, {more}
+# a line to its script.
+LAUNCHER = r"""#!/bin/sh
+top=$(cd "$(dirname "$0")/.." && pwd -P)
+model=$(sed -n 's/^model: //p' "$2")
+{more}case $1 in
+--launch-set) printf '{{"files": {{"%s": "", "%s/scripts/pi-role": "", '\
+'"%s/extensions/e.ts": ""}}}}\n' \
+  "$2" "$top" "$top";;
+--json) printf '{{"args": ["--model", "%s", "--extension", "%s/extensions/e.ts"{extra}], '\
+'"path": "%s/bin:/usr/bin"}}\n' "$model" "$top" "$top";;
+--print-env) printf 'GIT_CONFIG_VALUE_0=%s/scripts/merge %%O\n' "$top";;
+*) exit 64;;
+esac
+"""
+
+
+def launcher(extra: str = "", more: str = "") -> tuple[tuple[str, str], ...]:
+    """The launcher, EXTRA added to its --json args, MORE a line of its script."""
+    return (("scripts/pi-role", LAUNCHER.format(extra=extra, more=more)),)
+
+
+def verdict_launcher(s: Scratch) -> None:
+    """--verdict in the judged repo on runs stored at a kit whose launcher answers: a head editing
+    only the launcher, its launch for the role the same, fresh, exit 0; one whose launch adds an
+    extension, INSUFFICIENT, exit 77, naming the launcher; a head moving the role file's model line
+    beside a launcher edit, stale by model, never the launcher; runs stored at a kit whose launcher
+    cannot answer (--print-env refused), at a head where it can, INSUFFICIENT naming the
+    launcher."""
+    r = target(s, {**FILES, **dict(role()), **dict(launcher())}, exe=("scripts/pi-role",))
+    sha = s.git(r, "rev-parse", "HEAD~1")
+    store(s, sha, model=OLD)
+    s.env["OCTO_FEATHER_QA_DIR"] = str(s.root / "qa")
+    s.env |= tool_homes()
+    h1 = s.git(r, "rev-parse", "HEAD")
+    edit = "# the launcher, reworded\n"
+    change(s, r, h1, launcher(more=edit))
+    h2 = s.git(r, "rev-parse", "HEAD")[:12]
+    lines, _, js = said(s, r, PIN, want=0)
+    assert lines == [
+        f"PASS s1/c1: stored PASS, run {RUN}, kit {sha[:12]}, runs 2/2 passed; fresh at HEAD {h2}"
+    ], lines
+    assert (js[0]["stale"], js[0]["insufficient"]) == ([], []), js
+    change(s, r, h1, launcher(extra=', "--extension", "f.ts"'))
+    lines, err, js = said(s, r, PIN, want=INSUFFICIENT)
+    assert lines[0].startswith(f"INSUFFICIENT s1/c1: stored PASS, run {RUN}"), lines
+    assert "scripts/pi-role changed" in lines[0], lines
+    assert "f.ts" in lines[0], lines
+    assert "scripts/pi-role changed" in err, err
+    stale = cast("list[dict[str, object]]", js[0]["stale"])
+    assert [x["path"] for x in stale] == ["scripts/pi-role"], js
+    change(s, r, h1, (*role(model=NEW), *launcher(more=edit)))
+    h3 = s.git(r, "rev-parse", "HEAD")[:12]
+    lines, _, js = said(s, r, PIN, want=0)
+    assert lines == [
+        (
+            f"PASS s1/c1: stored PASS, run {RUN}, kit {sha[:12]}, runs 2/2 passed; fresh at HEAD "
+            f"{h3}; stale by model: ran {OLD}, agents/worker.md at HEAD {h3} names {NEW}"
+        )
+    ], lines
+    assert js[0]["stale"] == [], js
+    # the runs' kit: a launcher refusing --print-env; the head's answers
+    s.git(r, "reset", "-q", "--hard", h1)
+    change(s, r, h1, launcher(more='[ "$1" = --print-env ] && exit 2\n'))
+    old = s.git(r, "rev-parse", "HEAD")
+    (r / "scripts/pi-role").write_text(LAUNCHER.format(extra="", more=edit))
+    s.git(r, "commit", "-qam", "the launcher answers --print-env")
+    shutil.rmtree(s.root / "qa")
+    store(s, old, model=OLD)
+    lines, err, js = said(s, r, PIN, want=INSUFFICIENT)
+    assert lines[0].startswith(f"INSUFFICIENT s1/c1: stored PASS, run {RUN}"), lines
+    assert "scripts/pi-role changed" in lines[0], lines
+    assert f"at kit {old[:12]}" in lines[0], lines
+    assert "scripts/pi-role changed" in err, err
+
+
 if __name__ == "__main__":
     main(
         same_verdict,
@@ -499,4 +578,5 @@ if __name__ == "__main__":
         verdict_overlay,
         verdict_stale_model,
         qc_stale_model,
+        verdict_launcher,
     )
