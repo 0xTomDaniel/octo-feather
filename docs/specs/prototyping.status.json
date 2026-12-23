@@ -34,8 +34,14 @@
       ]
     },
     "acceptance-spec-pr-artifacts": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1475,
+      "record": "20261223T121045Z-a74e4408",
+      "commit": "f04d7adad243cd02c36d3f2ff98376a2fc4247aa",
+      "tests": [
+        "tests/gate/kit/owner_field.py",
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-merge-mode": {
       "status": "built",
@@ -103,8 +109,8 @@
     "acceptance-disposable-findings": {
       "status": "built",
       "pr": 1447,
-      "record": "20261223T113721Z-c9e249a9",
-      "commit": "66ef723888da81c5ce8f086c9055bb6e5a7033bb",
+      "record": "20261223T121645Z-20a52e08",
+      "commit": "f04d7adad243cd02c36d3f2ff98376a2fc4247aa",
       "tests": []
     },
     "acceptance-disposable-outside": {
@@ -117,8 +123,13 @@
       ]
     },
     "acceptance-findings-in-spec": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261223T121046Z-04d40a1b",
+      "commit": "f04d7adad243cd02c36d3f2ff98376a2fc4247aa",
+      "tests": [
+        "tests/qa-ran-prototype.sh"
+      ]
     },
     "acceptance-disposable-no-promotion": {
       "status": "built",
@@ -141,15 +152,15 @@
     "acceptance-shaper-discovery": {
       "status": "built",
       "pr": 1447,
-      "record": "20261223T113723Z-3c3563fd",
-      "commit": "66ef723888da81c5ce8f086c9055bb6e5a7033bb",
+      "record": "20261223T121646Z-87aaba9e",
+      "commit": "f04d7adad243cd02c36d3f2ff98376a2fc4247aa",
       "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
       "pr": 1447,
-      "record": "20261223T113724Z-c4f1caea",
-      "commit": "66ef723888da81c5ce8f086c9055bb6e5a7033bb",
+      "record": "20261223T121648Z-05dee454",
+      "commit": "f04d7adad243cd02c36d3f2ff98376a2fc4247aa",
       "tests": []
     },
     "acceptance-build-context": {
