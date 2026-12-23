@@ -25,6 +25,7 @@ from slot import (
     self_handed,
     two_sessions,
     unused_alone,
+    unused_running,
     user_mise_gate,
 )
 
@@ -75,9 +76,12 @@ def test_passed_over(case: Case) -> None:
     case(passed_over)
 
 
-@pytest.mark.e2e
 def test_unused_alone(case: Case) -> None:
     case(unused_alone)
+
+
+def test_unused_running(case: Case) -> None:
+    case(unused_running)
 
 
 @pytest.mark.e2e

@@ -24,6 +24,7 @@ import re
 import resource
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -487,13 +488,17 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
     env: Mapping[str, str] | None = None,
     prog: str = "stat",
     when: str = '[ "$1" = -f ]',
+    kill: bool = False,
 ) -> Ran:
     """CMD, a qc sandbox run (killed after 240 s), run in CWD with S's env and ENV, held where the
     sandbox's proof runs `stat -f` (after setup, its masks up, before its repo and skill checks):
     stat, first on S's PATH as a stand-in for the system's, holds on a FIFO handshake (event order,
     no timing); CHANGE runs there, then the run goes on. Its exit, stdout and stderr, each its own
     stream. Another hold point: PROG held instead, on its first call where WHEN, a shell test of
-    its arguments, is true. The kit tests' one such handshake: hold there, never a copy."""
+    its arguments, is true. With KILL, the run is killed there after CHANGE instead of let go:
+    its whole process group sent SIGKILL (timeout's own group, every process the run started in
+    it), as a caller's timeout kills a command, its exit then -9. The kit tests' one such
+    handshake: hold there, never a copy."""
     real = shutil.which(prog, path="/usr/bin:/bin")
     assert real is not None, f"no {prog} in /usr/bin or /bin to stand in front of"
     hold, go, stub = s.bin / "qc-held", s.bin / "qc-go", s.bin / prog
@@ -525,6 +530,10 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
         assert held, f"the run was never held at its {prog}: {p.communicate()}"
         change()
         hold.unlink()
+        if kill:
+            os.killpg(p.pid, signal.SIGKILL)  # timeout leads a process group of its own
+            out, err = p.communicate()
+            return Ran(p.returncode, out, err)
         os.close(os.open(go, os.O_WRONLY))  # held until the stub opens it to read
         out, err = p.communicate()
     finally:
