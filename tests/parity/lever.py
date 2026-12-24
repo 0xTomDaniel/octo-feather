@@ -246,11 +246,8 @@ REPAIRS = (
 
 
 def repairs(files: dict[str, bytes]) -> list[tuple[str, Repair]]:
-    """Each restored file (FILES, as at old_at) and listed repair whose old bytes it holds, a
-    line printed for each (--help, Repairs)."""
-    fixes = [(p, r) for p, body in sorted(files.items()) for r in REPAIRS if r.old in body]
-    sys.stdout.writelines(r.show(p) + "\n" for p, r in fixes)
-    return fixes
+    """Each restored file (FILES, by path) and listed repair whose old bytes it holds."""
+    return [(p, r) for p, body in sorted(files.items()) for r in REPAIRS if r.old in body]
 
 
 class RefusedError(Exception):
@@ -550,10 +547,10 @@ def check_ran(how: dict[str, str], trace: Trace | None, cov: set[str]) -> list[s
     return missing
 
 
-def restore(k: Path, old_at: str, paths: list[str], fixes: list[tuple[str, Repair]]) -> None:
+def restore(k: Path, old_at: str, paths: list[str]) -> None:
     """PATHS checked out of OLD_AT into the copy K by git (mode and links as git holds them), then
     each checked on disk against OLD_AT's tree; refused where one is not as git holds it; then
-    each of FIXES applied to its file (--help, Repairs)."""
+    each regular file repaired by REPAIRS (--help, Repairs)."""
     co = subprocess.run(
         ["git", "--literal-pathspecs", "checkout", old_at, "--", *paths],  # noqa: S607
         cwd=k,
@@ -575,9 +572,10 @@ def restore(k: Path, old_at: str, paths: list[str], fixes: list[tuple[str, Repai
         if not held:
             got = stat.filemode(st.st_mode) if st else "nothing"
             refuse(f"{p} is mode {mode} at {old_at}, restored as {got}: git cannot reproduce it")
-    for p, r in fixes:
-        f = k / p
-        f.write_bytes(f.read_bytes().replace(r.old, r.new))
+        if reg and (fixes := repairs({p: (body := f.read_bytes())})):
+            for _, r in fixes:
+                body = body.replace(r.old, r.new)
+            f.write_bytes(body)
 
 
 def settle(k: Path) -> None:
@@ -624,7 +622,6 @@ class Lever:
     logs: Path
     case: dict[str, str]
     files: dict[str, bytes]
-    fixes: list[tuple[str, Repair]]
 
     def run_old(self, name: str, how: dict[str, str] | None) -> int:
         """The old test with FILES restored by git (restore(); committed, settle(): the coverage
@@ -632,7 +629,7 @@ class Lever:
         with HOW (the clean run), traced and measured, and refused unless it ran every file HOW
         names."""
         k, logs, files, old = self.k, self.logs, self.files, self.case["old"]
-        restore(k, self.case["old_at"], sorted(files), self.fixes)
+        restore(k, self.case["old_at"], sorted(files))
         settle(k)
         log = logs / f"{name}.old.log"
         cmd = ["just", "test", "-x", "-rA", gate_id(old)]
@@ -704,7 +701,7 @@ class Lever:
         k, case, out = self.k, self.case, list[str]()
         for side, test in (("old", gate_id(case["old"])), ("new", case["new"])):
             if side == "old":
-                restore(k, case["old_at"], sorted(self.files), self.fixes)
+                restore(k, case["old_at"], sorted(self.files))
             log = self.logs / f"collect.{side}.log"
             with tempfile.TemporaryDirectory(prefix="lever-items-") as w:
                 listed = Path(w) / "items.json"
@@ -825,7 +822,8 @@ def main() -> int:
             for b in unrestored(old, old_at, files, k):  # a hint only: the run's facts decide
                 sys.stdout.write(f"lever: note: {old} names {b}, and needs omits it\n")
             sys.stdout.write(f"restored from {old_at}: {' '.join(sorted(files))}\n")
-            lever = Lever(k, logs, case, files, repairs(files))
+            sys.stdout.writelines(r.show(p) + "\n" for p, r in repairs(files))
+            lever = Lever(k, logs, case, files)
             if background and "e2e_family" not in case and (e2e := lever.e2e()):
                 sys.stdout.write(
                     f"lever: e2e family not proved beside a full gate: {args[0]}: "
