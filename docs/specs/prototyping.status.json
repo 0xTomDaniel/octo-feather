@@ -123,8 +123,13 @@
       ]
     },
     "acceptance-findings-in-spec": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261224T045728Z-aa9c9790",
+      "commit": "95cd50f3949e68467ec5eb62c4322e0f2944a5a6",
+      "tests": [
+        "tests/qa-ran-prototype.sh"
+      ]
     },
     "acceptance-disposable-no-promotion": {
       "status": "built",
