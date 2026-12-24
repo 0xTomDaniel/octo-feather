@@ -388,8 +388,8 @@
     "acceptance-qa-cases-checked": {
       "status": "built",
       "pr": 1575,
-      "record": "20261224T045731Z-79ab06ec",
-      "commit": "95cd50f3949e68467ec5eb62c4322e0f2944a5a6",
+      "record": "20261224T062129Z-1a01a5a8",
+      "commit": "c696567934e69a8708daec8a9c58c8b069a89996",
       "tests": [
         "tests/gate/kit/test_qa_cases_checked.py",
         "tests/qa-shape.sh"
