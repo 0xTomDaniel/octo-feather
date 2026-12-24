@@ -3,7 +3,7 @@
 # listing codemode (#175, roles#fm-tools), a role file not in ROLES (#829), an extension that is no file name in
 # extensions/ (roles#fm-extensions), a key pi-role does not honour (roles#acceptance-unknown-key), the code reviewer
 # in the implementer's model family (roles#acceptance-family-guard), a skill the kit does not hold
-# (roles#acceptance-unresolved-skill), a model outside the allowed list (roles#acceptance-unknown-model); these four
+# (roles#acceptance-unresolved-skill), a model not named vendor/id (roles#acceptance-unknown-model); these four
 # through the gate's own check-roles recipe (the kit's justfile; `just check` failing on them: tests/gate-faults.sh). Moved out of
 # tests/pi-role.sh (#1323: each item under the per-test CPU budget). Run by `just check`.
 set -euo pipefail
@@ -12,7 +12,7 @@ t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 git init -q "$t/gh1"   # the target pi-role launches from, as in tests/pi-role.sh
 # #175 (roles#fm-tools).
 # A fixture kit: the real scripts and skills, a director whose tools list codemode; the role overlay schema, which holds
-# check-roles' allowed models and thinking levels.
+# check-roles' model form and thinking levels.
 mkdir -p "$t/kit/scripts" "$t/kit/.agents" "$t/kit/schemas"
 cp "$kit/schemas/role-overlay.schema.json" "$t/kit/schemas/"
 cp "$kit/scripts/check-roles" "$kit/scripts/pi-role" "$kit/scripts/box_config.py" "$kit/scripts/kit_env.py" "$kit/scripts/correction_lanes.py" "$kit/scripts/handoff_log.py" "$kit/scripts/tracker_calls.py" "$t/kit/scripts/"; cp -r "$kit/agents" "$t/kit/"; cp "$kit/web-mcp.json" "$t/kit/"; cp -r "$kit/extensions" "$t/kit/"
@@ -57,6 +57,6 @@ fault code-reviewer 's|^model: .*|model: anthropic/claude-sonnet-5-5|' \
   "agents/code-reviewer.md: model family equals implementer's; the reviewer must use a different family"
 # roles#acceptance-unresolved-skill: a skill no folder under .agents/skills/ holds.
 fault reflector 's/^skills: .*/skills: reflect, no-such-skill/' 'agents/reflector.md: skill `no-such-skill` not found under .agents/skills/'
-# roles#acceptance-unknown-model: a model outside the allowed list.
-fault reflector 's|^model: .*|model: openai/gpt-0-unlisted|' 'agents/reflector.md: model `openai/gpt-0-unlisted` not in the allowed list'
-echo "check-roles: ok (#175 roles#fm-tools: a role listing codemode refused; #829 check-roles counts general-worker and refuses a stray role file; roles#fm-extensions: a missing or path extension refused by check-roles and pi-role; just check-roles refuses an unknown key, the reviewer in the implementer's family, an unresolved skill, an unlisted model)"
+# roles#acceptance-unknown-model: a model not named as a vendor and an id.
+fault reflector 's|^model: .*|model: gpt-0-unnamed|' 'agents/reflector.md: model `gpt-0-unnamed` is not named as a vendor and an id'
+echo "check-roles: ok (#175 roles#fm-tools: a role listing codemode refused; #829 check-roles counts general-worker and refuses a stray role file; roles#fm-extensions: a missing or path extension refused by check-roles and pi-role; just check-roles refuses an unknown key, the reviewer in the implementer's family, an unresolved skill, a model not named vendor/id)"
