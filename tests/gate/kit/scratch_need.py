@@ -25,7 +25,8 @@ gate line with a 4 MiB memory peak (a line with none passed over) makes `need ga
 it there (the median of 3, #1683), and two more of 4 MiB, a majority, make it 5.0 MB from the
 first of them, a code-reviewer's line aside; `need` with both or neither of KIND and --role is
 refused. Each `need` here exits 0, its start admitted now.
-sized (owner ruling 2026-12-18 #1810, #1815), over a stood-in kernel (scratch_admission.py kernel:
+sized (director's call 2026-12-18 (#1810), on the owner's question, #1815), over a stood-in kernel
+(scratch_admission.py kernel:
 800 MiB, no cgroup; the systemd stand-ins), so no live memory or scope is read: in a kit copy
 seeding [memory_need] gate-fast 5 MiB, with no peaks `need gate-fast --items 6` is that seed, named
 the kind's need; with gate-fast lines of sizes 6, 9, 200 and 300 items (memory peaks 4, 8, 16 and

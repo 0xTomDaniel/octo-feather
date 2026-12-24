@@ -1,0 +1,28 @@
+{
+ "tape": "lane-ci-wait-1847-newer-running.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "PR #1847 (lane gh1819, ticket #1844; #1817's order) after a push of its next code head to the ready PR, then gh pr ready --undo, close and reopen: on that head the synchronize run's real check running beside the reopened event's newer run, skipped (the reopened payload a draft: check.yml's draft guard): the reads octo-feather-lane ci-wait 1847 makes (tests/gate/kit/lane_ci_wait.py newer_skipped)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1847",
+   "--json",
+   "headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "run",
+   "list",
+   "--limit",
+   "100",
+   "--json",
+   "databaseId,status,conclusion,workflowName,url,headSha,event",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ]
+ ]
+}

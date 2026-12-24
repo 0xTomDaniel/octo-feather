@@ -54,7 +54,7 @@ grep -qxF "PATH=$t/bin:$g:/usr/bin:/bin" "$t/env.nomise" || { echo "pi-role test
 ro=read,grep,find,ls,bash,codemode; rw=read,grep,find,ls,bash,edit,write,codemode
 web=',mcp__parallel__*,mcp__exa__*;web'
 # roles#fm-extensions: a role's own extensions on top of every role's; only director and supervisor load results-on-wake.ts.
-every="resume-on-error.ts spend-ledger.ts skills-loaded.ts"
+every="resume-on-error.ts spend-ledger.ts skills-loaded.ts compaction-point.ts"
 # One launch per role, read by one python3 for both facts (the CPU budget, #1323): its tools;mcp and its extensions.
 roles=(director supervisor implementer code-reviewer corrector general-worker reflector shaper prototyper)
 for role in "${roles[@]}"; do (cd "$t/gh1" && "$kit/scripts/pi-role" --json "$kit/agents/$role.md" 2>/dev/null >"$t/json.$role"); done
