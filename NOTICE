@@ -45,7 +45,7 @@ were retired on 2026-10-19 and remain in git history; docs/specs/comms.spec.html
 docs/specs/issue-lifecycle.spec.html and docs/specs/roles.spec.html adapt contract text and
 keep anchor names from octo-lite's domains/octo-lite.spec.html.
 
-Copied unmodified from Spec Chat (0xTomDaniel/spec-chat@09d5286, the Skillfile
+Copied unmodified from Spec Chat (0xTomDaniel/spec-chat@f5e5b91, the Skillfile
 fetch-only `spec-chat` pin), licensed under the Apache License, Version 2.0, each
 declared by a Skillfile `#carry` line, written by `scripts/check-vendored --update
 spec-chat` and checked by `just check-vendored`: docs/specs/.viz/ (Spec Chat's
