@@ -687,8 +687,8 @@
     "acceptance-parity-pass-due": {
       "status": "built",
       "pr": 1400,
-      "record": "20261224T130618Z-24c63d6b",
-      "commit": "940274fad23dcf88dff6a6d911d2bfb141a14c14",
+      "record": "20261224T141943Z-39a64450",
+      "commit": "c34c82ce257d1515bccc18a16a4bc7d3e3aa297b",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py"
       ]
@@ -696,8 +696,8 @@
     "acceptance-parity-pass-capped": {
       "status": "built",
       "pr": 1366,
-      "record": "20261224T130618Z-7b83ade3",
-      "commit": "940274fad23dcf88dff6a6d911d2bfb141a14c14",
+      "record": "20261224T141943Z-9c818ee1",
+      "commit": "c34c82ce257d1515bccc18a16a4bc7d3e3aa297b",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py"
       ]
@@ -705,8 +705,8 @@
     "acceptance-parity-pass-told": {
       "status": "built",
       "pr": 1366,
-      "record": "20261224T130618Z-d1159373",
-      "commit": "940274fad23dcf88dff6a6d911d2bfb141a14c14",
+      "record": "20261224T141943Z-ed2cec64",
+      "commit": "c34c82ce257d1515bccc18a16a4bc7d3e3aa297b",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py",
         "tests/gate/kit/test_parity_lever.py"
@@ -715,8 +715,8 @@
     "acceptance-parity-network-free": {
       "status": "built",
       "pr": 1366,
-      "record": "20261224T130619Z-38ef8b55",
-      "commit": "940274fad23dcf88dff6a6d911d2bfb141a14c14",
+      "record": "20261224T141944Z-55c64b23",
+      "commit": "c34c82ce257d1515bccc18a16a4bc7d3e3aa297b",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py",
         "tests/gate/kit/test_parity_lever.py"
