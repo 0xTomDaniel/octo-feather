@@ -125,8 +125,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261224T045728Z-aa9c9790",
-      "commit": "95cd50f3949e68467ec5eb62c4322e0f2944a5a6",
+      "record": "20261224T223045Z-6363d5e5",
+      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
       "tests": [
         "tests/qa-ran-prototype.sh"
       ]
@@ -166,8 +166,8 @@
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261223T053735Z-08d5c6af",
-      "commit": "cbab7307f047a43087f89c0be9edff1587d92b45",
+      "record": "20261224T223127Z-62960605",
+      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
