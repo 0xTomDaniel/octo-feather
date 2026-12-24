@@ -24,6 +24,7 @@ import re
 import resource
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -141,6 +142,37 @@ def unit_ended(log: Path, unit: str, *, wait: bool) -> bool:
         except BlockingIOError:
             return False
         return True
+
+
+def systemd_run(s: Scratch) -> Path:
+    """The systemd stand-in (systemd.py) as S's systemd-run, once (systemctl: FAKES), each unit's
+    end in its log (FAKE_SYSTEMD_LOG): that log."""
+    if not (s.bin / "systemd-run").exists():
+        (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
+    return Path(s.env.setdefault("FAKE_SYSTEMD_LOG", str(s.root / "systemd.log")))
+
+
+STARTED = re.compile(
+    r"post-merge: started unit (\S+) \(.*\), detached: its lines in (\S+); its record: "
+)
+
+
+def routine(s: Scratch, out: str) -> str:
+    """The lines of the post-merge routine `octo-feather-lane merge` started detached, as its OUT
+    names the unit and its log (`post-merge: started unit ...`), once that unit (systemd_run's)
+    ended; no such line fails naming OUT."""
+    m = next((m for x in out.split("\n") if (m := STARTED.match(x))), None)
+    assert m, f"no detached routine started: {out}"
+    unit_ended(Path(s.env["FAKE_SYSTEMD_LOG"]), m.group(1), wait=True)
+    return Path(m.group(2)).read_text().rstrip("\n")
+
+
+def detached(s: Scratch, args: Sequence[str], r: Ran) -> Ran:
+    """R, a run of octo-feather-lane ARGS: for a merge that started its detached routine, its output
+    followed by the routine's lines (routine), once its unit ended."""
+    if tuple(args[:1]) != ("merge",) or "post-merge: started unit " not in r.out:
+        return r
+    return Ran(r.rc, f"{r.out}\n{routine(s, r.out)}", r.err)
 
 
 def unroute(s: Scratch, *keep: str) -> None:
@@ -456,13 +488,17 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
     env: Mapping[str, str] | None = None,
     prog: str = "stat",
     when: str = '[ "$1" = -f ]',
+    kill: bool = False,
 ) -> Ran:
     """CMD, a qc sandbox run (killed after 240 s), run in CWD with S's env and ENV, held where the
     sandbox's proof runs `stat -f` (after setup, its masks up, before its repo and skill checks):
     stat, first on S's PATH as a stand-in for the system's, holds on a FIFO handshake (event order,
     no timing); CHANGE runs there, then the run goes on. Its exit, stdout and stderr, each its own
     stream. Another hold point: PROG held instead, on its first call where WHEN, a shell test of
-    its arguments, is true. The kit tests' one such handshake: hold there, never a copy."""
+    its arguments, is true. With KILL, the run is killed there after CHANGE instead of let go:
+    its whole process group sent SIGKILL (timeout's own group, every process the run started in
+    it), as a caller's timeout kills a command, its exit then -9. The kit tests' one such
+    handshake: hold there, never a copy."""
     real = shutil.which(prog, path="/usr/bin:/bin")
     assert real is not None, f"no {prog} in /usr/bin or /bin to stand in front of"
     hold, go, stub = s.bin / "qc-held", s.bin / "qc-go", s.bin / prog
@@ -494,6 +530,10 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
         assert held, f"the run was never held at its {prog}: {p.communicate()}"
         change()
         hold.unlink()
+        if kill:
+            os.killpg(p.pid, signal.SIGKILL)  # timeout leads a process group of its own
+            out, err = p.communicate()
+            return Ran(p.returncode, out, err)
         os.close(os.open(go, os.O_WRONLY))  # held until the stub opens it to read
         out, err = p.communicate()
     finally:

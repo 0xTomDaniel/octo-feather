@@ -76,6 +76,22 @@ Seams (ticket #1157, recorded before any test): issue-lifecycle#acceptance-lane-
            (the goal once in the pane); `--absent brief` is refused, no brief send being unknown;
            with `--shown goal` the start finishes: the goal and the brief once each.
 
+Seam (ticket #1857, recorded before any test): rule `octo-feather-lane start` (docs/adr/0024,
+#1813), the same Herdr stand-in, GitHub the real recording TAPE only (taped_world; issue 1457, key
+gh1457); the start killed (its process group, SIGKILL, as the director's timeout killed #1813's)
+while its supervisor's spawn waits at its memory admission (`octo-feather-scratch agent --pane`,
+testkit.held_at_stat at python3, kill): Herdr lists workspace gh1457, two tabs, no agent, and
+lanes/gh1457.start.json is kept.
+
+  stopped_spawn  the same start run again continues: the stopped start's panes are gone, Herdr
+           lists one gh1457 workspace, one tab, its one agent the supervisor gh1457; one worktree
+           at origin's main, one record, nothing kept of the start; the goal, then the brief sent.
+  stopped_refused  that workspace holding a live agent (another, working), then Herdr's agent list
+           malformed (a name no string), then the start's file as a start kept before it recorded
+           its supervisor step begun (#1813's: its ask and main): the same start exits 1 each time
+           naming the workspace or the malformed list; the workspace stays as left, its two panes,
+           no agent, nothing sent.
+
 Seam (ticket #1159, recorded before any test): `octo-feather-lane start`, as above.
 
   help_    `start --help` and `start -h`, the kit install behind its origin's main: exit 0, stdout
@@ -134,12 +150,12 @@ the ticket is read.
 
 Seam (ticket #1347, recorded before any test): issue-lifecycle#acceptance-lane-start-room,
 `octo-feather-lane start`, the same stand-ins; the limit lane_limit in the scratch kit install's
-gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
+gate-budget.toml, none there (usage_carried's usage_reserve alone), so 10 (#1863).
 
-  started  six open lane records there before (lanes(): four in the top state dir, two in a
-           session's, beside an archived one and a stopped start's file, neither open): `room: 6
-           of 7 lanes open` printed first, then the usage line, and the lane starts.
-  refused  last, seven open lane records (lanes(): five in the top dir, two in session s2's),
+  started  nine open lane records there before (lanes(): seven in the top state dir, two in a
+           session's, beside an archived one and a stopped start's file, neither open): `room: 9
+           of 10 lanes open` printed first, then the usage line, and the lane starts.
+  refused  last, ten open lane records (lanes(): eight in the top dir, two in session s2's),
            the route the replaying provider logging each request (full): exit 1 naming the
            count, the limit, gate-budget.toml, each open lane's key and the fix, though the usage
            would refuse too (room first); nothing printed on stdout, no request to the provider,
@@ -148,16 +164,16 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
 
 Seams (ticket #1667, recorded before any test): issue-lifecycle#acceptance-lane-start-room and
 #acceptance-lane-start-parked, `octo-feather-lane start`, the same stand-ins. The room counts
-working lanes only (the room line `room: <n> of 7 lanes working, <p> parked`); which lane is parked:
+working lanes only (the room line `room: <n> of 10 lanes working, <p> parked`); which is parked:
 `octo-feather-lane --help`, start. lanes() makes gh10 a resumed lane, its log's supervisor parked
 line naming an older pane than its record's, so working; parked() makes parked lanes, each its
 record's pane in its log's parked line (a top dir one named for its lane, a session's with no
 name), beside a worker's parked line.
 
-  started  besides its six working lanes, seven parked (the limit's worth): `room: 6 of 7 lanes
-           working, 7 parked` printed first, and the lane starts.
-  refused  besides its seven working lanes (gh10 the resumed one among them), two parked: the
-           refusal names 7 of 7 working and the working lanes' keys only, then `2 parked, not
+  started  besides its nine working lanes, ten parked (the limit's worth): `room: 9 of 10 lanes
+           working, 10 parked` printed first, and the lane starts.
+  refused  besides its ten working lanes (gh10 the resumed one among them), two parked: the
+           refusal names 10 of 10 working and the working lanes' keys only, then `2 parked, not
            counted`; nothing made, as before.
 
 Seam (ticket #1465, recorded before any test): prototyping#acceptance-build-context,
@@ -223,13 +239,13 @@ store entry; each start of its issue, 1457), the route replaying the recording (
 course 62%) unless named, the box file in the scratch config dir:
 
   settings_file  XDG_CONFIG_HOME set, its box file usage_reserve 0.2 and the owner's edit,
-           lane_limit 12: the start prints each change (0.1 -> 0.2, 7 -> 12, logged), then the
+           lane_limit 12: the start prints each change (0.1 -> 0.2, 10 -> 12, logged), then the
            room line `0 of 12` and the usage line under 80% (reserve 20%), each from the box
            file, and starts.
   settings_logged  the box file (HOME's .config) lane_limit 12, a count no earlier start saw, the
            route at a closed port: the start says the change and starts; the same start
            again (refused as existing, after the brake) says none; the director log holds
-           exactly one setting line: lane_limit, value 12, previous 7, the file.
+           exactly one setting line: lane_limit, value 12, previous 10, the file.
   settings_template  the scratch install's gate-budget.toml the kit's own, box.template.toml
            copied into place unchanged (HOME's .config, XDG_CONFIG_HOME unset): the start goes
            on, its room and usage lines today's committed defaults as worked literals (TEMPLATE_*:
@@ -258,7 +274,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 
 import tomllib
-from testkit import HERE, ROOT, Ran, Scratch, kit, kit_locked, main, unroute
+from testkit import HERE, ROOT, Ran, Scratch, held_at_stat, kit, kit_locked, main, unroute
 from testkit.jsonwalk import at, seq
 
 if TYPE_CHECKING:
@@ -273,6 +289,7 @@ DIRECTOR = {"OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w0:p1", "HERDR_WO
 # tape): refused_off_ended's and started_off's GitHub, the fake gh's store being frozen.
 TAPE = HERE / "recordings" / "lane-kit-refresh.json"
 TAPE_ISSUE = "1457"
+TAPE_KEY = f"gh{TAPE_ISSUE}"
 # The brake's route (issue 1346): a dummy key that must show nowhere, and the real route's answers
 # recorded by scripts/lane_brake.py record (each file's note), replayed by testkit/provider.py.
 KEY = "testkit-dummy-anthropic-key-1346"
@@ -480,8 +497,8 @@ def unset(s: Scratch, why: str = "none in {budget}") -> str:
 
 
 def room_line(s: Scratch, n: int, parked: int = 0, source: str = "") -> str:
-    """The room line, N of 7 working, PARKED parked, the limit from SOURCE (unset by default)."""
-    return f"room: {n} of 7 lanes working, {parked} parked (lane_limit from {source or unset(s)})"
+    """The room line, N of 10 working, PARKED parked, the limit from SOURCE (unset by default)."""
+    return f"room: {n} of 10 lanes working, {parked} parked (lane_limit from {source or unset(s)})"
 
 
 def lanes(s: Scratch, n: int) -> list[str]:
@@ -523,11 +540,11 @@ def parked(s: Scratch, n: int) -> None:
 
 
 def clear(s: Scratch, r: Ran, host: str) -> str:
-    """R, a start on the replayed recording at HOST, six lanes working and seven parked, printed the
+    """R, a start on the replayed recording at HOST, nine lanes working and ten parked, printed the
     room line, then the usage line (CLEAR), and stored that one reading, the key nowhere; its other
     line."""
     room, usage, out = r.out.split("\n")
-    assert room == room_line(s, 6, 7), room
+    assert room == room_line(s, 9, 10), room
     show(f"printed first: {room}")
     assert usage == CLEAR.format(host=host, source=unset(s)), usage
     show(f"then: {usage}")
@@ -541,8 +558,8 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
 
 def started(s: Scratch) -> None:  # noqa: PLR0915 (one start, each observation shown in order)
     d, checkout, main_ = world(s)
-    lanes(s, 6)
-    parked(s, 7)
+    lanes(s, 9)
+    parked(s, 10)
     brief = s.root / "brief.md"
     brief.write_text(BRIEF)
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
@@ -861,22 +878,23 @@ def sub_issue(s: Scratch) -> None:
 
 
 def full(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
-    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at seven working lanes and two
+    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at ten working lanes and two
     parked besides (the module's docstring, refused)."""
-    keys = lanes(s, 7)
+    keys = lanes(s, 10)
     parked(s, 2)
     asked, calls, before = s.root / "provider.log", len(s.gh.log()), readings(s).read_text()
     with replaying(s, RECORDED, "--log", str(asked)):
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     want = (
-        f"refused (room): 7 of 7 lanes working (lane_limit 7 from {unset(s)}): {', '.join(keys)};"
-        " 2 parked, not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or"
+        f"refused (room): 10 of 10 lanes working (lane_limit 10 from {unset(s)}):"
+        f" {', '.join(keys)}; 2 parked, not counted; nothing made: archive a lane"
+        " (octo-feather-lane archive NAME) or"
         f" raise lane_limit in {box(s)}, then rerun"
     )
     assert want in r.err, r.err
     assert "\n" not in r.err.strip(), r.err
     assert r.out == "", r.out
-    show(f"seven lanes working, two parked: exit 1, {r.err.strip()}")
+    show(f"ten lanes working, two parked: exit 1, {r.err.strip()}")
     assert not asked.exists(), asked.read_text()
     assert readings(s).read_text() == before
     show("the provider received no request; nothing more stored")
@@ -1018,6 +1036,127 @@ def rerun(s: Scratch) -> None:
     assert f"lane gh905 exists: lane record {lanes / 'gh905.toml'}, " in err, err
     assert (d / "prompts").read_text() == got
     show(f"third run: exit 1, {err}")
+
+
+# The supervisor's spawn at its memory admission (`octo-feather-scratch agent SESSION --pane P
+# --role R`, its --help: Memory admission), its tab made, no agent started: where #1813's start was
+# killed. Held where `env python3` runs that command, python3 first on PATH.
+ADMISSION = '[ "${1##*/}" = octo-feather-scratch ] && [ "$2" = agent ] && [ "$4" = --pane ]'
+
+
+def lane_space(s: Scratch) -> tuple[Space, list[Pane]]:
+    """The one workspace Herdr lists labelled TAPE_KEY, and its panes (workspace_view)."""
+    out = json.loads(s.run(["herdr", "workspace", "list"]).out)
+    ids = [w["workspace_id"] for w in out["result"]["workspaces"] if w["label"] == TAPE_KEY]
+    assert len(ids) == 1, out
+    spaces, panes = workspace_view(s, ids[0])
+    return spaces[0], panes
+
+
+def agents_named(s: Scratch, space: str) -> list[str]:
+    """The names of the agents `herdr agent list` shows in workspace SPACE."""
+    got = json.loads(s.run(["herdr", "agent", "list"]).out)["result"]["agents"]
+    return [a["name"] for a in got if a["workspace_id"] == space and a["name"]]
+
+
+def killed_in_spawn(s: Scratch, checkout: Path, cmd: list[str]) -> tuple[str, list[str]]:
+    """CMD, a lane start of TAPE_ISSUE, killed (its process group, SIGKILL) while its supervisor's
+    spawn waits at its memory admission: its workspace made, labelled its key, with two tabs and no
+    agent, as #1813 saw it. That workspace's id and its panes."""
+    r = held_at_stat(
+        s, cmd, lambda: None, cwd=checkout, env=DIRECTOR, prog="python3", when=ADMISSION, kill=True
+    )
+    assert r.rc == -9, r
+    space, panes = lane_space(s)
+    assert space.tab_count == 2, space
+    assert len(panes) == 2, panes
+    assert agents_named(s, space.workspace_id) == []
+    kept = s.home / ".local" / "state" / "octo-feather" / "lanes" / f"{TAPE_KEY}.start.json"
+    assert kept.exists()
+    w = space.workspace_id
+    show(f"killed at the spawn's memory admission: workspace {TAPE_KEY} ({w}), two tabs, no agent")
+    return w, [x.pane_id for x in panes]
+
+
+def stopped_spawn(s: Scratch) -> None:
+    d, checkout = taped_world(s, reads=2)
+    cmd = lane_cmd(s, TAPE_ISSUE)
+    lanes = s.home / ".local" / "state" / "octo-feather" / "lanes"
+    wt = checkout.with_name(f"target-{TAPE_KEY}")
+    _, left = killed_in_spawn(s, checkout, cmd)
+
+    out = s.run(cmd, cwd=checkout, env=DIRECTOR).out
+    m = re.fullmatch(rf"key={TAPE_KEY} pane=(\S+) issue={TAPE_ISSUE}", out.splitlines()[-1])
+    assert m, out
+    pane = m.group(1)
+    assert supervised(d, TAPE_KEY) == pane
+    show(f"the same start again: {out.splitlines()[-1]}")
+    now, panes = lane_space(s)
+    assert now.tab_count == 1, now
+    assert [x.pane_id for x in panes] == [pane], panes
+    assert agents_named(s, now.workspace_id) == [TAPE_KEY]
+    gone = json.loads(s.run(["herdr", "pane", "list"]).out)["result"]["panes"]
+    assert not [x for x in gone if x["pane_id"] in left], gone
+    show(
+        f"its panes {', '.join(left)} gone; {TAPE_KEY} lists one tab, supervisor {TAPE_KEY} {pane}"
+    )
+    trees = s.git(checkout, "worktree", "list", "--porcelain").splitlines()
+    assert [x for x in trees if x.startswith("worktree ")] == [
+        f"worktree {checkout}",
+        f"worktree {wt}",
+    ], trees
+    assert s.git(wt, "rev-parse", "HEAD") == s.git(checkout, "rev-parse", "origin/main")
+    assert sorted(p.name for p in lanes.iterdir()) == [f"{TAPE_KEY}.toml"], list(lanes.iterdir())
+    goal = (
+        f"/goal {OUTCOME} for {TAPE_KEY}, delivered through implement-spec; done when an owner gate"
+        " is pending (review link or merge ask sent) or PR merged and lane torn down"
+    )
+    sent = (d / "prompts").read_text().splitlines()
+    assert sent[0] == f"{pane}\t{goal}", sent
+    assert sent[1] == f"{pane}\tLane facts (octo-feather-lane start):", sent
+    show(f"one worktree {wt.name}, one record; {pane} received the goal, then the brief")
+
+
+def stopped_refused(s: Scratch) -> None:
+    d, checkout = taped_world(s, reads=4)
+    cmd = lane_cmd(s, TAPE_ISSUE)
+    kept = s.home / ".local" / "state" / "octo-feather" / "lanes" / f"{TAPE_KEY}.start.json"
+    space, left = killed_in_spawn(s, checkout, cmd)
+
+    agents = json.loads((d / "agents.json").read_text())
+    other = {"name": "other", "pane_id": f"{space}:p9", "workspace_id": space}
+    agents[f"{space}:p9"] = other | {"tab_id": f"{space}:t9", "agent_status": "working"}
+    (d / "agents.json").write_text(json.dumps(agents))
+    err = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1).err
+    assert f"lane {TAPE_KEY} exists: Herdr workspace {TAPE_KEY} ({space});" in err, err
+    assert json.loads((d / "agents.json").read_text()) == agents
+    show(f"a live agent in it: exit 1, {err}")
+    del agents[f"{space}:p9"]
+    (d / "agents.json").write_text(json.dumps(agents))
+
+    # Herdr's agent list malformed: an entry in that workspace whose name is no string.
+    odd = {"pane_id": f"{space}:p9", "workspace_id": space, "name": 7, "agent": None}
+    (d / "list-answer").write_text(json.dumps({"id": "1", "result": {"agents": [odd]}}))
+    err = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1).err
+    assert "step exists: herdr agent list printed " in err, err
+    assert "name and agent each a string or null" in err, err
+    show(f"herdr agent list malformed: exit 1, {err}")
+    (d / "list-answer").unlink()
+
+    # What a start kept before it recorded its supervisor step begun (#1813's file: its ask and
+    # main): the workspace there is none it made.
+    facts = json.loads(kept.read_text())
+    begun = [k for k in facts if k not in ("ticket", "goal", "outcome", "brief_sha256", "main")]
+    kept.write_text(json.dumps({k: v for k, v in facts.items() if k not in begun}))
+    err = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1).err
+    assert f"lane {TAPE_KEY} exists: Herdr workspace {TAPE_KEY} ({space});" in err, err
+    assert json.loads((d / "agents.json").read_text()) == agents
+    show(f"a stopped start that made no workspace: exit 1, {err}")
+    now, panes = lane_space(s)
+    assert (now.workspace_id, [x.pane_id for x in panes]) == (space, left), (now, panes)
+    assert agents_named(s, space) == []
+    assert not (d / "prompts").exists()
+    show(f"after each refusal: workspace {space} as left, panes {', '.join(left)}, no agent")
 
 
 def unknown_send(s: Scratch) -> None:
@@ -1215,7 +1354,7 @@ def usage_off_forms(s: Scratch, checkout: Path, cmd: list[str]) -> None:
     usage = past_brake(s, checkout, cmd, '"2026-12-10T03:00:00"', {"OCTO_FEATHER_NOW": NOW})
     why = f"GET {host}/v1/models: [Errno 111] Connection refused"
     assert usage == OFF_CARRIED.format(why=why, budget=kit_budget(s)), usage
-    # Bare, so no TOML: usage_reserve and lane_limit unread too (0.1, 7), the carried course under
+    # Bare, so no TOML: usage_reserve and lane_limit unread too (0.1, 10), the carried course under
     # the line, each source naming the file unreadable.
     unread = unset(s, "{budget} unreadable")
     usage = past_brake(
@@ -1303,7 +1442,7 @@ def settings_file(s: Scratch) -> None:
     mine = f"box file {f}"
     assert out[:2] == [
         f"setting changed: usage_reserve 0.1 -> 0.2 ({mine}), logged in {log}",
-        f"setting changed: lane_limit 7 -> 12 ({mine}), logged in {log}",
+        f"setting changed: lane_limit 10 -> 12 ({mine}), logged in {log}",
     ], out
     assert out[2] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from {mine})", out
     usage = SETTINGS_USAGE.format(host="{host}", line="80%", keep="20%", source=mine)
@@ -1320,7 +1459,7 @@ def settings_logged(s: Scratch) -> None:
     log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
     closed(s)
     first = s.run(lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR).out.split("\n")
-    assert first[0] == f"setting changed: lane_limit 7 -> 12 (box file {f}), logged in {log}"
+    assert first[0] == f"setting changed: lane_limit 10 -> 12 (box file {f}), logged in {log}"
     assert first[1] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from box file {f})"
     assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", first[-1]), first
     show(f"first start: {first[0]}")
@@ -1333,7 +1472,7 @@ def settings_logged(s: Scratch) -> None:
     assert f"lane gh{TAPE_ISSUE} exists: " in r.err, r.err
     show(f"second start, the same file: no change said, then {r.err.strip()}")
     got = settings_lines(s)
-    want = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 7, "file": str(f)}
+    want = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 10, "file": str(f)}
     assert got == [want], got
     show(f"after two starts the director log holds one setting line: {got}")
 
@@ -1388,7 +1527,7 @@ def settings_bad(s: Scratch) -> None:
             'lane_limit = "ten"\n',
             (
                 f"refused (settings): {f}: lane_limit 'ten' is no count (a whole number, 0 or"
-                f" more); nothing made: set it as lane_limit = 7, {fix}"
+                f" more); nothing made: set it as lane_limit = 10, {fix}"
             ),
         ),
         ("lane_limit = -1\n", f"{f}: lane_limit '-1' is no count"),
@@ -1454,7 +1593,7 @@ def help_(s: Scratch) -> None:
         "`refused (usage,",
         "OCTO_FEATHER_NOW (an ISO time",
         "the override is ignored",
-        "lane_limit (the box's settings, above; 7 when unset)",
+        "lane_limit (the box's settings, above; 10 when unset)",
         "`room: <n> of <limit> lanes working, <p> parked (lane_limit from <source>)`",
         "the latest parked line for its supervisor",
         "`refused (room): ",
@@ -1699,6 +1838,8 @@ if __name__ == "__main__":
         exists,
         unknown_send,
         rerun,
+        stopped_spawn,
+        stopped_refused,
         behind_kit,
         help_,
     )
