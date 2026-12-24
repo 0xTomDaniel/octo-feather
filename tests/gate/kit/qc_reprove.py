@@ -16,6 +16,10 @@ planned; the next `just qc`, after an unrelated commit, still judges it made sta
 kept: a lane whose one commit changes src/a: `just qc STATUS 9` passes a again, and its row, read
 through `octo-feather-spec-status show`, is built with PR 5, the new record and the lane head.
 
+claimed: a lane whose commit breaks src/a, claiming acceptance-a: `just qc STATUS 9 acceptance-a`
+fails it and its row reads planned, never PR 9; once a commit fixes src/a it passes, its row
+built with the lane's PR 9, the new record and head (quality spec #qc-results).
+
 carried: that lane's next own commit changes only notes: `just qc STATUS 9` carries a's pass from
 the lane's own report at the earlier head (quality spec #qc-carry), its row still PR 5 with that
 record and head.
@@ -290,6 +294,23 @@ def carried(s: Scratch) -> None:
     ), line
 
 
+def claimed(s: Scratch) -> None:
+    """A claimed criterion main built by PR 5: not passed at the head, never built with the lane's
+    PR (planned); passed at the head, built with PR 9, with that head's record."""
+    r = world(s)
+    s.git(r, "checkout", "-qb", "lane")
+    change(s, r, "lane: a broken", {"src/a": "a broken\n"})
+    just_qc(s, r, "9", "acceptance-a", want=1)
+    assert row(r, "a") == {"status": "planned", "pr": None}, row(r, "a")
+    head = change(s, r, "lane: a fixed", {"src/a": "a v2\n"})
+    just_qc(s, r, "9", "acceptance-a", want=0)
+    rid = results(s, head)["acceptance-a"]["record"]
+    line = shown(s, r, "a")
+    assert line.startswith(
+        f"  acceptance-a: built (PR #9), current: record {rid} captured at {head[:12]}"
+    ), line
+
+
 def main_merge(s: Scratch) -> None:
     """src/a changed only by a merge of main: nothing judged, no report. An own commit changing
     lib/b then: b alone judged, marked lib/b; a not in the report."""
@@ -338,4 +359,4 @@ def shared(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(reproved, failed_again, kept, carried, main_merge, shared)
+    main(reproved, failed_again, kept, carried, claimed, main_merge, shared)

@@ -51,8 +51,8 @@
     "acceptance-no-skill-leak": {
       "status": "built",
       "pr": 1742,
-      "record": "20261224T223140Z-43808f9e",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261224T231556Z-e65f35a8",
+      "commit": "86025eeea5bfcd55f14caca0ce92dd5acc57e256",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -208,8 +208,8 @@
     "acceptance-worker-in-lane": {
       "status": "built",
       "pr": 1742,
-      "record": "20261224T223143Z-414e9346",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261224T231557Z-a49bdeee",
+      "commit": "86025eeea5bfcd55f14caca0ce92dd5acc57e256",
       "tests": [
         "tests/gate/kit/worker_in_lane.py"
       ]
@@ -343,8 +343,8 @@
     "acceptance-overlay-eval": {
       "status": "built",
       "pr": 1781,
-      "record": "20261224T223146Z-d4bf85d7",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261224T231557Z-4a3ae1a9",
+      "commit": "86025eeea5bfcd55f14caca0ce92dd5acc57e256",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]

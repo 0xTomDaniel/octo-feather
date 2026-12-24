@@ -431,26 +431,38 @@ def cmd_ci_wait(args: list[str]) -> int:
     head = _field(out, "headRefOid", HEX, f"gh pr view {pr}", err=Refuse)
     h, deadline = head[:12], time.monotonic() + wait
 
+    skips: list[Run] = []  # the head's runs when every one skipped: no CI (#1844)
+
     def latest() -> list[Run]:
-        """The newest run of each workflow on the head (a rerun or a later event replaces one)."""
+        """The run standing for each workflow on the head, as merge_ask.current_runs picks it
+        (#1844); none when every run skipped (skips holds them)."""
         by: dict[str, Run] = {}
         for x in runs(head, repo, None, fix, err=Refuse):
-            if x["workflowName"] not in by or x["databaseId"] > by[x["workflowName"]]["databaseId"]:
-                by[x["workflowName"]] = x
-        return list(by.values())
+            k = x["workflowName"]
+            if k not in by or (x["conclusion"] != "skipped", x["databaseId"]) > (
+                by[k]["conclusion"] != "skipped",
+                by[k]["databaseId"],
+            ):
+                by[k] = x
+        skips[:] = [x for x in by.values() if x["conclusion"] == "skipped"]
+        return [] if len(skips) == len(by) else list(by.values())
 
-    now = latest()
-    while not now:
+    done = settled(latest(), latest)
+    while not done:
         left = deadline - time.monotonic()
         if left <= 0:
+            names = ", ".join(f"{x['workflowName']} skipped {x['url']}" for x in skips)
             msg = (
-                f"no workflow run on PR #{pr}'s head {h} within {wait}s: check its workflows run "
-                f"on it (gh run list --commit {head}), then rerun"
+                f"no CI on PR #{pr}'s head {h} within {wait}s: its only runs skipped ({names}), "
+                "and a skipped run is no CI (a draft's: octo-feather-lane ci-start marks it "
+                "ready), then rerun"
+                if skips
+                else f"no workflow run on PR #{pr}'s head {h} within {wait}s: check its workflows "
+                f"run on it (gh run list --commit {head}), then rerun"
             )
             raise Refuse(msg)
         time.sleep(min(interval(), left))
-        now = latest()
-    done = settled(now, latest)
+        done = settled(latest(), latest)
     lines = [f"- {x['workflowName']} {x['conclusion']} {x['url']}" for x in done]
     print(f"CI on PR #{pr}'s head {h}:", *lines, sep="\n")  # noqa: T201 (the command's output)
     red = [x for x in done if x["conclusion"] not in GREEN]
@@ -468,12 +480,15 @@ HELP = {
   octo-feather-lane ci-wait PR [--wait SECONDS] [--repo O/R]
                                    the kit's one wait for CI (supervisors, the director;
                                    post-merge's step 2 waits the same way): reads PR's head, then
-                                   the newest run of each workflow on it, from the box's one shared
+                                   the newest run of each workflow on it, a skipped run never
+                                   standing for one with a run not skipped (a draft's run beside
+                                   the one marking it ready fires), from the box's one shared
                                    run list of the repo, refreshed every 60 s
                                    (OCTO_FEATHER_CI_INTERVAL seconds) by whichever waiter is due,
-                                   until every one completed; no run within
-                                   --wait (default 300) refuses. Prints each run's conclusion and
-                                   URL; exit 0 when each is success, skipped or neutral, else 1
+                                   until every one completed; no run within --wait (default 300),
+                                   or only skipped ones (no CI, named), refuses. Prints each run's
+                                   conclusion and URL; exit 0 when each is success, skipped or
+                                   neutral, else 1
                                    naming the red ones. A rate-limited gh answer is told on stderr
                                    with the reset GitHub names (gh api rate_limit) and waited out,
                                    then the wait goes on. Why that route and interval:
