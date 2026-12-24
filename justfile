@@ -557,6 +557,35 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     env, why = r.identity(); f = r.onboarding_file()
     if env: print("identity ok  " + env["GIT_AUTHOR_NAME"] + " <" + env["GIT_AUTHOR_EMAIL"] + "> ([identity] in " + f + ", applied by every role launch)")
     else: print(f"identity MISSING ({why}): the factory commit identity, [identity] name and email in the box onboarding file {f}; a role launch that would commit refuses without it; {r.set_hint()}"); sys.exit(1)' "$root" || bad=1
+    # The owner's inbox command in his own login shell (#1837, inbox spec #answering: only the owner answers, never from
+    # an agent's pane): his passwd shell started as an interactive login shell with no agent environment (only HOME,
+    # USER, LOGNAME, SHELL, TERM) finds octo-feather-inbox, and it is the kit install's (kit_install(), as the kit line
+    # above). Box setup links it into ~/.local/bin (README); the fix line is that link, plus that dir on the login PATH
+    # when the shell's PATH lacks it (its profile file: bash's first of .bash_profile, .bash_login, .profile).
+    python3 -c 'import importlib.machinery as im, importlib.util as iu, os, pwd, shlex, subprocess, sys
+    root = sys.argv[1]
+    sys.path.insert(0, os.path.join(root, "scripts"))
+    s = iu.spec_from_loader("lane_cli", im.SourceFileLoader("lane_cli", os.path.join(root, "scripts", "lane_cli.py"))); lane = iu.module_from_spec(s); s.loader.exec_module(lane)
+    want = os.path.join(str(lane.kit_install()), "scripts", "octo-feather-inbox")
+    home, me = os.path.expanduser("~"), pwd.getpwuid(os.getuid())
+    shell = me.pw_shell or "/bin/sh"
+    env = {"HOME": home, "USER": me.pw_name, "LOGNAME": me.pw_name, "SHELL": shell, "TERM": "dumb"}
+    mark = "octo-feather-install-check:"
+    probe = f"printf \x27\\n{mark}%s\\n{mark}%s\\n\x27 \"$(command -v octo-feather-inbox)\" \"$PATH\""
+    how = f"{shell} -il (your login shell, no agent environment)"
+    try: r = subprocess.run([shell, "-ilc", probe], capture_output=True, text=True, timeout=30, env=env, cwd=home, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as e: print(f"inbox  UNREADABLE {how} did not answer ({e}); run it by hand: {shell} -ilc \x27command -v octo-feather-inbox\x27"); sys.exit(1)
+    got = [ln[len(mark):] for ln in r.stdout.splitlines() if ln.startswith(mark)]
+    if len(got) != 2: print(f"inbox  UNREADABLE {how} printed no answer (exit {r.returncode}); run it by hand: {shell} -ilc \x27command -v octo-feather-inbox\x27"); sys.exit(1)
+    found, path = got
+    link = f"mkdir -p ~/.local/bin && ln -sfn {shlex.quote(want)} ~/.local/bin/octo-feather-inbox"
+    if found and os.path.realpath(found) == os.path.realpath(want): print(f"inbox  ok  {found} (the kit install\x27s octo-feather-inbox, found by {how})"); sys.exit(0)
+    if found: print(f"inbox  NOT THE KIT\x27S {found} is the octo-feather-inbox {how} finds, not {want} (the kit install\x27s); ln -sfn {shlex.quote(want)} {shlex.quote(found)}"); sys.exit(1)
+    if os.path.join(home, ".local/bin") not in path.split(":"):
+        name = os.path.basename(shell)
+        prof = next((p for p in (".bash_profile", ".bash_login") if os.path.exists(os.path.join(home, p))), ".profile") if name == "bash" else ".zprofile" if name == "zsh" else ".profile"
+        link += f" && echo \x27export PATH=\"$HOME/.local/bin:$PATH\"\x27 >> ~/{prof}"
+    print(f"inbox  MISSING {how} finds no octo-feather-inbox, so the owner cannot answer his inbox (only he answers an ask, never from an agent\x27s pane); {link}, then open a new login shell"); sys.exit(1)' "$root" || bad=1
     # Pi at the pin in pi-version (docs/adr/0023 Consequences).
     pin="$(tr -d '[:space:]' <"$root/pi-version")"
     if p="$(command -v pi)"; then

@@ -27,7 +27,9 @@ implementer's run, no grant, queues gh8 and its own settle passes the slot to gh
 it in the same call (held, exit 0), never refused for it.
 grant_ends (#1412): a director's grant, its run's follow-up inside the bound kept, ends at a
 status a bound after its last run, KIND.log naming why, nobody told; the next lane's run is granted
-at once.
+at once. unused_alone and unused_running (#1858), on the clock's stand-in (testkit.clock): a
+director's grant no run started under, the queue empty, is kept inside the bound and ended by a
+status at the bound, KIND.log naming why, nobody told; one whose run holds it is kept past it.
 readers_wait (#1401): status, a hold's nested check and post-merge's wait on live runs read the
 slot's lock only under its files lock, so a take's flock is never refused by their look (its
 docstring).
@@ -74,7 +76,7 @@ import time
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
-from testkit import ROOT, Scratch, kit, main, pnpm_store, tool_homes
+from testkit import ROOT, Scratch, clock, kit, main, pnpm_store, tool_homes
 from testkit.qc import qc, target
 from testkit.realcase import GH1249, REALCASE, RealCase, recorded
 
@@ -592,20 +594,45 @@ def passed_over(s: Scratch) -> None:
     assert said_n(s, 3) == want, said(s)
 
 
+def at(s: Scratch, now: str) -> None:
+    """Every command S runs from now on reading NOW as the time, exactly (testkit.clock)."""
+    clock(s, now)
+    s.env["TESTKIT_NOW_FROZEN"] = "1"
+
+
 def unused_alone(s: Scratch) -> None:
-    """A grant no run starts under, past the bound, with the queue empty: nothing changes."""
-    world(s)
-    s.env |= {"OCTO_FEATHER_SLOT_BOUND": "1"}
+    """A director's grant no run starts under, the queue empty (#1858, the case seen in #1816):
+    inside the bound it is kept; a status past the bound shows the slot free and the slot log's
+    line why, nobody told."""
+    world(s)  # the bound BOUND
+    at(s, "2027-01-15T08:00:00Z")
     s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)
-    grants = s.root / "state" / "octo-feather" / "slots" / "heavy.json"
-    before = grants.stat().st_mtime_ns, grants.read_text()
-    time.sleep(2.2)
-    out = s.run([SLOT, "settle", "--kind", "heavy"]).out
-    assert "settle heavy: nothing passes (queue: none)" in out, out
-    st = holder(s)
-    assert "holder: gh7 (granted " in st, st
-    assert (grants.stat().st_mtime_ns, grants.read_text()) == before
-    assert not grants.with_name("heavy.queue.json").exists()
+    at(s, f"2027-01-15T08:00:{BOUND - 1}Z")  # inside the bound
+    assert "holder: gh7 (granted 2027-01-15T08:00:00Z by w1:p1, " in holder(s), holder(s)
+    at(s, f"2027-01-15T08:00:{BOUND}Z")  # the bound reached
+    heavy = s.run([SLOT, "status"]).out.split("\neval (", 1)[0].splitlines()
+    assert heavy[0].endswith(f"; no-run bound {BOUND} s):"), heavy
+    assert "  holder: none" in heavy, heavy
+    assert heavy[-1] == (
+        f"  last: 2027-01-15T08:00:{BOUND}Z heavy: lane gh7's grant by w1:p1 ended (no run "
+        f"started under it within the {BOUND} s bound)"
+    ), heavy
+    assert said(s) == [], said(s)
+
+
+def unused_running(s: Scratch) -> None:
+    """A director's grant whose run holds it now, past the bound, the queue empty: kept (#1858)."""
+    world(s)
+    at(s, "2027-01-15T08:00:00Z")
+    s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)
+    p = holding(s)
+    try:
+        at(s, "2027-01-15T09:00:00Z")  # an hour past the bound, the run live
+        st = section(s)
+        assert "  holder: gh7 (granted 2027-01-15T08:00:00Z by w1:p1, " in st[0], st
+        assert st[1].startswith("  run holding it now: pid "), st
+    finally:
+        end(p)
     assert said(s) == [], said(s)
 
 
@@ -1026,6 +1053,7 @@ if __name__ == "__main__":
                 new_reads_old,
                 passed_over,
                 unused_alone,
+                unused_running,
                 revoked,
                 queued_late,
                 two_sessions,

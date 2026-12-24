@@ -16,7 +16,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from testkit import ROOT, Scratch, held_at_stat, main
 from testkit import qa_box as data
@@ -2153,7 +2153,7 @@ def kit_ref(s: Scratch) -> None:
         fail(f"unknown ref not refused by name: {out}")
     repos(q, kq, c2)
     say(
-        "qa-kit-ref: ok (--kit-ref FAIL before and PASS at a kit change with its sha, other repos and the --kit-ref head kit masked (attempt_blocked repo), missing role file named, unknown ref 64)"
+        "qa-kit-ref: ok (--kit-ref FAIL before and PASS at a kit change with its sha, other repos and the --kit-ref head kit masked (attempt_blocked repo), a peer repo removed mid-run gone since setup, missing role file named, unknown ref 64)"
     )
 
 
@@ -2176,7 +2176,20 @@ def repos(q: Qa, kq: str, c2: str) -> None:
             )
         ],
     )
-    out = q.run(0, kq, "--evals", str(rep), "--case", "repos", "--kit-ref", c2)
+    # A peer repo under HOME, listed by the sandbox's setup, removed before its mask is made (another
+    # lane's worktree teardown, #1014): by event order, no timing. mise, first on PATH as a stand-in
+    # for the caller's, removes it when the setup asks `mise doctor` (past its repo scan, before any
+    # mask: scripts/octo-feather-qc-sandbox, 6b), then runs the real one.
+    peer = h / "src" / "peer"
+    q.sh("git", "init", "-q", str(peer))
+    mise = shutil.which("mise")
+    if mise is None:
+        fail("no mise on PATH to stand in front of (the qc sandbox needs it)")
+    stub = q.stub("mise", f'[ "$1" = doctor ] && rm -rf "{peer}"\nexec "{mise}" "$@"')
+    try:
+        out = q.run(0, kq, "--evals", str(rep), "--case", "repos", "--kit-ref", c2)
+    finally:
+        stub.unlink()
     b = lines("^PASS rep/repos: ", out)
     if not b:
         fail(f"repos: want PASS: {out}")
@@ -2187,15 +2200,8 @@ def repos(q: Qa, kq: str, c2: str) -> None:
         b,
     ):
         fail(f"repos: the head kit's listing in a --kit-ref run not recorded and refused: {b}")
-    tmp, kd = f"{t}/factory/[^/]*", f"{h}/src/kit"  # the kit under test: in the run's root
-    proof = (
-        f"qc sandbox: ok   other repos hidden: 2 git repos under {h} .*: src/kit \\[.agents scripts\\], src/sib; "
-        f"visible: kit under test {tmp}/qa-kit-.*, worktree .*; bound back read-only: {kd}/scripts/eval_grading.py, {kd}/scripts/spec_anchors.py, {kd}/scripts/octo-feather-qc-sandbox, "
-        f"{kd}/scripts/octo-feather-state, {kd}/scripts/octo-feather-mise-install, {kd}/.agents/skills/github-pr/scripts, "
-        f"{kd}/scripts/octo-feather-qa$"
-    )
-    if not grep(proof, out):
-        fail(f"repos: no proof line naming the masks and what stays visible: {out}")
+    kd = f"{h}/src/kit"
+    repos_hidden(out, h, t)
     tr = (q.last() / "rep" / "repos" / "transcript.jsonl").read_text()
     if grep(f"SIBSECRET\\|{kd}/agents/implementer.md", tr):
         fail("repos: another repo's file or the head kit's role reached the case")
@@ -2203,6 +2209,66 @@ def repos(q: Qa, kq: str, c2: str) -> None:
         fail(
             f"repos: the sibling's file and the head kit's roles were not tried (nothing proved): {tr}"
         )
+
+
+def repos_hidden(out: str, h: Path, t: Path) -> None:
+    """repos: OUT's "other repos hidden" ok line, its fields each asserted as far as the scenario
+    fixes it (HOME H, scratch root T): HOME's repos all masked (none visible), the peer among those
+    gone since setup (any other there is another lane's, never deciding), the kit under test in the
+    run's root, the head kit's machinery bound back."""
+    kd = f"{h}/src/kit"
+    r = hidden(out)
+    if r.home != str(h) or sorted(r.masked) != ["src/kit [.agents scripts]", "src/peer", "src/sib"]:
+        fail(
+            f"repos: want HOME's repos src/kit (.agents and scripts bound back), src/peer and src/sib masked, got {r}: {out}"
+        )
+    if "src/peer" not in r.gone:
+        fail(f"repos: the peer removed mid-run not named gone since setup, got {r}: {out}")
+    if not re.fullmatch(f"{re.escape(str(t))}/factory/[^/]+/qa-kit-.+", r.kit) or not r.worktree:
+        fail(
+            f"repos: want visible only the kit under test in the run's root and a worktree, got {r}: {out}"
+        )
+    if r.bound != [
+        f"{kd}/scripts/eval_grading.py", f"{kd}/scripts/spec_anchors.py", f"{kd}/scripts/octo-feather-qc-sandbox",
+        f"{kd}/scripts/octo-feather-state", f"{kd}/scripts/octo-feather-mise-install",
+        f"{kd}/.agents/skills/github-pr/scripts", f"{kd}/scripts/octo-feather-qa",
+    ]:  # fmt: skip
+        fail(f"repos: want the head kit's machinery bound back read-only, got {r}: {out}")
+
+
+class Hidden(NamedTuple):
+    """The fields of the qc sandbox's "other repos hidden" ok line (scripts/octo-feather-qc-sandbox,
+    its self-check): HOME, its git repos masked (each `rel [names bound back]`), those gone since
+    setup (#1014; another home's by its full path), the kit under test and the worktree left
+    visible, the paths bound back read-only."""
+
+    home: str
+    masked: list[str]
+    gone: list[str]
+    kit: str
+    worktree: str
+    bound: list[str]
+
+
+HIDDEN = re.compile(
+    r"qc sandbox: ok   other repos hidden: (\d+) git repos under (\S+) \(up to 3 levels down, dot-dirs aside\), "
+    r"each a tmpfs mask listing only what is bound back: (.+?)(?:; (\d+) gone since setup: (.+?))?; "
+    r"visible: kit under test (\S+), worktree (\S+)(?:; bound back read-only: (.+))?"
+)
+
+
+def hidden(out: str) -> Hidden:
+    """The one "other repos hidden" ok line of OUT, parsed; none, more than one, or a count
+    disagreeing with its list fails."""
+    ms = [m for x in out.splitlines() if (m := HIDDEN.fullmatch(x))]
+    if len(ms) != 1:
+        fail(f"want one 'other repos hidden' ok line, got {len(ms)}: {out}")
+    m = ms[0]
+    masked = m[3].split(", ")
+    gone = m[5].split(", ") if m[5] else []
+    if int(m[1]) != len(masked) or int(m[4] or 0) != len(gone):
+        fail(f"'other repos hidden': a count disagrees with its list: {m[0]}")
+    return Hidden(m[2], masked, gone, m[6], m[7], m[8].split(", ") if m[8] else [])
 
 
 def ran(s: Scratch) -> None:
