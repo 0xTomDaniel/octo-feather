@@ -59,6 +59,19 @@ line N: X: No such file or directory" or "... command not found" from the old te
 file it sources (a failed `source` lets a test carry on without its library, print its pass
 line and exit 0).
 
+Repairs (#1875, docs/adr/0024: fixing only a seen problem): a restored file is run as recorded but
+for the lever's listed repairs, each an exact byte string swapped for another (never a pattern
+judging meaning), applied after git restores the file and its mode is checked, to the restored old
+test and its `needs` only, every occurrence of the old bytes in that file; the file is otherwise
+byte for byte as at old_at. One line per file and repair applied, before the runs:
+`lever: repair: FILE: NAME: `OLD` -> `NEW` (REASON)`. The one repair:
+  xargs-kit-copy     `git ls-files -z | xargs -0 tar -cf -` -> `git ls-files -z | tar --null -T -
+                     -cf -`: the recorded kit-copy line of old tests; since PR #1622 the kit's file
+                     list is over xargs' 131,072-byte buffer, so xargs runs tar twice, the
+                     extracting tar stops at the first archive's end, the second dies of SIGPIPE
+                     and the old test exits 125 on a clean tree (#1875); the live tests' line
+                     since #1828.
+
 Restoring (#1361, #953): the old test and every file of its `needs` come out of old_at by git
 itself (`git checkout OLD_AT -- PATH...` in the copy, which holds old_at through refs/kit/head),
 never as blob bytes written by the lever, so each keeps the mode and the link git holds there: an
@@ -205,6 +218,39 @@ NOT_STARTED = "qc sandbox: FAIL srt sandbox did not start the inner"
 NOT_RUN = 3
 FLOOR_GIB = 3
 POLL_SECONDS = 5
+
+
+@dataclass(frozen=True)
+class Repair:
+    """One listed repair of a restored file: exact OLD bytes swapped for NEW (--help, Repairs)."""
+
+    name: str
+    old: bytes
+    new: bytes
+    reason: str
+
+    def show(self, path: str) -> str:
+        old, new = self.old.decode(), self.new.decode()
+        return f"lever: repair: {path}: {self.name}: `{old}` -> `{new}` ({self.reason})"
+
+
+REPAIRS = (
+    Repair(
+        "xargs-kit-copy",
+        b"git ls-files -z | xargs -0 tar -cf -",
+        b"git ls-files -z | tar --null -T - -cf -",
+        "#1875: the kit's file list is over xargs' buffer since PR #1622, so xargs runs tar "
+        "twice and the copy dies; the live tests' line since #1828",
+    ),
+)
+
+
+def repairs(files: dict[str, bytes]) -> list[tuple[str, Repair]]:
+    """Each restored file (FILES, as at old_at) and listed repair whose old bytes it holds, a
+    line printed for each (--help, Repairs)."""
+    fixes = [(p, r) for p, body in sorted(files.items()) for r in REPAIRS if r.old in body]
+    sys.stdout.writelines(r.show(p) + "\n" for p, r in fixes)
+    return fixes
 
 
 class RefusedError(Exception):
@@ -504,9 +550,10 @@ def check_ran(how: dict[str, str], trace: Trace | None, cov: set[str]) -> list[s
     return missing
 
 
-def restore(k: Path, old_at: str, paths: list[str]) -> None:
+def restore(k: Path, old_at: str, paths: list[str], fixes: list[tuple[str, Repair]]) -> None:
     """PATHS checked out of OLD_AT into the copy K by git (mode and links as git holds them), then
-    each checked on disk against OLD_AT's tree; refused where one is not as git holds it."""
+    each checked on disk against OLD_AT's tree; refused where one is not as git holds it; then
+    each of FIXES applied to its file (--help, Repairs)."""
     co = subprocess.run(
         ["git", "--literal-pathspecs", "checkout", old_at, "--", *paths],  # noqa: S607
         cwd=k,
@@ -528,6 +575,9 @@ def restore(k: Path, old_at: str, paths: list[str]) -> None:
         if not held:
             got = stat.filemode(st.st_mode) if st else "nothing"
             refuse(f"{p} is mode {mode} at {old_at}, restored as {got}: git cannot reproduce it")
+    for p, r in fixes:
+        f = k / p
+        f.write_bytes(f.read_bytes().replace(r.old, r.new))
 
 
 def settle(k: Path) -> None:
@@ -574,6 +624,7 @@ class Lever:
     logs: Path
     case: dict[str, str]
     files: dict[str, bytes]
+    fixes: list[tuple[str, Repair]]
 
     def run_old(self, name: str, how: dict[str, str] | None) -> int:
         """The old test with FILES restored by git (restore(); committed, settle(): the coverage
@@ -581,7 +632,7 @@ class Lever:
         with HOW (the clean run), traced and measured, and refused unless it ran every file HOW
         names."""
         k, logs, files, old = self.k, self.logs, self.files, self.case["old"]
-        restore(k, self.case["old_at"], sorted(files))
+        restore(k, self.case["old_at"], sorted(files), self.fixes)
         settle(k)
         log = logs / f"{name}.old.log"
         cmd = ["just", "test", "-x", "-rA", gate_id(old)]
@@ -653,7 +704,7 @@ class Lever:
         k, case, out = self.k, self.case, list[str]()
         for side, test in (("old", gate_id(case["old"])), ("new", case["new"])):
             if side == "old":
-                restore(k, case["old_at"], sorted(self.files))
+                restore(k, case["old_at"], sorted(self.files), self.fixes)
             log = self.logs / f"collect.{side}.log"
             with tempfile.TemporaryDirectory(prefix="lever-items-") as w:
                 listed = Path(w) / "items.json"
@@ -774,7 +825,7 @@ def main() -> int:
             for b in unrestored(old, old_at, files, k):  # a hint only: the run's facts decide
                 sys.stdout.write(f"lever: note: {old} names {b}, and needs omits it\n")
             sys.stdout.write(f"restored from {old_at}: {' '.join(sorted(files))}\n")
-            lever = Lever(k, logs, case, files)
+            lever = Lever(k, logs, case, files, repairs(files))
             if background and "e2e_family" not in case and (e2e := lever.e2e()):
                 sys.stdout.write(
                     f"lever: e2e family not proved beside a full gate: {args[0]}: "

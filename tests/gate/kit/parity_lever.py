@@ -20,6 +20,10 @@ patching it, under a .gitignore naming __pycache__/ as the kit's does (#1637).
 `nostart`: the seen failure of #1402: an old test whose qc sandbox did not start (a stand-in of
 the sandbox saying what it says when srt does not start the inner, exit 66), the old test failing
 only for it.
+`xargs`: the seen failure of #1875: an old test copying the kit with the recorded kit-copy line
+(`git ls-files -z | xargs -0 tar -cf -`, under pipefail) on a kit whose file list is over xargs'
+buffer (one commit of many empty files with long names); the lever's one listed repair makes it
+the line the live tests got in #1828, printing it.
 """
 
 from __future__ import annotations
@@ -103,6 +107,15 @@ sandbox() {  # the qc sandbox's stand-in, as it ends when srt does not start the
 }
 sandbox -- true || { echo "old: the judge did not run (exit $?)"; exit 1; }
 """
+COPY = """#!/usr/bin/env bash
+set -euo pipefail
+kit="$(cd "$(dirname "$0")/.." && pwd)"
+t="$(mktemp -d)"
+trap 'rm -rf "$t"' EXIT
+(cd "$kit" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$t"
+[[ -f $t/zz/last ]] || { echo "copy: zz/last missing"; exit 1; }
+echo "copy: whole"
+"""
 PROBE = """#!/usr/bin/env bash
 : 3<>"/dev/tcp/127.0.0.1/$PROBE_PORT" || exit 1
 echo "probe: reached 127.0.0.1:$PROBE_PORT"
@@ -130,6 +143,7 @@ def _kit(s: Scratch) -> Path:
     _write(k / "tests" / "probe.sh", PROBE, 0o755)
     _write(k / "tests" / "slow.sh", SLOW, 0o755)
     _write(k / "tests" / "nostart.sh", NOSTART, 0o755)
+    _write(k / "tests" / "copy.sh", COPY, 0o755)
     _write(k / "tests" / "test_old.py", TEST)
     _write(k / "tests" / "test_new.py", TEST)
     _write(k / "tests" / "test_e2e.py", E2E)
@@ -156,6 +170,7 @@ def _kit(s: Scratch) -> Path:
         ("slow", "tests/slow.sh", "[]", "tests/slow.sh", ""),
         ("open", "tests/test_mod.py::test_ok", "[]", "tests/test_mod.py", OPENED),
         ("nostart", "tests/nostart.sh", "[]", "tests/new.sh", ""),
+        ("xargs", "tests/copy.sh", "[]", "tests/new.sh", ""),
     ):
         toml = f'old = "{old}"\nold_at = "{old_at}"\nneeds = {needs}\nnew = "{new}"\n{extra}'
         _write(k / "tests" / "parity" / name / "case.toml", toml)
@@ -245,6 +260,31 @@ def sandbox_not_started(s: Scratch) -> None:
     assert "parity FAILS" not in ran.out, ran
     assert re.search(r"^parity not run: .*; logs: \S+$", ran.out, re.MULTILINE), ran
     assert "srt sandbox did not start the inner" in _log(ran.out, "none.old.log"), ran
+
+
+def xargs_copy_repaired(s: Scratch) -> None:
+    """The seen failure (#1875): the kit's file list over xargs' 131,072-byte buffer, so the old
+    test's recorded copy line runs tar twice and dies under pipefail on a clean tree. The lever
+    repairs that one line of the restored old test by its listed repair, printing it, and parity
+    holds."""
+    k = _kit(s)
+    bulk = k / "bulk"
+    bulk.mkdir()
+    for i in range(1500):  # about 230 KB of names: one commit, empty files
+        (bulk / f"{i:04d}-{'x' * 140}").touch()
+    _write(k / "zz" / "last", "")
+    s.git(k, "add", "-A")
+    s.git(k, "commit", "-qm", "bulk")
+    ran = s.run(["python3", str(k / "tests" / "parity" / "lever.py"), "xargs"], cwd=k)
+    sys.stdout.write(f"$ tests/parity/lever.py xargs  # exit {ran.rc}\n{ran.out}\n{ran.err}\n")
+    want = (
+        "lever: repair: tests/copy.sh: xargs-kit-copy: `git ls-files -z | xargs -0 tar -cf -` "
+        "-> `git ls-files -z | tar --null -T - -cf -`"
+    )
+    assert re.search(f"^{re.escape(want)} \\(.*#1875.*\\)$", ran.out, re.MULTILINE), ran
+    assert "defect: none  old: pass (exit 0)  new: pass (exit 0)" in ran.out, ran
+    assert "parity holds" in ran.out, ran
+    assert "copy: whole" in _log(ran.out, "none.old.log"), ran
 
 
 def _meminfo(f: Path, gib: int) -> None:
@@ -446,6 +486,7 @@ if __name__ == "__main__":
         needs_as_git_holds,
         network_unreached,
         sandbox_not_started,
+        xargs_copy_repaired,
         background_run,
         e2e_family,
         opened_past_collection,
