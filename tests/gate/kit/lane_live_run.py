@@ -76,7 +76,7 @@ def refresh_waits(s: Scratch) -> None:
     heavy = Run(s, "heavy", "gh8", "zt2:p1", elsewhere)
     ev = Run(s, "eval", "gh7", "zt1:p1", lane.kit)
     try:
-        r = w.run(1, "merge", "7", w.h, "--repo", "o/r", "--wait", "0")
+        r = w.run(0, "merge", "7", w.h, "--repo", "o/r", "--wait", "0")
         stop = (
             f"step 3 kit refresh: stopped: kit refresh waits: {ev.named(lane.kit)}; nothing "
             "moved: rerun once it ends"

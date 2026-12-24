@@ -22,6 +22,8 @@ from lane_start import (
     settings_template,
     started,
     started_off,
+    stopped_refused,
+    stopped_spawn,
     sub_issue,
     unicode_title,
     unknown_send,
@@ -127,6 +129,20 @@ def test_lane_start_rerun(case: Case) -> None:
 )
 def test_lane_start_unknown_send(case: Case) -> None:
     case(unknown_send)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-exists", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_stopped_spawn(case: Case) -> None:
+    case(stopped_spawn)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-exists", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_stopped_refused(case: Case) -> None:
+    case(stopped_refused)
 
 
 @pytest.mark.criterion(

@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING, cast
 from herdr_messaging import ASSETS, agent
 from lane_review_resolution import TAPE as RESOLUTION_TAPE
 from lane_review_resolution import Lane, build
-from testkit import Scratch, kit, main, unroute
+from testkit import Scratch, detached, kit, main, systemd_run, unroute
 from testkit.owner_answer import Answer, replayed
 from testkit.owner_answer import answered as answer_merge
 from testkit.owner_answer import raised as raise_ask
@@ -119,6 +119,7 @@ class World:
             "GIT_COMMITTER_NAME": "t",
             "GIT_COMMITTER_EMAIL": "t@example.com",
         }
+        systemd_run(s)  # merge's detached routine runs in a unit of the stand-in's
         self.r, self.wt = s.root / "repo", s.root / "wt"
         s.run(["git", "clone", "-q", "--no-checkout", self.source, str(self.r)])
         s.git(self.r, "checkout", "-q", "-B", BASE, base_at)
@@ -133,7 +134,11 @@ class World:
 
     def run(self, want: int, *args: str, pane: str = SUP) -> Ran:
         """octo-feather-lane ARGS in the lane worktree from PANE, exit WANT, printed as said."""
-        r = self.s.run([L, *args], want=want, cwd=self.wt, env={"HERDR_PANE_ID": pane})
+        r = detached(
+            self.s,
+            args,
+            self.s.run([L, *args], want=want, cwd=self.wt, env={"HERDR_PANE_ID": pane}),
+        )
         said = f"$ octo-feather-lane {' '.join(args)}  # exit {r.rc}\n{r.out}\n{r.err}"
         sys.stdout.write(said.rstrip() + "\n")  # each command and its output: the demo's
         return r
