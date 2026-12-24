@@ -99,7 +99,6 @@ __all__ = [
 import datetime as dt
 import fcntl
 import json
-import time
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -582,8 +581,12 @@ class SlotQueue:
                 else "no run holds it and none recorded its end"
             )
             whose = "self-grant"
+            bnd = self.rule.bound_ms // 1000
             if why == "bound":  # a director's or the queue's grant (#1412)
-                how = f"its run ended, no run within the {self.rule.bound_ms // 1000} s bound"
+                how = f"its run ended, no run within the {bnd} s bound"
+                whose = f"grant by {g.by}"
+            elif why == "unused":  # one no run started under (#1858)
+                how = f"no run started under it within the {bnd} s bound"
                 whose = f"grant by {g.by}"
             steps.append(self._event(t, f"lane {g.lane}'s {whose} ended ({how})"))
         for p in passes:
@@ -599,9 +602,10 @@ class SlotQueue:
         self,
     ) -> tuple[list[_Pass], list[tuple[Grant, str]], list[Queued], list[Queued], list[Wake], Ms]:
         """The check under KIND's files lock: its hand-overs, the grants it ended with nobody to
-        hand to (and why: a self-grant's run ended, or gone; another's run ended a bound ago), the
-        queued lanes it dropped (lane record gone), the queue left, the wakes it starts, and its
-        time. Writes nothing unless something changed."""
+        hand to (and why: a self-grant's run ended, or gone; another's run ended a bound ago, or
+        none started under it within the bound), the queued lanes it dropped (lane record gone),
+        the queue left, the wakes it starts, and its time. Writes nothing unless something
+        changed."""
         wait, bnd = self.rule.grace_ms, self.rule.bound_ms
         with self._locked():
             t = self.clock()
@@ -643,11 +647,13 @@ class SlotQueue:
                 gs = [*[x for x in gs if x.lane not in (g.lane, q.lane)], new]
                 passes.append(_Pass(g, why, q, new))
             # nobody to hand to: a self-grant ends with its run, a director's or the queue's once
-            # its last run ended a bound ago (#1412); one never run under keeps its hours
+            # its last run ended a bound ago (#1412), or no run started under it within the bound
+            # (#1858)
             ended = [
-                (g, why if g.by.startswith("self ") else "bound")
+                (g, why if g.by.startswith("self ") or why == "unused" else "bound")
                 for g, why in due[len(passes) :]
                 if g.by.startswith("self ")
+                or why == "unused"
                 or (why == "ended" and t - _parse_precise(ends[g.lane, g.since]) >= bnd)
             ]
             gs = [g for g in gs if g not in {e for e, _ in ended}]
@@ -845,14 +851,15 @@ class SlotQueue:
         return Outcome(wakes=(Wake(t + self.rule.grace_ms),))
 
     def status(self) -> list[str]:
-        """KIND's status lines: its count, grants, the run holding it, its queue, a free slot."""
+        """KIND's status lines: its count and no-run bound, grants, the run holding it, its queue,
+        a free slot."""
         kind, b, t = self.kind, self.rule, self.clock()
         over = f", over heavy_items {b.heavy_items} items" if kind == "heavy" else ""
         rs = self.held()
         queued, freed = self._queue_file()
         qs = "; ".join(f"{i}. {q.show()}" for i, q in enumerate(queued, 1))
         out = [
-            f"{kind} ({b.count} slot(s){over}; {WHAT[kind]}):",
+            f"{kind} ({b.count} slot(s){over}; {WHAT[kind]}; no-run bound {b.bound_ms // 1000} s):",
             f"  holder: {self._holders(t)}",
             f"  run holding it now: {'; '.join(r.show(kind) for r in rs) if rs else 'none'}",
             f"  queue: {qs or 'none'}",
@@ -868,8 +875,9 @@ class SlotQueue:
 
 
 def system_clock() -> Ms:
-    """The commands' clock: now, in epoch milliseconds."""
-    return time.time_ns() // 1_000_000
+    """The commands' clock: now, in epoch milliseconds, read as datetime's now, the clock the
+    kit's other commands read (#1858)."""
+    return (dt.datetime.now(dt.UTC) - EPOCH) // MS
 
 
 def home(env: Mapping[str, str]) -> Path:

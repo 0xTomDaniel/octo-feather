@@ -6,7 +6,9 @@
 #     upgrade; unshare -rm ok, refused FAILED naming its error; the state folder's lanes/ ok, absent MISSING naming
 #     mkdir -p; the kit install clone on main ok (detached on main too), on another branch NOT ON MAIN naming git switch
 #     main, no clone named with the fix; a detached worktree at main ok (the box's layout, also with
-#     OCTO_FEATHER_KIT_INSTALL unset: the kit dir, octo-feather-lane's kit_install()), on a branch or off main NOT ON MAIN; agent-browser's Chrome outside the cache folder ok, under it
+#     OCTO_FEATHER_KIT_INSTALL unset: the kit dir, octo-feather-lane's kit_install()), on a branch or off main NOT ON MAIN;
+#     the owner's login shell (#1837): no octo-feather-inbox found MISSING naming the fix, the fix run as printed ok and
+#     octo-feather-inbox list runs there, another one found first NOT THE KIT'S naming the link; agent-browser's Chrome outside the cache folder ok, under it
 #     UNREADABLE IN THE QC SANDBOX, none MISSING, both naming agent-browser install; ffmpeg ok, absent OPTIONAL with
 #     exit 0; the sharing MANUAL step always. herdr, gh, jq and git absent: MISSING with each install command, exit 1.
 #   gh by the account it acts as (#1521), the testkit's gh over tapes of real gh (testkit/recordings/install-check-*-dead.json):

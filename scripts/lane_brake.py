@@ -48,10 +48,10 @@ __all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main"]
 
 BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merge.kit_install)
 # The box's settings file over them (#lanes-start), and its template at the kit install's root.
-BOX = "box.toml"  # a box config file (box_config.path)
+BOX = box_config.BOX  # a box config file (box_config.path)
 TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
-LIMIT = 7  # the spec's default lane limit (#lanes-start)
+LIMIT = 10  # the spec's default lane limit (#lanes-start)
 WEEK = dt.timedelta(days=7)
 FLOOR = dt.timedelta(hours=6)  # the week's average taken over no less than its first six hours
 LAST = (dt.timedelta(hours=1), dt.timedelta(hours=6))  # the last hours' burn: a reading this old
@@ -395,10 +395,11 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
 
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
 LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
-KEYS = (RESERVE_KEY, LIMIT_KEY, OFF)  # the box's settings, the template's order (TEMPLATE)
+POINTS = "compaction_points"  # read by scripts/pi-role (box_config.box_setting), not the start
+KEYS = (RESERVE_KEY, LIMIT_KEY, OFF, POINTS)  # the box's settings, the template's order (TEMPLATE)
 # The box file's schema (quality spec #acceptance-edge-validated), checked by the box config
 # files' one loader (box_config.fault).
-BOX_SCHEMA = box_config.SCHEMAS / "box-settings.schema.json"
+BOX_SCHEMA = box_config.BOX_SCHEMA
 # What each setting must be, and the fix's example, as a refusal says them.
 FIX = {
     RESERVE_KEY: ("is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
@@ -406,6 +407,10 @@ FIX = {
     OFF: (
         "is no time (an ISO 8601 string or a TOML date-time, in UTC's range)",
         f'{OFF} = "2026-12-13T12:00:00Z"',
+    ),
+    POINTS: (
+        "is no table of compaction points (vendor or vendor/id = whole tokens, 1 or more)",
+        f"[{POINTS}] anthropic = 367000",
     ),
 }
 
@@ -450,6 +455,7 @@ class Box:
     usage_reserve: float | None = None
     lane_limit: int | None = None
     off: dt.datetime | None = None
+    compaction_points: dict[str, int] | None = None  # read by pi-role, here only logged
 
     @property
     def source(self) -> str:
@@ -458,7 +464,12 @@ class Box:
     def given(self) -> dict[str, object]:
         """Each setting the file sets, as the director log holds it (a time as its UTC stamp)."""
         off = stamp(self.off) if self.off else None
-        v = {RESERVE_KEY: self.usage_reserve, LIMIT_KEY: self.lane_limit, OFF: off}
+        v: dict[str, object] = {
+            RESERVE_KEY: self.usage_reserve,
+            LIMIT_KEY: self.lane_limit,
+            OFF: off,
+        }
+        v[POINTS] = self.compaction_points
         return {k: x for k, x in v.items() if x is not None}
 
 
@@ -566,6 +577,7 @@ def box(path: Path, keys: str) -> Box | Refused:
         None if reserve_ is None else float(reserve_),
         None if limit is None else int(limit),
         off,
+        cast("dict[str, int] | None", given.get(POINTS)),  # valid above
     )
 
 
@@ -645,8 +657,11 @@ def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
 
 
 def default(s: Settings, key: str) -> object:
-    """KEY's value without the box file (the kit's default), as the director log holds it."""
+    """KEY's value without the box file (the kit's default), as the director log holds it;
+    compaction_points None: its kit list is pi-role's (COMPACTION_POINTS), not the start's."""
     kit = replace(s, box=Box(s.box.path))
+    if key == POINTS:
+        return None
     if key == OFF:
         t = off_until(kit)[0]
         return stamp(t) if t else None

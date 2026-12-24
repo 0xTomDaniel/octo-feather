@@ -22,3 +22,11 @@
 # usage_brake_off_until: the usage refusal switched off until this time (an ISO 8601 time or a TOML date-time, UTC
 # unless it says so); from it on, the refusal applies again with no edit.
 # usage_brake_off_until = "2026-12-13T12:00:00Z"
+
+# compaction_points: compaction points in tokens over the kit's list (scripts/pi-role --help, Compaction point; roles
+# spec #launch-compaction), one per vendor in it: a vendor's key sets the point of each of its models, or gives one to a
+# vendor the list lacks; a vendor/id key, a model as role files name it, sets that model's over its vendor's. Whatever
+# proxy serves it. Read by every pi-role launch, which says each launch's point and its source.
+# Kept last: a TOML table holds every line after it.
+# [compaction_points]
+# "anthropic" = 367000

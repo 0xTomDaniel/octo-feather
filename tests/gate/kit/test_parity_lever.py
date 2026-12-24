@@ -12,6 +12,7 @@ from parity_lever import (
     opened_past_collection,
     sandbox_not_started,
     stopped,
+    xargs_copy_repaired,
 )
 
 Case = Callable[..., None]
@@ -29,6 +30,10 @@ def test_network_unreached(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-parity-pass-told")
 def test_sandbox_not_started(case: Case) -> None:
     case(sandbox_not_started)
+
+
+def test_xargs_copy_repaired(case: Case) -> None:
+    case(xargs_copy_repaired)
 
 
 def test_background_run(case: Case) -> None:
