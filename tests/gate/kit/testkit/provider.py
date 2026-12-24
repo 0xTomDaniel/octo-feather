@@ -53,6 +53,7 @@ class Asked(NamedTuple):
     tools: bool  # it offers tools
     messages: int  # its messages
 
+
 HOLD_S = 120  # --hold's bound
 
 
@@ -204,6 +205,13 @@ def append(log: str | None, rec: object) -> None:
             f.write(json.dumps(rec) + "\n")
 
 
+def held(hold: str | None) -> None:
+    """With --hold HOLD, wait until HOLD exists, at most HOLD_S."""
+    t0 = time.monotonic()
+    while hold and not Path(hold).exists() and time.monotonic() - t0 < HOLD_S:
+        time.sleep(0.05)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--log")
@@ -253,9 +261,7 @@ def main() -> None:
                 self.wfile.write(out)
                 return
             append(log, json.loads(body))
-            t0 = time.monotonic()
-            while a.hold and not Path(a.hold).exists() and time.monotonic() - t0 < HOLD_S:
-                time.sleep(0.05)
+            held(a.hold)
             self.send_response(200)
             self.send_header("content-type", "text/event-stream")
             self.end_headers()
