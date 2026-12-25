@@ -159,11 +159,12 @@ SIGTERM` (or SIGINT); a second such signal while it cleans up is ignored. The lo
 (below).
 
 Scratch (#694, #1515): the lever runs again under a scratch root of its own, kind parity
-(scripts/octo-feather-scratch --help, run: the kit's, else the one on PATH), so its log dir,
-mise state dir and every temp dir its runs make are there, removed at its end whatever the exit,
-and a killed run's by the next sweep. The log dir, the run's evidence whatever its result (parity
-holds or fails, a refusal, a stop), is kept past it (octo-feather-scratch keep), its path printed
-last (`logs: DIR`), bounded as octo-feather-scratch --help, keep, says.
+(scripts/octo-feather-scratch --help, run; the copy `octo-feather-scratch copy` names: its --help,
+Installed), so its log dir, mise state dir and every temp dir its runs make are there, removed at
+its end whatever the exit, and a killed run's by the next sweep. The log dir, the run's evidence
+whatever its result (parity holds or fails, a refusal, a stop), is kept past it
+(octo-feather-scratch keep), its path printed last (`logs: DIR`), bounded as octo-feather-scratch
+--help, keep, says.
 
 The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
 common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below;
@@ -748,10 +749,16 @@ class Lever:
 
 
 def scratch() -> str | None:
-    """The scratch command: the kit's beside this lever, else the one on PATH (a copy holding the
-    lever alone), else none (an old kit: the lever runs with no root, as before)."""
+    """The scratch command: the copy the kit's beside this lever names (else the one on PATH: a
+    copy holding the lever alone) by `octo-feather-scratch copy` (its --help, Installed; #1896),
+    that copy itself if it cannot say (an old kit), else none (the lever runs with no root)."""
     own = ROOT / "scripts" / "octo-feather-scratch"
-    return str(own) if own.is_file() else shutil.which("octo-feather-scratch")
+    found = str(own) if own.is_file() else shutil.which("octo-feather-scratch")
+    if not found:
+        return None
+    ask = [sys.executable, found, "copy", "--as", "lever"]
+    p = subprocess.run(ask, stdout=subprocess.PIPE, text=True, check=False)
+    return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else found
 
 
 def own_root() -> None:

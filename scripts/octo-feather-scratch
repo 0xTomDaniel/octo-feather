@@ -126,6 +126,42 @@ set one per scenario; the factory never does). A target whose UID or factory dir
 told here: set OCTO_FEATHER_SCRATCH to a dir of at most 15 bytes, or a socket-making tool under a
 root may refuse its path as too long.
 
+Installed (quality #recipes-installed-scratch, #1896): only the installed kit's copy changes the
+factory's scratch folder, /tmp/of-UID (OCTO_FEATHER_SCRATCH unset, or naming that folder): a
+worktree's copy may be a draft nobody has reviewed. The installed copy is the first on the
+caller's PATH past its leading entries that are in the kit of PATH's first copy (what a kit's
+justfile, or a drive's entry, puts first: its scripts and herdr-comms assets dirs; `uv run` in it:
+its .venv/bin, so a gate's test items see the same) or are the active virtualenv's bin
+(VIRTUAL_ENV), the same whichever copy asks. This is the one statement of that rule:
+the kit's gate (justfile check-tests), qc (justfile qc), octo-feather-integrate and the verify
+drive ask `copy` which copy to run (plain python3, no environment needed). Another copy asked
+there to sweep, run, agent, park, close or keep refuses, whoever asked: exit 77, naming the
+installed copy on stderr, nothing removed or made; list, need, memory, checkout, copy and
+agent-peak, which remove nothing, answer. With no copy on PATH (no kit installed: CI, a
+maintainer's clone) a run on that folder works in a scratch folder made for it, /tmp/ofXXXXXXXX
+(its length the budget's, below), set for CMD and all it runs (OCTO_FEATHER_SCRATCH); what the run
+records (its timings, reports, peaks and the scratch log) stays in the caller's own state dir. At
+its end the folder is removed when CMD exited 0, its line first in the scratch log (Removal log:
+its rule `the folder made for its KIND run, which exited 0`), else kept and named on stderr as its
+failure evidence. Other commands there answer on the folder itself. A
+folder of a run's or a test's own (OCTO_FEATHER_SCRATCH naming another folder) is any copy's. The
+stated limit: a factory that sets OCTO_FEATHER_SCRATCH to a folder of its own (Length budget) is
+not told from a test's.
+  octo-feather-scratch copy [--as WHO]
+      The copy that handles the caller's scratch folder, its path on stdout: this one on a folder
+      of its own or with no kit installed, else the installed one; one line on stderr, as WHO:
+      `WHO: scratch by COPY (WHY) in FOLDER`. Reads only; exit 0.
+
+Removal log (quality #acceptance-scratch-removal-logged): every removal of a root, or of part of
+one, by any rule (sweep's each, close, a run's own root at its end, keep's bound, a folder made
+for a run, Installed), is first a line
+in the scratch log, MEMORY_LOG (scratch-memory.log in the state dir, below), whatever becomes of
+the command's own output: `TIME removal: octo-feather-scratch: removes ROOT (SIZE, KIND; owner
+OWNER; RULE) by COPY`, COPY this copy's path (a root with no marker: `no marker` for its kind and
+owner). A removal whose line cannot be written is not made: the root is left, named on stderr with
+the log and why, as any root left. The log's readers of waits and notices (memory, the director's
+notices) read only its memory lines.
+
 A root is the factory's only when it sits directly in the factory dir and holds MARKER (JSON:
 kind, pid, cwd, kept, parent, for a kept one the path it came from, for an agent root its
 session, pane and parked, for a checkout's root the checkout), written whole (renamed into place)
@@ -390,6 +426,7 @@ HOLDERS_S = 30
 SHORT = 75  # EX_TEMPFAIL (sysexits.h): try again once space is freed
 UNSCOPED = 69  # EX_UNAVAILABLE: a run scope due and not made (docstring, Run scope)
 KIT = Path(__file__).resolve().parents[1]
+COPY = Path(__file__).resolve()  # this copy of the kit's, named in each removal line and refusal
 # The run scope's gate: started outside the scope, it execs CMD only once the scope holds it (a
 # byte on fd ARGV[1]; EOF: refused, CMD never run), with the environment it was started with
 # (/proc/self/environ: Python's own locale coercion may have added LC_CTYPE since).
@@ -433,6 +470,102 @@ def factory() -> Path:
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
         sys.exit(f"{ME}: {f} is not a dir of this user's (uid {os.getuid()}); not used")
     return f
+
+
+NOT_MINE = 77  # EX_NOPERM (sysexits.h): the factory's folder is the installed copy's (Installed)
+CHANGES = ("sweep", "run", "agent", "park", "close", "keep")  # each changes the factory's roots
+
+
+def installed() -> Path | None:
+    """The installed kit's copy: the first on the caller's PATH past its leading entries that are
+    in the kit of PATH's first copy (what a kit's justfile or a drive's entry puts first: its
+    scripts and herdr-comms assets dirs; uv's run in it: its .venv/bin) or the active virtualenv's
+    bin (VIRTUAL_ENV, as `uv run` puts it first), the same whichever copy asks; None if none
+    (docstring, Installed)."""
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    first = shutil.which(ME, path=os.pathsep.join(dirs))
+    if first:
+        real = Path(first).resolve()
+        kit = real.parents[1] if real.parent.name == "scripts" else None  # a lone copy: no kit
+        venv = os.environ.get("VIRTUAL_ENV")
+        venv_bin = Path(venv, "bin").resolve() if venv else None
+        while dirs and ((d := Path(dirs[0]).resolve()) == venv_bin or (kit and kit in d.parents)):
+            dirs.pop(0)
+    found = shutil.which(ME, path=os.pathsep.join(dirs))
+    return Path(found).resolve() if found else None
+
+
+def the_factorys(f: str | Path) -> bool:
+    """Whether F is the factory's scratch folder, /tmp/of-UID (docstring, Installed)."""
+    factory = f"/tmp/of-{os.getuid()}"  # noqa: S108  the factory's folder (Files)
+    if os.path.abspath(f) == factory:  # noqa: PTH100
+        return True
+    try:
+        return Path(f).samefile(factory)
+    except OSError:
+        return False
+
+
+def handler() -> tuple[Path, str]:
+    """The copy that handles the caller's scratch folder, and why (docstring, Installed)."""
+    own = os.environ.get(ENV)
+    if own and not the_factorys(own):
+        return COPY, "a folder of its own"
+    other = installed()
+    if other is None:
+        return COPY, "no kit installed: a folder made for its run"
+    return other, "the installed kit's"
+
+
+def copy_cmd(who: str) -> int:
+    """The copy that handles the caller's scratch folder on stdout, and one line saying it, as WHO,
+    on stderr (docstring, copy)."""
+    c, why = handler()
+    folder = os.environ.get(ENV) or f"/tmp/of-{os.getuid()}"  # noqa: S108  (Files)
+    sys.stderr.write(f"{who}: scratch by {c} ({why}) in {folder}\n")
+    sys.stdout.write(f"{c}\n")
+    return 0
+
+
+def mine(f: Path, cmd: str) -> None:
+    """CMD refused, exit NOT_MINE, when F is the factory's folder and the installed copy is another
+    copy than this one (docstring, Installed)."""
+    if not the_factorys(f):
+        return
+    other = installed()
+    if other is None or other == COPY:
+        return
+    say(
+        f"refused: {cmd} on the factory's scratch folder {f} by {COPY}, not the installed kit's"
+        f" copy; the installed copy does what that folder needs: {other} (the one PATH names);"
+        " nothing removed"
+    )
+    sys.exit(NOT_MINE)
+
+
+def made() -> Path:
+    """A scratch folder made for a run where no kit is installed (no root: no marker), set in this
+    process's environment for the run and all it runs (docstring, Installed)."""
+    f = Path(tempfile.mkdtemp(prefix="of", dir="/tmp"))  # /tmp/ofXXXXXXXX: Length budget
+    os.environ[ENV] = str(f)
+    return f
+
+
+def made_end(f: Path, kind: str, rc: int) -> None:
+    """Folder F made for a KIND run (made) at that run's end, exit RC: removed when 0, its line
+    first in the scratch log, else kept, named, as the run's failure evidence (and when the line
+    cannot be written)."""
+    if rc == 0:
+        why = removal_logged(f, size(f), f"the folder made for its {kind} run, which exited 0")
+        if not why:
+            shutil.rmtree(f, ignore_errors=True)
+            return
+        say(f"kept: {f}, the scratch folder made for this run: {why}")
+        return
+    say(
+        f"kept: {f}, the scratch folder made for this run (exit {rc}): its failure evidence;"
+        " remove it once read"
+    )
 
 
 def new_root(f: Path) -> Path:
@@ -662,10 +795,29 @@ def mounted(d: Path) -> list[str]:
     return [p for p in points if p == real or p.startswith(real + "/")]
 
 
-def remove(d: Path) -> str | None:
-    """D removed whole (a read-only dir in it made writable first); why not, else None."""
+def removal_logged(d: Path, n: int, rule: str) -> str | None:
+    """D's removal, of N bytes by RULE, its line in the scratch log (docstring, Removal log)
+    first; why not, else None."""
+    r = marker(d)
+    whose = f"{r.kind}; owner {owner(r)}" if r else "no marker"
+    log = state_dir() / MEMORY_LOG
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a") as out:
+            what = f"{d} ({readable(n)}, {whose}; {rule})"
+            out.write(f"{utc(time.time())} removal: {ME}: removes {what} by {COPY}\n")
+    except OSError as e:
+        return f"the scratch log {log} is unwritable ({e.strerror or e}): nothing removed unlogged"
+    return None
+
+
+def remove(d: Path, n: int, rule: str) -> str | None:
+    """D, of N bytes, removed whole by RULE (a read-only dir in it made writable first), once its
+    line is in the scratch log (removal_logged); why not, else None."""
     if m := mounted(d):
         return f"left: a mount under it ({', '.join(m)})"
+    if why := removal_logged(d, n, rule):
+        return f"left: {why}"
 
     def unlock(fn: object, p: str, _e: BaseException) -> None:
         Path(p).parent.chmod(stat.S_IRWXU)
@@ -681,17 +833,18 @@ def remove(d: Path) -> str | None:
     return None
 
 
-def discard(d: Path, wait: float = 0) -> int | str:
-    """D removed only under its lock, taken exclusive, with no process using it (docstring,
+def discard(d: Path, rule: str, wait: float = 0) -> int | str:
+    """D removed by RULE only under its lock, taken exclusive, with no process using it (docstring,
     Liveness), waiting up to WAIT seconds for its users to end; its size when removed, else why
-    D is left, named: in use (a later sweep removes it once unused) or held by a mount."""
+    D is left, named: in use (a later sweep removes it once unused), held by a mount, or its
+    removal unlogged (remove)."""
     end = time.monotonic() + wait
     while True:
         with locked(d) as free:
             who = users([d])[d] if free else ["its lock held"]
             if not who:
                 n = size(d)
-                if left := remove(d):
+                if left := remove(d, n, rule):
                     say(f"{d} {left}")
                     return left.removeprefix("left: ")
                 return n
@@ -747,7 +900,7 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # no
                 if r.parked
                 else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
             )
-            if left := remove(r.path):
+            if left := remove(r.path, n, why):
                 say(f"{r.path} ({readable(n)}, {r.kind}) {left}")
                 continue
             say(f"removed {r.path} ({readable(n)}, {r.kind}; {why})")
@@ -2452,8 +2605,8 @@ def run_admit(f: Path, kind: str, relay: Relay, items: int | None, *, own: bool 
     return admit(what, need, lambda: relay.got[0] if relay.got else 0)
 
 
-def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
-    """A run's end, whatever its exit: its scope stopped, its root's lock released, the root
+def run_end(scope: RunScope | None, fd: int, d: Path, kind: str) -> None:
+    """A KIND run's end, whatever its exit: its scope stopped, its root's lock released, the root
     discarded."""
     if scope:
         scope.stop()  # once stopped, a no-op
@@ -2463,7 +2616,7 @@ def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
     # a process CMD started, still working in it, keeps it (code review); blind: left unsaid,
     # CMD's output its own (docstring, Blind)
     if not blind():
-        discard(d, END_WAIT)
+        discard(d, f"its {kind} run ended", END_WAIT)
 
 
 def run(f: Path, kind: str, cmd: list[str], items: int | None = None, *, own: bool = False) -> int:
@@ -2520,7 +2673,7 @@ def run(f: Path, kind: str, cmd: list[str], items: int | None = None, *, own: bo
         record(kind, start, rc, sampler, memory, items)
         return rc
     finally:
-        run_end(scope, fd, d)
+        run_end(scope, fd, d, kind)
 
 
 def keep(f: Path, path: Path) -> int:
@@ -2605,7 +2758,8 @@ def close(f: Path, sessions: list[str]) -> int:
     for r in (r for s in sessions for r in agent_roots(f, s)):
         if why:
             say(f"{r.path} left: the /proc scan is blind, {why}; a sweep that sees removes it")
-        got = f"the /proc scan is blind, {why}" if why else discard(r.path, CLOSE_WAIT)
+        rule = f"its agent {r.pane} closed"
+        got = f"the /proc scan is blind, {why}" if why else discard(r.path, rule, CLOSE_WAIT)
         if isinstance(got, int):
             say(f"removed {r.path} ({readable(got)}, {r.kind}; its agent {r.pane} closed)")
         done = {"removed": got} if isinstance(got, int) else {"left": got}
@@ -2622,7 +2776,21 @@ def selection(v: str) -> int:
     return int(v)
 
 
-def main() -> int:
+def no_kit() -> bool:
+    """Whether a run here works in a folder made for it: on the factory's folder, no kit installed
+    (docstring, Installed)."""
+    own = os.environ.get(ENV)
+    return not (own and not the_factorys(own)) and installed() is None
+
+
+def run_args(a: argparse.Namespace) -> tuple[str, list[str], int | None, bool]:
+    """run's KIND, CMD, --items and --own, as main parsed them."""
+    cmd = cast("list[str]", a.command)
+    cmd = cmd[1:] if cmd[:1] == ["--"] else cmd
+    return cast("str", a.kind), cmd, cast("int | None", a.items), cast("bool", a.own)
+
+
+def main() -> int:  # noqa: C901, PLR0911, PLR0915  a branch per command
     ap = argparse.ArgumentParser(
         prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -2630,6 +2798,7 @@ def main() -> int:
     sub.add_parser("list")
     sub.add_parser("sweep")
     sub.add_parser("memory")
+    sub.add_parser("copy").add_argument("--as", dest="who", default=ME)
     n = sub.add_parser("need")
     n.add_argument("kind", nargs="?")
     n.add_argument("--role")
@@ -2659,7 +2828,18 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "memory":  # read only: no factory dir made
         sys.exit(memory_cmd())
+    if a.cmd == "copy":  # read only: no factory dir made
+        return copy_cmd(cast("str", a.who))
+    if a.cmd == "run" and no_kit():  # a folder made for the run (Installed)
+        (kind, cmd, items, own), m, rc = run_args(a), made(), 1  # rc 1: ended before CMD did
+        try:
+            rc = run(factory(), kind, cmd, items, own=own)
+        finally:
+            made_end(m, kind, rc)
+        return rc
     f = factory()
+    if a.cmd in CHANGES:
+        mine(f, a.cmd)
     agents = {
         "agent": lambda: agent(
             f, cast("str", a.session), cast("str | None", a.pane), cast("str | None", a.role)
@@ -2675,10 +2855,8 @@ def main() -> int:
         sweep(f)
         return 0
     if a.cmd == "run":
-        cmd = cast("list[str]", a.command)
-        own, items = cast("bool", a.own), cast("int | None", a.items)
-        cmd = cmd[1:] if cmd[:1] == ["--"] else cmd
-        return run(f, cast("str", a.kind), cmd, items, own=own)
+        kind, cmd, items, own = run_args(a)
+        return run(f, kind, cmd, items, own=own)
     if a.cmd == "need":
         kind, role = cast("str | None", a.kind), cast("str | None", a.role)
         items = cast("int | None", a.items)

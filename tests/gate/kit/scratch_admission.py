@@ -137,6 +137,13 @@ HEAD = re.compile(
 WINDOW = 15  # the demo's start window, seconds
 
 
+def memory_lines(s: Scratch) -> list[str]:
+    """The scratch log's memory lines (waits and notices), its removal lines aside
+    (octo-feather-scratch --help, Removal log)."""
+    log = (state(s) / "scratch-memory.log").read_text().splitlines()
+    return [x for x in log if " memory: " in x]
+
+
 def scoped(unit: str, *cmd: str) -> list[str]:
     """CMD run in plain scope UNIT of the box's user manager (the real systemd-run, whatever
     stand-in the scenario put on PATH): inside no run."""
@@ -306,7 +313,7 @@ def refused(s: Scratch) -> None:
         r" after 2 s: could not fit once earlier holders end: need [0-9.]+ GB",
         calls[1],
     ), calls
-    log = (state(s) / "scratch-memory.log").read_text().splitlines()
+    log = memory_lines(s)
     assert len(log) == 4, log  # the wait's start, its two notices, its end
     assert re.fullmatch(
         rf"\S+Z memory: octo-feather-scratch: a {kind} run in .+ \(pid \d+\) waits for memory, in"
@@ -328,7 +335,7 @@ def refused(s: Scratch) -> None:
     assert (s.root / "ok").exists(), "a small run, admitted at once, never ran"
     assert "waits for memory" not in ok.err, ok.err
     assert len(told()) == 2, "the director told of a start admitted at once"
-    assert len((state(s) / "scratch-memory.log").read_text().splitlines()) == 4
+    assert len(memory_lines(s)) == 4
     show(f"director w1:p9 received: {calls[0]}\nlogged: {log[0]}")
 
 
@@ -730,7 +737,7 @@ def raced(s: Scratch) -> None:
     finally:
         runs.stop()
     assert told() == [], f"the director told of an ordinary wait: {told()}"
-    log = (state(s) / "scratch-memory.log").read_text().splitlines()
+    log = memory_lines(s)
     show("scratch-memory.log:\n" + "\n".join(log))
     assert len(log) == 2, log  # the wait's start, then its end
     assert log[0].endswith("(not told: an ordinary wait)"), log
