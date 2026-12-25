@@ -13,3 +13,7 @@ No live Herdr, GitHub or model route.
 ## Rerun at 629e1094e (only the sweep command removes closed lanes' parked roots)
 
 - `verify-octo-feather run scratch-roots`: exit 0, all 25 cases PASS, `park-swept` (the sweep command) removing the archived lane's parked root as before; evidence record 20261225T083243Z-dd703b91.
+
+## Rerun at 8c0eb55fc (every sweep applies the closed-lane rule once the lane's teardown is done)
+
+- `verify-octo-feather run scratch-roots`: exit 0, all 25 cases PASS (`park-swept`: the lane has no post-merge record, so its root goes); evidence record 20261225T090006Z-7c13421f.
