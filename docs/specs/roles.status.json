@@ -259,6 +259,30 @@
         "tests/gate/kit/compaction_point.py"
       ]
     },
+    "acceptance-reach-proof": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reach-once": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reach-unserved": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reach-other-model": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reach-redone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reach-window": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-overlay-applies": {
       "status": "built",
       "pr": 1781,
