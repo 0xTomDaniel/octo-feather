@@ -9,10 +9,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       parked (an agent root, Agent roots below).
   octo-feather-scratch sweep
       Removes each stale root older than MIN_AGE (10 minutes), each kept root over the bound, and
-      (this command only) each parked agent root of a closed lane (Agent roots, park), one line
-      each naming it with its size; leaves live roots, younger ones, and every dir without the
-      marker, whatever its age or name. Where its scan is blind (Liveness, Blind) it removes only
-      kept roots over the bound and leaves the rest, one line naming why.
+      each parked agent root of a closed lane (Agent roots, park), one line each naming it with
+      its size; leaves live roots, younger ones, and every dir without the marker, whatever its
+      age or name. Where its scan is blind (Liveness, Blind) it removes only kept roots over the
+      bound and leaves the rest, one line naming why.
   octo-feather-scratch need KIND [--items N]
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
@@ -92,15 +92,20 @@ removes one there (the stated limit).
       uses (or a blind scan, or a mount under it) is kept whole, named with why; an entry not
       removed is named with why. Whatever the trim did, the root stays parked and the exit is 0:
       a trim that fails is still a park.
-      The sweep command (not the sweep a run or an agent starts with, so the lane teardown that
-      runs under `run` removes and names its own lane's roots: octo-feather-lane --help, post-merge
-      step 8) removes a parked root whose SESSION an archived lane's hand-off log of the sweep's
-      own Herdr session names (octo-feather-state's lanes/archive/; handoff_log.sessions) and
-      no open lane's log or the director's log there does: no agent of a closed lane is
-      resumed (comms spec #roles-park). It is named with that lane. Nothing else proves a lane
-      closed: not a working directory gone. Another Herdr session's parked root is left to that
-      session (or PARKED_MAX); a hand-off log unread removes none on this ground, named; a blind
-      sweep leaves it (Blind).
+      Every sweep (the sweep command's, and the one each run and agent spawn starts with)
+      removes a parked root whose SESSION an archived lane's hand-off log of the sweep's own
+      Herdr session names (octo-feather-state's lanes/archive/; handoff_log.sessions), no open
+      lane's log or the director's log there does, and whose pane no open lane's record names
+      its supervisor (a shared supervisor's, kept as the teardown keeps it): no agent of a
+      closed lane is resumed (comms spec #roles-park). Only once that lane's teardown is no
+      longer to come: its post-merge record (octo-feather-lane --help, post-merge; read by
+      post_merge.read) holds step 8 teardown ok, or the lane has none (closed before the
+      routine, or never merged). A record without that step (pending, stopped) leaves the
+      lane's roots to its teardown, which removes and counts them; a record unread leaves them,
+      named. Each root removed is named with its lane. Nothing else proves a lane closed: not a
+      working directory gone, nor an age. Another Herdr session's parked root is left to that
+      session (or PARKED_MAX); a hand-off log unread removes none on this ground, named; a
+      blind sweep leaves it (Blind).
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr, once no process uses it
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
@@ -361,6 +366,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar, cast
 
 if TYPE_CHECKING:
+    import types
     from collections.abc import Callable, Generator, Mapping
 
 ENV = "OCTO_FEATHER_SCRATCH"
@@ -716,16 +722,16 @@ def over_bound(rs: list[Root], kind: str | None = None) -> list[Root]:
     return out
 
 
-def sweep(f: Path, kind: str | None = None, *, stale: bool = True, lanes: bool = False) -> int:  # noqa: C901  a skip per root kind
+def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # noqa: C901  a skip per root kind
     """Stale roots (STALE) and kept ones over the bound (of KIND, if given) removed, each named;
-    with LANES (the sweep command's), parked agent roots of closed lanes too (docstring, park)."""
+    with STALE, parked agent roots of closed lanes too (docstring, park)."""
     rs = roots(f)
     extra = set(over_bound(rs, kind))
     removed, unseen, why_blind = 0, 0, blind()
-    parked = lanes and any(r.parked and r.kind == AGENT for r in rs)
-    closed, unread = closed_lanes() if parked else ({}, None)
-    if unread:
-        say(f"sweep: no parked root removed for its closed lane: {unread}")
+    parked = [r for r in rs if r.parked and r.kind == AGENT] if stale else []
+    closed, notes = closed_lanes(parked) if parked else ({}, [])
+    for note in notes:
+        say(f"sweep: {note}")
     for r in rs:
         expired = r.parked and time.time() - r.start >= PARKED_MAX
         lane = closed.get(r.session, "") if r.parked and r.kind == AGENT else ""
@@ -770,32 +776,55 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True, lanes: bool =
     return removed
 
 
-def closed_lanes() -> tuple[dict[str, str], str | None]:
-    """Each Pi session an archived lane's hand-off log of this Herdr session names and no open
-    lane's or the director's log there does, with that lane (docstring, park); none, and why, when
-    the state dir or a log is unread."""
+def closed_lanes(parked: list[Root]) -> tuple[dict[str, str], list[str]]:
+    """Of the PARKED agent roots, each one's session whose lane is closed, with that lane
+    (docstring, park): an archived lane's hand-off log of this Herdr session names it, no open
+    lane's or the director's log there does, no open lane's record names its pane its supervisor,
+    and the lane's teardown is no longer to come (its post-merge record holds step teardown ok, or
+    it has no record). Then why any is left unjudged: a lane's record unread, or (none judged)
+    the state dir or a hand-off log."""
     try:  # beside this script in the kit; a copy of it alone (a verify drive's) has none
-        from handoff_log import MalformedLineError, sessions  # noqa: PLC0415
+        import post_merge  # noqa: PLC0415
+        from handoff_log import MalformedLineError, sessions, supervisor  # noqa: PLC0415
     except ImportError as e:
-        return {}, f"handoff_log unread ({e})"
+        return {}, [f"no parked root removed for its closed lane: a kit module unread ({e})"]
     got = subprocess.run(
         [str(KIT / "scripts" / "octo-feather-state")], capture_output=True, text=True, check=False
     )
     if got.returncode or not got.stdout.strip():
-        return {}, f"octo-feather-state failed (exit {got.returncode}: {got.stderr.strip()})"
+        why = f"octo-feather-state failed (exit {got.returncode}: {got.stderr.strip()})"
+        return {}, [f"no parked root removed for its closed lane: {why}"]
     top = Path(got.stdout.strip())
     lanes = top / "lanes"
+    supervised = {str(supervisor(x)) for x in lanes.glob("*.toml")}
+    wanted = {r.session for r in parked if r.pane not in supervised}
     closed: dict[str, str] = {}
     try:
         for log in sorted((lanes / "archive").glob("*.handoffs.jsonl")):
-            for s in sessions(log):
+            for s in sessions(log) & wanted:
                 closed.setdefault(s, log.name.removesuffix(".handoffs.jsonl"))
         for log in [*sorted(lanes.glob("*.handoffs.jsonl")), top / "director.handoffs.jsonl"]:
-            for s in sessions(log):
-                closed.pop(s, None)
+            for s in sessions(log) & set(closed):
+                del closed[s]
     except (OSError, MalformedLineError) as e:
-        return {}, f"a hand-off log unread ({e})"
-    return closed, None
+        return {}, [f"no parked root removed for its closed lane: a hand-off log unread ({e})"]
+    done, notes = torn_down(post_merge, lanes, set(closed.values()))
+    return {s: lane for s, lane in closed.items() if lane in done}, notes
+
+
+def torn_down(pm: types.ModuleType, lanes: Path, names: set[str]) -> tuple[set[str], list[str]]:
+    """Of lanes NAMES, those whose teardown is no longer to come (docstring, park), read by PM
+    (scripts/post_merge.py) from the post-merge records beside LANES; and each record unread."""
+    teardown, done, notes = pm.STEPS[-1], set[str](), list[str]()
+    for lane in sorted(names):
+        try:
+            rec = pm.read(pm.records(lanes), lane)
+        except pm.Unreadable as e:
+            notes.append(f"lane {lane}'s parked roots left: {e}")
+            continue
+        if rec is None or any(x.name == teardown and x.outcome == "ok" for x in rec.steps):
+            done.add(lane)
+    return done, notes
 
 
 def state(r: Root, used: dict[Path, list[str]]) -> str:
@@ -2578,7 +2607,7 @@ def main() -> int:
     if a.cmd in agents:
         return agents[a.cmd]()
     if a.cmd == "sweep":
-        sweep(f, lanes=True)
+        sweep(f)
         return 0
     if a.cmd == "run":
         cmd = cast("list[str]", a.command)
