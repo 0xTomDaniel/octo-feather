@@ -46,15 +46,15 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261225T075459Z-affd5802",
-      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
+      "record": "20261225T132701Z-0d463fd9",
+      "commit": "bf4356f5db7a50240edead59f35bb19ccc820ae7",
       "tests": []
     },
     "acceptance-target-agents-md": {
       "status": "built",
       "pr": 1742,
-      "record": "20261225T074712Z-08808f58",
-      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
+      "record": "20261225T131448Z-ab34edd8",
+      "commit": "bf4356f5db7a50240edead59f35bb19ccc820ae7",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -72,36 +72,36 @@
     "acceptance-fresh-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T075501Z-99fceb56",
-      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
+      "record": "20261225T132702Z-9b8677a4",
+      "commit": "bf4356f5db7a50240edead59f35bb19ccc820ae7",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T075503Z-500b4df6",
-      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
+      "record": "20261225T132704Z-254543a5",
+      "commit": "bf4356f5db7a50240edead59f35bb19ccc820ae7",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T075504Z-e2e89783",
-      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
+      "record": "20261225T132705Z-b0b6247a",
+      "commit": "bf4356f5db7a50240edead59f35bb19ccc820ae7",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T075506Z-bd014d29",
-      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
+      "record": "20261225T132707Z-35a0a623",
+      "commit": "bf4356f5db7a50240edead59f35bb19ccc820ae7",
       "tests": []
     },
     "acceptance-edge-rejects": {
       "status": "built",
       "pr": 899,
-      "record": "20261225T033328Z-9ffcb2c6",
-      "commit": "0999560be4553c0fd8bd0d40fa696db089f5a0dc",
+      "record": "20261225T132708Z-b45dfa27",
+      "commit": "bf4356f5db7a50240edead59f35bb19ccc820ae7",
       "tests": []
     }
   }
