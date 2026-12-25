@@ -128,6 +128,30 @@ def case_env(env: dict[str, str] | None = None) -> dict[str, str]:
     return own | state | env
 
 
+def pi_without_route(d: Path) -> str:
+    """D made a Pi config dir for a drive whose commands run the factory report (an archive, a reflection, a report):
+    each entry of the caller's (PI_CODING_AGENT_DIR, else ~/.pi/agent) linked but models.json, copied without
+    providers.anthropic, so a live role's model (the reflector's) runs as on the box while the lane start's brake, which
+    the report runs (comms #report-usage), finds no route and never reaches the box's. D, as a string."""
+    src = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi" / "agent")
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    for p in sorted(src.iterdir()) if src.is_dir() else []:
+        if p.name != "models.json":
+            (d / p.name).symlink_to(p)
+    try:
+        models: object = json.loads((src / "models.json").read_text())
+    except (OSError, ValueError):
+        return str(d)   # none, or none Pi reads: no route either way
+    providers = cast("dict[str, Any]", models).get("providers") if isinstance(models, dict) else None
+    if isinstance(providers, dict):
+        cast("dict[str, Any]", providers).pop("anthropic", None)
+    out = d / "models.json"
+    out.touch(mode=0o600)
+    out.write_text(json.dumps(models))
+    return str(d)
+
+
 def say(msg: str) -> None:
     print(f"{ME}: {msg}", flush=True)
 
@@ -711,7 +735,8 @@ def drive_lane_archive(f: Feature) -> None:
     # OCTO_FEATHER_REFLECT_ARGS from the caller rides along (e.g. "--thinking off" for a cheap smoke).
     args = " ".join(["--no-session", os.environ.get("OCTO_FEATHER_REFLECT_ARGS", "")]).strip()
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
-             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc)}
+             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc),
+             "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
     if not has_netns():
         f.summary("FAIL refuse-unreachable: no network namespace (unshare -Un) on this box; the reflector would reach its model")
         f.fails += 1
@@ -797,7 +822,8 @@ def drive_director_reflection(f: Feature) -> None:
     retain = "--session-dir" in extra
     args = shlex.join(extra if retain else ["--no-session", *extra])
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
-             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc)}
+             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc),
+             "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
     # Synthetic source episodes match the fresh review and owner-intervention records.
     conversation = [
         (36, "assistant", "In gh911 I copied the archive refusal contract into help text from memory instead of referring to its source."),
@@ -904,7 +930,7 @@ def drive_correction_lane(f: Feature) -> None:
     args = " ".join(["--no-session", os.environ.get("OCTO_FEATHER_REFLECT_ARGS", "")]).strip()
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
              "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": os.environ.get("OCTO_FEATHER_REFLECT_TIMEOUT") or "1800",
-             **fake_tracker(f.s.repo, sc)}
+             **fake_tracker(f.s.repo, sc), "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
     # The real reflectors (SKILL.md: a role's model run is the one exception to offline), the tracker faked.
     f.run("file-live", "octo-feather-lane", "archive", "gh902")
     f.obs("file-live", "tracker", store.read_text() if store.is_file() else "{}")
@@ -978,7 +1004,8 @@ def drive_correction_intake(f: Feature) -> None:
                                        " | route: agents/implementer.md Rules | summary: blocking in gh910 and gh911\n")
     tr = fake_tracker(f.s.repo, sc)
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
-             "REFLECT_STUB_DIR": str(sc), **tr, "PATH": f"{sc / 'bin'}:{tr['PATH']}"}
+             "REFLECT_STUB_DIR": str(sc), **tr, "PATH": f"{sc / 'bin'}:{tr['PATH']}",
+             "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
     f.run("file-rule", "octo-feather-lane", "archive", "gh912")
     f.obs("file-rule", "tracker", store.read_text() if store.is_file() else "{}")
 
@@ -1159,6 +1186,7 @@ def drive_report_usage(f: Feature, sc: Path) -> None:
     its kit install, box config and readings in SC, its Pi config SC/pi), the route the testkit provider replaying the real route's recording: the
     report's line after the headline is the lane start's bar and figures (LANE_CLEAR), the reading stored; then the
     route at a closed port, OCTO_FEATHER_NOW the same week: the bar filled to that last reading, not carried, its time,
+    its marks, figures and room at now,
     the usage not read now and named under unread:. The route removed after, so no later case reaches it."""
     kit = Path(f.env["OCTO_FEATHER_KIT_INSTALL"])
     readings = sc / "state" / "octo-feather" / "usage-readings.jsonl"
@@ -1191,8 +1219,12 @@ def drive_report_usage(f: Feature, sc: Path) -> None:
     f.run("usage-unread", "env", f"OCTO_FEATHER_NOW={LANE_NOW}", "octo-feather-lane", "report")
     f.obs("usage-unread", "readings", readings.read_text() if readings.exists() else "")
     models.unlink()
+    # Against the line at LANE_NOW, the use the last reading's 19%, not carried, worked by hand: 188376 s of the week's
+    # 604800 in, 31.1% elapsed; the line 0.1 + 0.8 x 0.31147 = 34.9%, 15.9 points of room; the marks in cells 15 and 17.
     last = (f"clock overridden: OCTO_FEATHER_NOW={LANE_NOW}; usage: not read now (GET {down}/v1/models: [Errno 111] Connection"
-            " refused); last reading at 2026-11-28T06:19:36Z: " + clear.removeprefix("usage: ").split(", read at ")[0])
+            " refused); last reading at 2026-11-28T06:19:36Z, its use not carried, against the line now: 7d"
+            f" [=========......|.^{'.' * 32}] {LANE_LEGEND} 19% used, 31.1% of the week elapsed, pace line 34.9% (head start"
+            f" 10%, reserve 10%, usage_reserve from {lane_unset(kit)}), 15.9 points of room under it, {LANE_WEEK}")
     f.check("usage-unread", lambda c: c.code == 0 and c.out.splitlines()[2:3] == [last] and c.o["readings"] == LANE_STORED
             and c.out.splitlines()[-1].startswith("unread: usage"))
 
@@ -5529,7 +5561,8 @@ def comms_world(f: Feature, feature: str) -> CommsWorld:
     # A reflection just ran: an octo-feather-start runs none in the background (scripts/octo-feather-start).
     (state / "director.handoffs.jsonl").write_text(json.dumps({"at": now(), "kind": "reflection"}) + "\n")
     base = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HOME": str(sc / "home"),
-            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
+            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd"),
+            "PI_CODING_AGENT_DIR": str(sc / "home" / ".pi" / "agent")}   # the scratch HOME's: no route (comms #report-usage)
     w = CommsWorld(sc=sc, world=world, state=state, base=base)
     w.put({"w0:p1": comms_agent("w0:p1", "director"), "w1:p1": comms_agent("w1:p1", "gh7"),
            "w1:p2": comms_agent("w1:p2", "implementer-gh7")})
@@ -7331,6 +7364,7 @@ def drive_spec_pr_merge(f: Feature) -> None:
         f.env = {"PATH": f"{sc / 'bin'}:{assets}:{os.environ.get('PATH', '')}", "FAKE_GH": str(store),
                  "GH_TOKEN": "verify-token", "FAKE_HERDR": str(d / "herdr"), "XDG_STATE_HOME": str(d / "xdg"),
                  "HERDR_SESSION": "", "OCTO_FEATHER_KIT_INSTALL": str(d / "kit"), "OCTO_FEATHER_CI_INTERVAL": "0",
+                 "PI_CODING_AGENT_DIR": pi_without_route(d / "pi-agent"),
                  "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
                  "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false",
                  **{f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER")

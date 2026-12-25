@@ -802,12 +802,15 @@ lane_brake.reported: a fresh reading taken and stored as a start's, `octo-feathe
                                                  the bar and figures a start shows; never refused, no
                                                  setting logged; `; usage brake off until <time> (...)`
                                                  while the brake is switched off
-  usage: not read now (<why>); last reading at <at>: <window> [<bar>] ... <figures>
-                                                 the week's last stored reading, not carried: its bar
-                                                 and figures at its time
+  usage: not read now (<why>); last reading at <at>, its use not carried, against the line now: <window> [<bar>] ...
+                                                 filled to the week's last stored reading's use; the
+                                                 time's mark, share elapsed, line and room at now
   usage: not read now (<why>); no reading this week
                                                  no bar; not read now, `usage` under unread:. A box
-                                                 file that cannot be used, or a failed brake, is the why
+                                                 file that cannot be used, or a failed brake, is the why;
+                                                 a director reflection reading the report (comms
+                                                 #reflection-director) takes this reading too, so a start
+                                                 whose reflection is due stores two
 
 then per lane:
 

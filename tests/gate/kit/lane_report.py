@@ -636,7 +636,17 @@ def usage_of(out: str) -> str:
 LATER_NOW = "2026-11-28T09:19:36Z"
 CLOCK = f"clock overridden: OCTO_FEATHER_NOW={LATER_NOW}; "
 DOWN = "GET {host}/v1/models: [Errno 111] Connection refused"
-LAST_AT = "last reading at 2026-11-28T06:19:36Z: "
+# Not read at LATER_NOW: the bar filled to the last reading's 19%, not carried, against the line at
+# LATER_NOW, worked by hand from #lanes-start-pace-formula (head start and reserve a tenth each):
+# the week began 2026-11-26T03:00Z, 195576 s of 604800 in, so 32.3% elapsed; the line
+# 0.1 + 0.8 x 0.32337 = 35.9%, 16.9 points over the 19%. The bar: 19% fills 9, the time's mark in
+# cell 16, the line's in 17.
+LAST = (
+    "last reading at 2026-11-28T06:19:36Z, its use not carried, against the line now: 7d"
+    " [=========.......|^" + "." * 32 + "] (= used, | time, ^ pace line) 19% used, 32.3% of the"
+    " week elapsed, pace line 35.9% (head start 10%, reserve 10%, usage_reserve from box file"
+    " {box}), 16.9 points of room under it, reset 2026-12-03T03:00:00Z"
+)
 OFF = "; usage brake off until 2026-12-10T03:00:00Z (usage_brake_off_until from box file {box})"
 
 
@@ -646,7 +656,7 @@ def usage(s: Scratch) -> None:
     replaying the real recording: the report's usage line, after the headline, is the lane
     start's bar and figures for that reading (lane_start.py CLEAR, worked by hand there), and
     the brake stored it, nothing else written, no setting logged, the key nowhere. The route
-    then down, OCTO_FEATHER_NOW three hours on, the same week: the bar and figures of that last
+    then down, OCTO_FEATHER_NOW three hours on, the same week: the bar filled to that last
     reading, not carried, its time named, the usage not read now and named under unread:; with
     the box's own clock, after that week's reset: no reading this week, no bar. The brake
     switched off: the line says until when. A box file that cannot be used: said in the usage
@@ -656,7 +666,6 @@ def usage(s: Scratch) -> None:
     box.parent.mkdir(parents=True)
     box.write_text("usage_reserve = 0.1\n")
     clear = CLEAR.replace("{source}", f"box file {box}")
-    figures = clear.removeprefix("usage: ").split(", read at ")[0]
     readings = state / "usage-readings.jsonl"
     lane = [kit("octo-feather-lane"), "report"]
     before = stat_of(state)
@@ -674,7 +683,7 @@ def usage(s: Scratch) -> None:
     host = closed(s)
     down = DOWN.format(host=host)
     out = s.run(lane, env={"OCTO_FEATHER_NOW": LATER_NOW}).out
-    assert usage_of(out) == f"{CLOCK}usage: not read now ({down}); {LAST_AT}{figures}", out
+    assert usage_of(out) == f"{CLOCK}usage: not read now ({down}); {LAST.format(box=box)}", out
     assert out.split("\n")[-1] == "unread: usage", out
     assert [json.loads(x) for x in readings.read_text().splitlines()] == stored, "stored unread"
     got = usage_of(s.run(lane).out)
