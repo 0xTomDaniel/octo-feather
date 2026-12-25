@@ -21,14 +21,20 @@ drive: the copy's own verify drive (`verify-octo-feather drive scratch-roots`, b
 its checkout root (made, in the factory's folder) and its run go through the installed copy: the
 same.
 nokit, nokit_red: no kit installed (no octo-feather-scratch on PATH), the copy's own code, no
-draft: `just fast` green works in a scratch and state folder made for its run, named, and leaves
-none behind, its removal a line in the caller's own scratch log first, the factory's folder never
-made; red (an em dash committed), that folder kept and
-named on its output as the run's evidence.
+draft: `just fast` green works in a scratch folder made for its run, named, and leaves none
+behind, its removal a line in the caller's own scratch log first, the factory's folder never made;
+what the run records (its trend line in check-runs.jsonl, its peak) in the caller's own state dir.
+Red (an em dash committed): that folder kept and named on its output as the run's evidence, its
+trend line in the caller's state dir all the same.
 asked (sweep, close, park, run): a worktree's copy of octo-feather-scratch, this kit's own code
 (no draft), asked directly to sweep, close s-parked, park s-live, or run a command, on the
 factory's folder: exit 77 naming the installed copy, the command never run, both roots and their
 markers as they were.
+parity, qa, qc: a run that enters octo-feather-scratch by its own checkout's path, from the
+worktree: the parity lever's case `needs` (on parity_lever.py's scratch kit, the draft beside its
+lever) holds; `octo-feather-qa --verdict nosuch` runs to its usage refusal (exit 64; qa has no
+cheaper run that judges nothing); `octo-feather-qc --covers HEAD HEAD` on integrate_covers.py's
+target passes (exit 0). Each run's root made by the installed copy, named: the same.
 item: the same copy asked to run a command with the PATH a gate's test item has (`uv run` in the
 worktree: its .venv/bin first, then its scripts dir, then the installed kit's): the same refusal,
 and its `copy` names the installed copy.
@@ -39,11 +45,14 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from gate_recipes_first import gate_env, kit_copy, no_pnpm
+from integrate_covers import world as covers_target
+from parity_lever import lever_kit
 from run_scope import memory_line
 from testkit import ROOT, Scratch, main
 from testkit.own_box import private_tmp
@@ -96,7 +105,7 @@ class World:
 
     def __init__(self, s: Scratch) -> None:
         self.s = s
-        sentinel = own_tmp()
+        self.sentinel = sentinel = own_tmp()
         self.factory = TMP / f"of-{os.getuid()}"
         assert not self.factory.exists(), f"{self.factory} is not the box's own: it was there"
         self.probe = s.root / "draft-probe"
@@ -104,7 +113,8 @@ class World:
         del s.env["OCTO_FEATHER_SCRATCH"]
         s.env["PATH"] = os.pathsep.join([str(s.bin), str(INSTALLED.parent), s.env["PATH"]])
         s.env["XDG_STATE_HOME"] = str(s.root / "state")
-        for kind in ("gate-fast", "gate", "integrate-wrap", "qc"):  # small needs (docstring)
+        kinds = ("gate-fast", "gate", "integrate-wrap", "qc", "qa", "parity")
+        for kind in kinds:  # small needs (docstring)
             memory_line(s, kind, 50 << 20)
         self.live = self.root("s-live", "w5:p2")
         self.parked = self.root("s-parked", "w5:p3")
@@ -223,7 +233,7 @@ def nokit(s: Scratch) -> None:
     rc, out = fast_alone(s, k)
     assert rc == 0, f"just fast: exit {rc}\n{out}"
     copy = k / "scripts" / "octo-feather-scratch"
-    want = f"check-tests: scratch by {copy} (no kit installed: folders made for its run)"
+    want = f"check-tests: scratch by {copy} (no kit installed: a folder made for its run)"
     assert want in out, out
     left = {e.name for e in TMP.iterdir()} - before
     assert not left, f"left on /tmp: {sorted(left)}\n{out}"
@@ -235,6 +245,17 @@ def nokit(s: Scratch) -> None:
         rf" made for its gate-fast run, which exited 0\) by {re.escape(str(copy.resolve()))}"
     )
     assert [x for x in lines if made.fullmatch(x)], lines
+    recorded(s, out)
+
+
+def recorded(s: Scratch, out: str) -> None:
+    """The run's trend line and its peak in the caller's own state dir."""
+    state = s.root / "state" / "octo-feather"
+    runs = state / "check-runs.jsonl"
+    trend = runs.read_text() if runs.exists() else ""
+    assert trend.strip(), f"no trend line in {state}\n{out}"
+    peaks = (state / "scratch-peaks.jsonl").read_text().splitlines()
+    assert any('"kind":"gate-fast"' in x and '"cwd":"/elsewhere"' not in x for x in peaks), peaks
 
 
 def nokit_red(s: Scratch) -> None:
@@ -247,8 +268,9 @@ def nokit_red(s: Scratch) -> None:
     left = sorted({e.name for e in TMP.iterdir()} - before)
     assert len(left) == 1, f"want the run's made folder kept, one: {left}\n{out}"
     kept = TMP / left[0]
-    assert f"octo-feather-scratch: kept: {kept}, the scratch and state folders made for" in out, out
-    assert (kept / ".state").is_dir(), f"{kept} holds no state folder"
+    assert f"octo-feather-scratch: kept: {kept}, the scratch folder made for this run" in out, out
+    assert not (kept / ".state").exists(), f"{kept} holds a state folder"
+    recorded(s, out)
 
 
 def target(s: Scratch) -> tuple[Path, Path]:
@@ -320,6 +342,53 @@ def asked(s: Scratch, what: str) -> None:
     w.held(f"scratch by {INSTALLED} (the installed kit's) in {w.factory}")
 
 
+def direct(w: World, cmd: list[str], cwd: Path, want: int) -> str:
+    """CMD run from CWD with the env a copy's gate runs in (no factory dir, no outer root); its
+    output."""
+    env = {k: v for k, v in w.env().items() if not k.startswith("OCTO_FEATHER_SCRATCH")}
+    p = subprocess.run(
+        cmd,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    sys.stdout.write(p.stdout)
+    assert p.returncode == want, f"{' '.join(cmd)}: exit {p.returncode}, want {want}\n{p.stdout}"
+    return p.stdout
+
+
+def parity(s: Scratch) -> None:
+    w = World(s)
+    k = lever_kit(s, s.root / "lever")
+    scripts = k / "scripts"
+    shutil.copy2(INSTALLED, scripts / "octo-feather-scratch.real")
+    (scripts / "octo-feather-scratch").write_text(DRAFT.format(sentinel=w.sentinel, probe=w.probe))
+    (scripts / "octo-feather-scratch").chmod(0o755)
+    lever = [sys.executable, str(k / "tests" / "parity" / "lever.py"), "needs"]
+    # the box's capabilities dropped: bwrap, unprivileged, refuses a caller holding any
+    out = direct(w, ["setpriv", "--inh-caps=-all", "--ambient-caps=-all", *lever], k, 0)
+    assert "parity holds" in out, out
+    w.held(out)
+
+
+def qa(s: Scratch) -> None:
+    w = World(s)
+    cmd = [sys.executable, str(w.kit / "scripts" / "octo-feather-qa"), "--verdict", "nosuch"]
+    out = direct(w, cmd, w.kit, 64)
+    assert "--verdict takes one or more RUN_ID/SUITE/CASE" in out, out
+    w.held(out)
+
+
+def qc(s: Scratch) -> None:
+    w = World(s)
+    repo, _ = covers_target(s)
+    cmd = [sys.executable, str(w.kit / "scripts" / "octo-feather-qc"), "--covers", "HEAD", "HEAD"]
+    w.held(direct(w, cmd, repo, 0))
+
+
 def item(s: Scratch) -> None:
     w = World(s)
     wt = s.root / "worktree"
@@ -346,4 +415,4 @@ def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
 
 
 if __name__ == "__main__":
-    main(fast, integrate, drive, nokit, nokit_red, asked, item, in_private_tmp)
+    main(fast, integrate, drive, nokit, nokit_red, asked, item, parity, qa, qc, in_private_tmp)

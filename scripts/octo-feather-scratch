@@ -115,11 +115,11 @@ there to sweep, run, agent, park, close or keep refuses, whoever asked: exit 77,
 installed copy on stderr, nothing removed or made; list, need, memory, checkout, copy and
 agent-peak, which remove nothing, answer. With no copy on PATH (no kit installed: CI, a
 maintainer's clone) a run on that folder works in a scratch folder made for it, /tmp/ofXXXXXXXX
-(its length the budget's, below), its state folder in it (.state, as XDG_STATE_HOME), both set for
-CMD and all it runs; at its end the folder is removed when CMD exited 0, its line first in the
-caller's own scratch log (Removal log: its rule `the folder made for its KIND run, which exited
-0`; the folder's own log goes with it), else kept and named on stderr as its failure evidence and
-logs. Other commands there answer on the folder itself. A
+(its length the budget's, below), set for CMD and all it runs (OCTO_FEATHER_SCRATCH); what the run
+records (its timings, reports, peaks and the scratch log) stays in the caller's own state dir. At
+its end the folder is removed when CMD exited 0, its line first in the scratch log (Removal log:
+its rule `the folder made for its KIND run, which exited 0`), else kept and named on stderr as its
+failure evidence. Other commands there answer on the folder itself. A
 folder of a run's or a test's own (OCTO_FEATHER_SCRATCH naming another folder) is any copy's. The
 stated limit: a factory that sets OCTO_FEATHER_SCRATCH to a folder of its own (Length budget) is
 not told from a test's.
@@ -489,7 +489,7 @@ def handler() -> tuple[Path, str]:
         return COPY, "a folder of its own"
     other = installed()
     if other is None:
-        return COPY, "no kit installed: folders made for its run"
+        return COPY, "no kit installed: a folder made for its run"
     return other, "the installed kit's"
 
 
@@ -519,32 +519,28 @@ def mine(f: Path, cmd: str) -> None:
     sys.exit(NOT_MINE)
 
 
-def made() -> tuple[Path, Path]:
-    """A scratch folder made for a run where no kit is installed, its state folder in it (.state,
-    no root: no marker), both set in this process's environment for the run and all it runs
-    (docstring, Installed); and the scratch log of the caller's own state dir, as it was before."""
-    log = state_dir() / MEMORY_LOG
+def made() -> Path:
+    """A scratch folder made for a run where no kit is installed (no root: no marker), set in this
+    process's environment for the run and all it runs (docstring, Installed)."""
     f = Path(tempfile.mkdtemp(prefix="of", dir="/tmp"))  # /tmp/ofXXXXXXXX: Length budget
-    (f / ".state").mkdir(mode=0o700)
     os.environ[ENV] = str(f)
-    os.environ["XDG_STATE_HOME"] = str(f / ".state")
-    return f, log
+    return f
 
 
-def made_end(f: Path, log: Path, kind: str, rc: int) -> None:
+def made_end(f: Path, kind: str, rc: int) -> None:
     """Folder F made for a KIND run (made) at that run's end, exit RC: removed when 0, its line
-    first in scratch log LOG (the caller's: the folder's own goes with it), else kept, named, as the
-    run's failure evidence (and when the line cannot be written)."""
+    first in the scratch log, else kept, named, as the run's failure evidence (and when the line
+    cannot be written)."""
     if rc == 0:
-        why = removal_logged(f, size(f), f"the folder made for its {kind} run, which exited 0", log)
+        why = removal_logged(f, size(f), f"the folder made for its {kind} run, which exited 0")
         if not why:
             shutil.rmtree(f, ignore_errors=True)
             return
-        say(f"kept: {f}, the scratch and state folders made for this run: {why}")
+        say(f"kept: {f}, the scratch folder made for this run: {why}")
         return
     say(
-        f"kept: {f}, the scratch and state folders made for this run (exit {rc}): its failure"
-        " evidence and logs; remove it once read"
+        f"kept: {f}, the scratch folder made for this run (exit {rc}): its failure evidence;"
+        " remove it once read"
     )
 
 
@@ -775,12 +771,12 @@ def mounted(d: Path) -> list[str]:
     return [p for p in points if p == real or p.startswith(real + "/")]
 
 
-def removal_logged(d: Path, n: int, rule: str, log: Path | None = None) -> str | None:
-    """D's removal, of N bytes by RULE, its line in the scratch log (docstring, Removal log), LOG
-    when given, first; why not, else None."""
+def removal_logged(d: Path, n: int, rule: str) -> str | None:
+    """D's removal, of N bytes by RULE, its line in the scratch log (docstring, Removal log)
+    first; why not, else None."""
     r = marker(d)
     whose = f"{r.kind}; owner {owner(r)}" if r else "no marker"
-    log = log or state_dir() / MEMORY_LOG
+    log = state_dir() / MEMORY_LOG
     try:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a") as out:
@@ -2559,7 +2555,7 @@ def selection(v: str) -> int:
 
 
 def no_kit() -> bool:
-    """Whether a run here works in folders made for it: on the factory's folder, no kit installed
+    """Whether a run here works in a folder made for it: on the factory's folder, no kit installed
     (docstring, Installed)."""
     own = os.environ.get(ENV)
     return not (own and not the_factorys(own)) and installed() is None
@@ -2612,12 +2608,12 @@ def main() -> int:  # noqa: C901, PLR0911, PLR0915  a branch per command
         sys.exit(memory_cmd())
     if a.cmd == "copy":  # read only: no factory dir made
         return copy_cmd(cast("str", a.who))
-    if a.cmd == "run" and no_kit():  # folders made for the run (Installed)
-        (kind, cmd, items, own), (m, log), rc = run_args(a), made(), 1  # rc 1: ended before CMD
+    if a.cmd == "run" and no_kit():  # a folder made for the run (Installed)
+        (kind, cmd, items, own), m, rc = run_args(a), made(), 1  # rc 1: ended before CMD did
         try:
             rc = run(factory(), kind, cmd, items, own=own)
         finally:
-            made_end(m, log, kind, rc)
+            made_end(m, kind, rc)
         return rc
     f = factory()
     if a.cmd in CHANGES:

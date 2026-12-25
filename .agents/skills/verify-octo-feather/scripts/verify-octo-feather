@@ -63,7 +63,7 @@ SCRATCH = REPO / "scripts" / "octo-feather-scratch"
 @functools.cache
 def scratch_copy() -> Path:
     """The copy of octo-feather-scratch this drive's own roots enter (checkout_root, own_root): on the factory's scratch
-    folder the installed kit's, never this checkout's draft; no kit installed, this one, its run in folders made for it
+    folder the installed kit's, never this checkout's draft; no kit installed, this one, its run in a folder made for it
     (octo-feather-scratch --help, Installed, copy; #1896). Said on stderr, one line. A drive's cases run this checkout's
     copy, each in a folder of its own."""
     r = subprocess.run([sys.executable, str(SCRATCH), "copy", "--as", ME], capture_output=True, text=True, check=False)

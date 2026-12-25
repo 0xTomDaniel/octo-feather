@@ -15,6 +15,9 @@ from gate_installed_scratch import (
     item,
     nokit,
     nokit_red,
+    parity,
+    qa,
+    qc,
 )
 
 Case = Callable[..., None]
@@ -45,6 +48,12 @@ def test_drive_installed_scratch(case: Case) -> None:
 @pytest.mark.parametrize("what", ["sweep", "close", "park", "run"])
 def test_asked_refused(case: Case, what: str) -> None:
     case(in_private_tmp, asked.__name__, what)
+
+
+@own_tmp
+@pytest.mark.parametrize("run", [parity.__name__, qa.__name__, qc.__name__])
+def test_own_path_runs(case: Case, run: str) -> None:
+    case(in_private_tmp, run)
 
 
 @own_tmp
