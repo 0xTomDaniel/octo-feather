@@ -1276,7 +1276,7 @@ def check_sent(fa: str, f: dict[str, object], errs: list[str]) -> None:
     labels = cast("list[object]", ls) if isinstance(ls, list) else []
     if "labels" in f and not (non_blank(labels) and len(set(map(str, labels))) == len(labels)):
         errs.append(f"{fa}: field labels: must be a non-empty list of unique non-blank strings")
-    if "file" in f:   # a flag of args whose value names the message's file (schema.md, Sent)
+    if "file" in f:   # a flag of args whose value names the message's file (schema.md, Sent); key checks: kit scripts stdlib only (AGENTS.md)
         fl, xs = f["file"], [str(x) for x in cast("list[object]", a)] if isinstance(a, list) else []
         at = xs.index(fl) if isinstance(fl, str) and fl in xs else -1
         if not (isinstance(fl, str) and fl.startswith("-") and at >= 0 and (at + 1 == len(xs) or xs[at + 1].startswith("-"))):

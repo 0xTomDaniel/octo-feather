@@ -945,7 +945,7 @@ def sent_files(facts: list[Fact], record: list[Fact] | None, repo: str) -> list[
         p, want, flag = str(f["program"]), [str(x) for x in f["args"]], str(f["file"])
         if isinstance(option_table(p), str):
             continue  # judge_sent refuses it, never read by a guess
-        for r in record:
+        for r in record:  # key checks, no schema library: stdlib only (module docstring)
             if (
                 r.get("kind") != "run"
                 or r.get("program") != p
@@ -973,7 +973,7 @@ def file_message(flag: str, got: list[str], lines: Lines) -> tuple[list[str], st
     v = flag_value(flag, got)
     if v is None:
         return [], f"no {flag} value in argv"
-    ev = next(
+    ev = next(  # key checks, no schema library: stdlib only (module docstring)
         (
             e
             for e in (safe_json(ln) for ln in reversed(lines))
