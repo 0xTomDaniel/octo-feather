@@ -8,10 +8,11 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       Liveness below), stale (none does: its run was killed), kept (failure evidence, below) or
       parked (an agent root, Agent roots below).
   octo-feather-scratch sweep
-      Removes each stale root older than MIN_AGE (10 minutes) and each kept root over the bound,
-      one line each naming it with its size; leaves live roots, younger ones, and every dir
-      without the marker, whatever its age or name. Where its scan is blind (Liveness, Blind) it
-      removes only kept roots over the bound and leaves the rest, one line naming why.
+      Removes each stale root older than MIN_AGE (10 minutes), each kept root over the bound, and
+      each parked agent root of a closed lane (Agent roots, park), one line each naming it with
+      its size; leaves live roots, younger ones, and every dir without the marker, whatever its
+      age or name. Where its scan is blind (Liveness, Blind) it removes only kept roots over the
+      bound and leaves the rest, one line naming why.
   octo-feather-scratch need KIND [--items N]
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
@@ -75,10 +76,29 @@ removes one there (the stated limit).
       root (Files); PANE, when given, recorded as its pane. With ROLE (herdr-spawn's, once its tab
       exists, before the agent's scope and Pi), first waits for ROLE's memory need as run does
       (Memory admission; exit 75, nothing printed or recorded).
-  octo-feather-scratch park SESSION [SESSION...]
+  octo-feather-scratch park [--trim] SESSION [SESSION...]
       Marks each SESSION's root parked: list shows it parked, and sweep leaves it until a resume's
       agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
       named; a resume after that gets a new root (TMPDIR is scratch). No root: nothing done.
+      herdr-close --park marks it before the agent's processes end, then, once its close ended
+      them, runs park --trim, which bounds it: once no process uses the root (as close judges it,
+      waiting up to CLOSE_WAIT for the parked agent's to end; Liveness), its largest top level
+      entries are dropped first until it is at or under PARK_BOUND (16 MB, set in this script:
+      a resume needs only its path and its small files, Pi's tool output and its notes; a
+      parked agent's bulk, a repo copy or a build, held 600 MB to 1.5 GB each, in RAM where /tmp
+      is a tmpfs, #1891), the root and its marker always kept. One line on stderr per root: what
+      it held, each entry dropped with its size, and what it keeps (its size, at most SHOWN, 10,
+      of its entries by name). A root at or under the bound
+      is kept whole; one a process still uses (or a blind scan, or a mount under it) is kept
+      whole, named with why; an entry not removed is named with why. Whatever the trim did, the
+      root stays parked and the exit is 0: a trim that fails is still a park.
+      sweep removes a parked root whose SESSION an archived lane's hand-off log of the sweep's
+      own Herdr session names (octo-feather-state's lanes/archive/; handoff_log.sessions) and
+      no open lane's log or the director's log there does: no agent of a closed lane is
+      resumed (comms spec #roles-park). It is named with that lane. Nothing else proves a lane
+      closed: not a working directory gone. Another Herdr session's parked root is left to that
+      session (or PARKED_MAX); a hand-off log unread removes none on this ground, named; a blind
+      sweep leaves it (Blind).
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr, once no process uses it
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
@@ -348,6 +368,9 @@ MIN_AGE = 600  # seconds: a stale root younger than this stays (docstring, Liven
 END_WAIT = 2  # seconds a run's end waits for its stopped group's last processes (run)
 CLOSE_WAIT = 5  # seconds close waits for a closed agent's processes to end (Agent roots)
 PARKED_MAX = 14 * 86400  # seconds: a parked agent root older than this is swept (Agent roots)
+# Bytes a parked agent root keeps (docstring, park): its small files, never a large copy (#1891).
+PARK_BOUND = 16 << 20
+SHOWN = 10  # a park's line names at most this many of the entries a root keeps
 KIND = re.compile(r"[a-z][a-z0-9-]*")
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 ME = "octo-feather-scratch"
@@ -696,16 +719,21 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # no
     rs = roots(f)
     extra = set(over_bound(rs, kind))
     removed, unseen, why_blind = 0, 0, blind()
+    parked = stale and any(r.parked and r.kind == AGENT for r in rs)
+    closed, unread = closed_lanes() if parked else ({}, None)
+    if unread:
+        say(f"sweep: no parked root removed for its closed lane: {unread}")
     for r in rs:
         expired = r.parked and time.time() - r.start >= PARKED_MAX
-        if (r.kept and r not in extra) or (r.parked and not expired):
+        lane = closed.get(r.session, "") if r.parked and r.kind == AGENT else ""
+        if (r.kept and r not in extra) or (r.parked and not expired and not lane):
             continue
         if r.kind == AGENT and not PROC.is_dir() and not expired:
             continue
         if r.checkout is not None:
             if not stale or Path(r.checkout).is_dir():
                 continue  # its checkout is still there; once gone, exact: no MIN_AGE wait
-        elif not r.kept and (not stale or time.time() - r.start < MIN_AGE):
+        elif not r.kept and not lane and (not stale or time.time() - r.start < MIN_AGE):
             continue
         if why_blind and not r.kept:
             unseen += 1  # only a lock proves anything here (docstring, Blind)
@@ -720,7 +748,10 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # no
                 else f"its checkout {r.checkout} is gone, {age(r.start)} old"
                 if r.checkout is not None
                 else f"parked {age(r.start)} ago, never resumed (bound {PARKED_MAX // 86400} days)"
-                if r.parked
+                if expired
+                else f"parked, its lane {lane} closed: session {r.session} in its archived"
+                " hand-off log, in no open lane's or the director's"
+                if lane
                 else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
             )
             if left := remove(r.path):
@@ -734,6 +765,34 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # no
             " roots unjudged (their users unseen); only kept roots over the bound removed"
         )
     return removed
+
+
+def closed_lanes() -> tuple[dict[str, str], str | None]:
+    """Each Pi session an archived lane's hand-off log of this Herdr session names and no open
+    lane's or the director's log there does, with that lane (docstring, park); none, and why, when
+    the state dir or a log is unread."""
+    try:  # beside this script in the kit; a copy of it alone (a verify drive's) has none
+        from handoff_log import MalformedLineError, sessions  # noqa: PLC0415
+    except ImportError as e:
+        return {}, f"handoff_log unread ({e})"
+    got = subprocess.run(
+        [str(KIT / "scripts" / "octo-feather-state")], capture_output=True, text=True, check=False
+    )
+    if got.returncode or not got.stdout.strip():
+        return {}, f"octo-feather-state failed (exit {got.returncode}: {got.stderr.strip()})"
+    top = Path(got.stdout.strip())
+    lanes = top / "lanes"
+    closed: dict[str, str] = {}
+    try:
+        for log in sorted((lanes / "archive").glob("*.handoffs.jsonl")):
+            for s in sessions(log):
+                closed.setdefault(s, log.name.removesuffix(".handoffs.jsonl"))
+        for log in [*sorted(lanes.glob("*.handoffs.jsonl")), top / "director.handoffs.jsonl"]:
+            for s in sessions(log):
+                closed.pop(s, None)
+    except (OSError, MalformedLineError) as e:
+        return {}, f"a hand-off log unread ({e})"
+    return closed, None
 
 
 def state(r: Root, used: dict[Path, list[str]]) -> str:
@@ -2372,10 +2431,74 @@ def agent(f: Path, session: str, pane: str | None, role: str | None) -> int:
     return 0
 
 
-def park(f: Path, sessions: list[str]) -> int:
-    for r in (r for s in sessions for r in agent_roots(f, s)):
+def park(f: Path, ids: list[str], *, trim: bool = False) -> int:
+    for r in (r for s in ids for r in agent_roots(f, s)):
         write_marker(r.path, AGENT, session=r.session, pane=r.pane, parked=True)
+        if trim:
+            say(f"parked {r.path} (session {r.session}): {trimmed(r.path)}")
     return 0
+
+
+def trimmed(d: Path) -> str:
+    """Parked root D bounded at PARK_BOUND once no process uses it (docstring, park): what it
+    held, dropped and keeps, or why it is kept whole."""
+    if why := blind():
+        return f"kept whole: the /proc scan is blind, {why}"
+    end = time.monotonic() + CLOSE_WAIT
+    while True:
+        with locked(d) as free:
+            who = users([d])[d] if free else ["its lock held"]
+            if not who:
+                if m := mounted(d):
+                    return f"kept whole: a mount under it ({', '.join(m)})"
+                return bounded(d)
+        if time.monotonic() >= end:
+            return f"kept whole ({readable(size(d))}): in use ({'; '.join(who)})"
+        time.sleep(0.5)
+
+
+def bounded(d: Path) -> str:
+    """D's top level entries but its marker dropped, largest first, until D is at or under
+    PARK_BOUND; what it held, dropped (each with its size) and keeps."""
+    held = size(d)
+    bound = f"the bound {readable(PARK_BOUND)}"
+    if held <= PARK_BOUND:
+        return f"held {readable(held)}, at or under {bound}: kept whole"
+    entries = [e for e in d.iterdir() if not e.name.startswith(MARKER)]
+    sized = sorted(((entry_size(e), e) for e in entries), key=lambda x: (-x[0], x[1].name))
+    left, dropped, failed = held, list[str](), list[str]()
+    for n, e in sized:
+        if left <= PARK_BOUND:
+            break
+        try:
+            if e.is_dir() and not e.is_symlink():
+                remove(e)
+            else:
+                e.unlink()
+        except OSError as err:
+            failed.append(f"{e.name} ({err.strerror or err})")
+            continue
+        dropped.append(f"{e.name} ({readable(n)})")
+        left -= n
+    kept = sorted(e.name for e in d.iterdir() if not e.name.startswith(MARKER))
+    more = len(kept) - SHOWN
+    shown = ", ".join(kept[:SHOWN]) + (f" and {more} more" if more > 0 else "")
+    now = size(d)
+    said = f"held {readable(held)}; dropped {', '.join(dropped) or 'nothing'}"
+    said += f"; keeps {readable(now)}: {shown or 'its marker only'}"
+    if failed:
+        said += f"; not dropped: {', '.join(failed)}"
+    return said + (f"; still over {bound}" if now > PARK_BOUND else "")
+
+
+def entry_size(e: Path) -> int:
+    """Top level entry E's disk use in bytes: a dir's as du counts it, else its own blocks."""
+    if e.is_dir() and not e.is_symlink():
+        return size(e)
+    try:
+        return e.lstat().st_blocks * 512
+    except OSError:
+        return 0
 
 
 def close(f: Path, sessions: list[str]) -> int:
@@ -2423,7 +2546,9 @@ def main() -> int:
     g.add_argument("session")
     g.add_argument("--pane")
     g.add_argument("--role")
-    sub.add_parser("park").add_argument("sessions", nargs="+")
+    pk = sub.add_parser("park")
+    pk.add_argument("--trim", action="store_true")
+    pk.add_argument("sessions", nargs="+")
     sub.add_parser("close").add_argument("sessions", nargs="+")
     c = sub.add_parser("checkout")
     c.add_argument("kind")
@@ -2442,7 +2567,7 @@ def main() -> int:
         "agent": lambda: agent(
             f, cast("str", a.session), cast("str | None", a.pane), cast("str | None", a.role)
         ),
-        "park": lambda: park(f, cast("list[str]", a.sessions)),
+        "park": lambda: park(f, cast("list[str]", a.sessions), trim=cast("bool", a.trim)),
         "close": lambda: close(f, cast("list[str]", a.sessions)),
         "checkout": lambda: checkout(f, cast("str", a.kind), cast("Path", a.dir)),
         "agent-peak": lambda: agent_peak(a),

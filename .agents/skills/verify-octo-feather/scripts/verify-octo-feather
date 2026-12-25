@@ -9731,6 +9731,54 @@ def drive_agent_roots(f: Feature) -> None:
     finally:
         pi.kill()
         pi.wait()
+    drive_park_roots(f, w, target, afac)
+
+
+def drive_park_roots(f: Feature, w: CommsWorld, target: Path, afac: Path) -> None:
+    """A park's bound and the closed-lane sweep (#1891; octo-feather-scratch --help, park): implementer-gh9 spawned by
+    lane gh7's supervisor, its root holding a 24 MiB copy and a notes file, parked by `herdr-close --park`: the copy
+    named dropped with its size, the notes kept, `list` showing the root parked at its new size; lane gh7 then archived
+    (its record and log moved to lanes/archive/), `sweep` removes the root, naming the lane."""
+    assets = Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets"
+    f.run("park-spawn", str(assets / "herdr-spawn"), "--workspace", "w1", "--name", "implementer-gh9", "--role",
+          "implementer", "--cwd", str(target))
+    line = dict(x.split("=", 1) for x in (f.d / "park-spawn.stdout").read_text().split() if "=" in x)
+    pane, session = line.get("pane", ""), line.get("provider_session_id", "")
+    if not pane:
+        die(f"scratch-roots: herdr-spawn printed no pane: {(f.d / 'park-spawn.stderr').read_text()}")
+    g = w.agents()[pane]
+    tmp = Path(cast("dict[str, str]", g["env"]).get("TMPDIR", ""))
+    f.check("park-spawn", lambda c: c.code == 0 and tmp.parent == afac)
+    (tmp / "repo-copy").mkdir()
+    (tmp / "repo-copy" / "pack").write_bytes(b"\1" * (24 << 20))
+    (tmp / "notes.md").write_text("half done\n")
+    pi = subprocess.Popen(["python3", "-c", "import time; time.sleep(300)", "--session-id", session],
+                          env=case_env(w.base) | {"TMPDIR": str(tmp), "OCTO_FEATHER_SESSION_ID": session,
+                                                  "OCTO_FEATHER_ROLE": "implementer"},
+                          cwd=target, start_new_session=True)
+    try:
+        w.put(w.agents() | {pane: g | {"pi_pid": pi.pid, "agent_status": "idle"}})
+        f.run("park", str(assets / "herdr-close"), "--park", pane)
+        f.obs("park", "root", "\n".join(sorted(x.name for x in tmp.iterdir())) + "\n" if tmp.is_dir() else "gone\n")
+        f.check("park", lambda c: c.code == 0 and f"octo-feather-scratch: parked {tmp} (session {session}): held "
+                in c.err and "dropped repo-copy (24.0 MB); keeps " in c.err
+                and c.o["root"] == ".octo-feather-scratch.json\nnotes.md\n")
+    finally:
+        pi.kill()
+        pi.wait()
+    f.run("park-list", "octo-feather-scratch", "list")
+    f.check("park-list", lambda c: c.code == 0 and any(
+        ln.startswith("agent ") and " KB " in ln and " parked " in ln and ln.endswith(str(tmp))
+        for ln in c.out.splitlines()))
+    lanes = w.state / "lanes"
+    (lanes / "archive").mkdir(exist_ok=True)
+    for name in ("gh7.toml", "gh7.handoffs.jsonl"):
+        (lanes / name).rename(lanes / "archive" / name)
+    say("lane gh7 archived: its record and hand-off log moved to lanes/archive/")
+    f.run("park-swept", "octo-feather-scratch", "sweep")
+    f.obs("park-swept", "root", "present\n" if tmp.exists() else "gone\n")
+    f.check("park-swept", lambda c: c.code == 0 and c.o["root"] == "gone\n" and f"removed {tmp} (" in c.err
+            and f"parked, its lane gh7 closed: session {session} in its archived hand-off log" in c.err)
 
 
 DRIVES: dict[str, Callable[[Feature], None]] = {

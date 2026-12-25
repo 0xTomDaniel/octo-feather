@@ -7,7 +7,7 @@ the box's.
 
 parked_bounded (the demo; run in a box of its own where the scan sees, testkit.own_box): an agent
 whose root holds two large dirs, a small dir and small files is parked: herdr-close --park names
-both large dirs dropped with their sizes, the root is at or under 16 MB, the small entries stay;
+both large dirs dropped with their sizes, the root is at or under the bound, the small entries stay;
 resumed, the agent's TMPDIR is that same root, its notes there, a new file written beside them,
 and `list` shows it live.
 kept_whole: a root under the bound is kept whole, said; a root a process outside the agent still
@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 from typing import cast
 
-from agent_scratch import aged, herdr_close, resume, row, scratch, tmpdir
+from agent_scratch import aged, resume, row, scratch, tmpdir
 from lane_stale import Factory
 from testkit import ROOT, Scratch, main, unroute
 from testkit.own_box import boxed, seeing
@@ -142,13 +142,6 @@ def world(s: Scratch) -> dict[str, Path]:
     other = top / "sessions" / "other" / "lanes" / "archive"
     for d in (top / "lanes" / "archive", other):
         d.mkdir(parents=True)
-    (top / "lanes" / "archive" / "gh5.handoffs.jsonl").write_text(
-        line("CLOSED", "w1:p2") + line("OPEN", "w1:p3") + line("DIRECTOR", "w1:p4")
-    )
-    (top / "lanes" / "gh6.toml").write_text('issue = "6"\nsupervisor = "w2:p1"\n')
-    (top / "lanes" / "gh6.handoffs.jsonl").write_text(line("OPEN", "w2:p2"))
-    (top / "director.handoffs.jsonl").write_text(line("DIRECTOR", "w0:p2"))
-    (other / "gh9.handoffs.jsonl").write_text(line("OTHER", "w1:p2"))
     gone = s.root / "gone-wt"
     gone.mkdir()
     roots: dict[str, Path] = {}
@@ -160,6 +153,14 @@ def world(s: Scratch) -> dict[str, Path]:
         s.run([SCRATCH, "park", session])
         aged(roots[session])
     shutil.rmtree(gone)
+    # The logs last: each `agent` above sweeps first.
+    (top / "lanes" / "archive" / "gh5.handoffs.jsonl").write_text(
+        line("CLOSED", "w1:p2") + line("OPEN", "w1:p3") + line("DIRECTOR", "w1:p4")
+    )
+    (top / "lanes" / "gh6.toml").write_text('issue = "6"\nsupervisor = "w2:p1"\n')
+    (top / "lanes" / "gh6.handoffs.jsonl").write_text(line("OPEN", "w2:p2"))
+    (top / "director.handoffs.jsonl").write_text(line("DIRECTOR", "w0:p2"))
+    (other / "gh9.handoffs.jsonl").write_text(line("OTHER", "w1:p2"))
     return roots
 
 

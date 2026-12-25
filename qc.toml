@@ -1129,6 +1129,12 @@ covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/check-beh
 [demo."comms#acceptance-teardown-scratch"]
 covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reflection.py", "scripts/lane_reporting.py", "scripts/lane_ticketing.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-reflect", "scripts/octo-feather-scratch", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/pi_sessions.py", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_archive_teardown.py", "tests/gate/kit/lane_merge.py", "tests/gate/kit/lane_post_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/own_box.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/systemd.py"]
 
+# The park's bound (#1891): its demo prints `herdr-close --park <pane>` (what the root held, dropped and keeps), then
+# `octo-feather-scratch list` (the parked root's new size), then the resumed agent's root live, run in a box of its own
+# where the scan sees (testkit/own_box.py): tests tests/gate/kit/test_park_scratch.py::test_park_scratch_bounded
+[demo."comms#acceptance-park-scratch"]
+covers = [".agents/skills/herdr-comms/assets/herdr-close", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-scratch", "scripts/octo-feather-state", "scripts/pi-role", "tests/gate/kit/agent_scratch.py", "tests/gate/kit/lane_stale.py", "tests/gate/kit/park_scratch.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/own_box.py", "tests/gate/kit/testkit/systemd.py"]
+
 # flip.py covers (#1423): tests tests/gate/kit/test_spec_pr.py::test_spec_pr_realcase
 [demo."issue-lifecycle#acceptance-spec-pr"]
 covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
