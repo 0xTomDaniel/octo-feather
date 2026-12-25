@@ -12,6 +12,12 @@ The probe: one `pi -p` run on the model, with no tools, skills, extensions, MCP,
 project files, its session in a scratch dir. What it showed: its record's last assistant message,
 the provider, model, stopReason and errorMessage Pi recorded. Standard library only (AGENTS.md).
 
+The window: a proof also keeps the context window Pi uses for the model (spec #launch-reach),
+asked of Pi itself once the probe answered: `pi --list-models ID` under the probe's flags (no
+extension adds a model), its row of the model's provider and id, the `context` cell Pi prints
+rounded (128K, 1.5M) read back in tokens; no such row or cell: no window (None). A proof made
+before proofs kept the window holds none at all: not current, made again once.
+
 Edges (quality spec #acceptance-edge-validated): Pi's session record and the proof file are read
 by json, each field this module reads checked by hand for its type (answer(), current()), the rest
 ignored; a record of another shape is no answer, a proof of another shape no proof (made again).
@@ -56,6 +62,7 @@ def current(raw: object) -> Record | None:
     fields = (
         isinstance(rec.get("made"), str)
         and isinstance(rec.get("models_digest"), (str, type(None)))
+        and isinstance(rec.get("window"), (int, type(None)))
         and isinstance(over, dict)
         and all(isinstance(v, str) for v in cast("Record", over).values())
         and isinstance(record, dict)
@@ -74,10 +81,12 @@ class Own(NamedTuple):
 
 
 class Proof(NamedTuple):
-    """The proof a launch starts on: its file, and the line the launch says."""
+    """The proof a launch starts on: its file, the line the launch says, and the context window
+    Pi uses for its model, in tokens (None: Pi listed none)."""
 
     file: Path
     said: str
+    window: int | None
 
 
 def agent_dir(env: Mapping[str, str]) -> Path:
@@ -96,6 +105,8 @@ def digest(f: Path) -> str | None:
 def stale(rec: Record, models: Path, own: Own) -> str:
     """Why proof REC is not current (when it is: roles spec #launch-reach), '' when it is; MODELS
     the box's Pi models file, OWN the launching role's overlay."""
+    if "window" not in rec:
+        return "no context window recorded in"
     if rec.get("models_digest") != digest(models):
         return f"the box's Pi models file {models} changed since"
     then = cast("dict[str, str]", rec.get("overlays") or {})
@@ -113,6 +124,39 @@ def shown(rec: Record) -> str:
         error = r.get("errorMessage") or "no error message"
         words += f", no answer (stopReason {r.get('stopReason')}: {error})"
     return words
+
+
+def windowed(w: int | None) -> str:
+    """The context window W in words."""
+    if w is None:
+        return "Pi listed no context window for it (`pi --list-models`)"
+    return f"the context window Pi uses for it: {w:,} tokens (`pi --list-models`)"
+
+
+def window(model: str, env: Mapping[str, str]) -> int | None:
+    """The context window Pi uses for MODEL, in tokens, as Pi lists it (the header, The window);
+    None when Pi lists no row or no context cell for it."""
+    vendor, _, mid = model.partition("/")
+    with tempfile.TemporaryDirectory(prefix="pi-role-reach-") as d:
+        try:
+            r = subprocess.run(
+                ["pi", *PROBE_FLAGS, "--list-models", mid], cwd=d, env=dict(env),
+                capture_output=True, text=True, timeout=PROBE_TIMEOUT_S,
+                stdin=subprocess.DEVNULL, check=False,
+            )  # fmt: skip
+        except (subprocess.TimeoutExpired, OSError):
+            return None
+    rows = [line.split() for line in r.stdout.splitlines()]
+    head = next((h for h in rows if h[:2] == ["provider", "model"] and "context" in h), None)
+    row = next((x for x in rows if x[:2] == [vendor, mid]), None)
+    if head is None or row is None or len(row) <= head.index("context"):
+        return None
+    cell = row[head.index("context")]
+    unit = {"K": 1_000, "M": 1_000_000}.get(cell[-1:], 1)
+    try:
+        return round(float(cell[:-1] if unit > 1 else cell) * unit)
+    except ValueError:
+        return None
 
 
 def last_answer(session: Path) -> Record | None:
@@ -191,8 +235,9 @@ def prove(model: str, source: str, own: Own, env: Mapping[str, str]) -> Proof | 
     if old and not why:
         made = old.get("made")
         record = at.with_suffix(".jsonl")
-        said = f"its session record {record} showed {shown(old)}"
-        return Proof(at, f"model {model} proved by {at} (made {made}): {said}")
+        w = cast("int | None", old.get("window"))
+        said = f"its session record {record} showed {shown(old)}; {windowed(w)}"
+        return Proof(at, f"model {model} proved by {at} (made {made}): {said}", w)
     last, ran, record = probe(model, env, at.with_suffix(".jsonl"))
     rec: Record = {
         "model": model,
@@ -213,6 +258,8 @@ def prove(model: str, source: str, own: Own, env: Mapping[str, str]) -> Proof | 
         return f"model {model} not proved: {why}; fix: {route}"
     answered = last.get("stopReason") in ANSWERED
     same = (last.get("provider"), last.get("model")) == (vendor, mid)
+    if answered and same:
+        rec["window"] = window(model, env)
     note = keep(at, None, rec if answered and same else None)
     seen = f"its session record {record} showed {shown(rec)}"
     if not answered:
@@ -229,4 +276,5 @@ def prove(model: str, source: str, own: Own, env: Mapping[str, str]) -> Proof | 
         else f" again ({why} the proof of {old.get('made') if old else None})"
     )
     kept = f"{at}, {note}" if note else str(at)
-    return Proof(at, f"model {model} proved now{again}: {seen}; proof {kept}")
+    w = cast("int | None", rec["window"])
+    return Proof(at, f"model {model} proved now{again}: {seen}; {windowed(w)}; proof {kept}", w)

@@ -710,6 +710,14 @@ covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.js
 [demo."roles#acceptance-reach-redone"]
 covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
 
+# Proven by its tagged tests tests/gate/kit/test_launch_reach.py::test_reach_window and ::test_reach_window_unrecorded
+# (pi-role --json agents/implementer.md, a box role overlay, real Pi against the testkit provider; the models file declaring no
+# contextWindow, Pi's default window under the compaction point: started, stderr names both; at the point: no such line; a proof
+# without a window made again once): no command, the gate's capture of those tests is the record. Covers: the launch, the reach
+# module, the overlay's loader and schema, the items' own files.
+[demo."roles#acceptance-reach-window"]
+covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test tests/gate/kit/test_compaction_point.py::test_compaction_defaults (no box settings file, the
 # code reviewer's overlay setting google/gemini-4-neon, thinking medium: pi-role --json agents/implementer.md, then
 # agents/code-reviewer.md, each exit 0, the reviewer's --model Google's, each stderr naming its model's vendor's point

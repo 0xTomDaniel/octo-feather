@@ -4,7 +4,9 @@ write it: classify-stub/pi and pi_agent.py, whose callers have no real Pi or rou
 run (-p) with --session-dir, --model V/ID and --no-context-files (no role launch passes it), no
 --mode and no extension (-e): one session file there, Pi's
 entries at its pin (pi-version): header, model_change, the user's prompt and an assistant answer
-`ok` recorded as provider V, model ID; `ok` on stdout. Any other run: not one (answered False)."""
+`ok` recorded as provider V, model ID; `ok` on stdout. The proof's window ask (`--list-models`
+with --no-context-files) answered as Pi with no model to list: no window. Any other run: not one
+(answered False)."""
 
 from __future__ import annotations
 
@@ -16,6 +18,8 @@ from pathlib import Path
 
 def answered(argv: list[str]) -> bool:
     """Whether ARGV is a reach probe, answered (the header) when it is."""
+    if "--list-models" in argv and "--no-context-files" in argv:
+        return True
     probe = ("-p", "--session-dir", "--model", "--no-context-files")
     if any(f not in argv for f in probe) or "-e" in argv or "--mode" in argv:
         return False
