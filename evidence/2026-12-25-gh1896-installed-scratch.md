@@ -2,9 +2,9 @@
 
 Rule: quality spec #recipes-installed-scratch, #acceptance-gate-installed-scratch, #acceptance-scratch-removal-logged (#1895, #1896).
 
-Smoke: .agents/skills/verify-octo-feather/features/scratch-roots.md driven live from this worktree at 32e29a838:
+Smoke: .agents/skills/verify-octo-feather/features/scratch-roots.md driven live from this worktree at 4644df0ad:
 `verify-octo-feather launch` (ready), then `verify-octo-feather drive scratch-roots`: PASS, every step, evidence record
-20261225T110509Z-e5fbdac9 (criterion quality#acceptance-verify-map-current). The drive's own roots went through the
+20261225T113001Z-29fd4857 (criterion quality#acceptance-verify-map-current). The drive's own roots went through the
 installed copy (`verify-octo-feather: scratch by ~/src/octo-feather-kit/scripts/octo-feather-scratch (the
 installed kit's) in /tmp/of-1000`); its new steps: `sweep` (the killed root's line in the drive's scratch log, rule,
 owner and copy) and `copy` (this checkout's copy, `a folder of its own`).
