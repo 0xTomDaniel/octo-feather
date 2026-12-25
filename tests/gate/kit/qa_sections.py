@@ -22,6 +22,7 @@ from testkit import ROOT, Scratch, held_at_stat, main
 from testkit import qa_box as data
 from testkit.jsonwalk import at, keys, seq
 from testkit.qa_box import (
+    NO_TDD,
     C,
     Case,
     Cases,
@@ -1186,8 +1187,10 @@ def fixture_baseline(s: Scratch) -> None:
     both commits on the one kit, compared side by side, the baseline's fixture commit named in the lines, the
     compare table, result.json and summary.json. `reads` (the offered copy) passes at both, each config reading
     and graded on its own commit's copy; `cats-two` (commit two's text printed) passes at two and fails at one, so
-    each config's reference is its own commit's. The analysis is produced as for --baseline, and --analyze
-    prints it again. Refused, 64, before any run (fixture_baseline_refusals)."""
+    each config's reference is its own commit's. The analysis is produced as for --baseline (cats-two's tdd fact,
+    pass at both commits, non-discriminating), and --analyze prints it again. Only what the scenario fixes decides:
+    a case's time is qa's wall clock, which no input pins, so which of its two flags reads gets is not asserted (docs/adr/0002;
+    the rule with stated times: qa_analyst.py). Refused, 64, before any run (fixture_baseline_refusals)."""
     q = Qa(s)
     tg, (one, two), (v1, v2) = target_repo(q)
     ev, rel = tg / "evals", TARGET_SKILL
@@ -1195,15 +1198,11 @@ def fixture_baseline(s: Scratch) -> None:
     suite(ev, "fx-baseline", "a target's skill measured at an older commit beside its own", 20, 60,
           kind="role-transcript", skills={"spec-chat-review": rel})  # fmt: skip
     cat = f"cat <<'EOF'\n{v2}EOF"
-    # A fixed wall-clock floor before reads' read, ~0 CPU: qa times a case by wall clock around its sandbox setup,
-    # and on a loaded gate one config's setup ran 7.3 s, the other's 11.0 s, past --baseline's 1.5x cost tradeoff, so
-    # reads lost its non-discriminating flag. With 15 s on both (a run then about 19 s unloaded), jitter up to half the
-    # baseline's time, about 9 s, stays under 1.5x: 2.5 times the 3.7 s seen. Timing a case from the Pi session's own record instead: filed on #1828.
-    read: list[list[object]] = [["bash", "sleep 15"], ["read", "@spec-chat-review"]]
+    read: list[list[object]] = [["read", "@spec-chat-review"]]
     cases(ev / "fx-baseline", [({"id": "reads", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", read)},
                                 [{"fact": "skill_read", "skill": "spec-chat-review"}]),
                                ({"id": "cats-two", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", [["bash", cat]])},
-                                [{"fact": "skill_read", "skill": "spec-chat-review"}])])  # fmt: skip
+                                [{"fact": "skill_read", "skill": "spec-chat-review"}, NO_TDD])])  # fmt: skip
     q.run(0, C, str(ev))
     out = q.run(0, Q, "--evals", str(ev), "--suite", "fx-baseline", "--fixture-baseline", one[:10])
     note(f"octo-feather-qa --evals {ev} --suite fx-baseline --fixture-baseline {one[:10]}: {out}")
@@ -1213,12 +1212,22 @@ def fixture_baseline(s: Scratch) -> None:
     ):
         fail(f"the run does not name the baseline's fixture commit: {out}")
     fixture_baseline_sides(q, out, (one, two), (v1, v2))
-    flags = "  non-discriminating case fx-baseline/reads: every run on both kits passed"
-    if (
-        f"qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze):\n{flags}\n"
-        not in out
+    # the analysis: cats-two's tdd fact non-discriminating, and reads (passing at both) one flag, non-discriminating
+    # or a cost tradeoff by the two runs' wall times, which the scenario does not fix: which one is not asserted
+    # (the rule at stated times: qa_analyst.py comparison)
+    head = r"^qa: analysis \(deterministic, no model; rules: octo-feather-qa --help, --analyze\):$"
+    nd = "  non-discriminating fact fx-baseline/cats-two: skill_not_read tdd: pass in every run on both kits"
+    rd = r"^  (non-discriminating case fx-baseline/reads: every run on both kits passed|cost tradeoff fx-baseline/reads: pass rate 1\.00 on both kits; time mean [0-9.]+ to [0-9.]+)$"
+    block = after(head, 3, out)
+    if not (
+        len(block) == 4
+        and nd in block[1:3]
+        and len([x for x in block[1:3] if re.search(rd, x)]) == 1
+        and block[3].startswith("qa: 2/2 passed")
     ):
-        fail(f"no analysis as for --baseline: {out}")
+        fail(
+            f"no analysis as for --baseline (cats-two's tdd fact non-discriminating, reads' one flag): {out}"
+        )
     sm = cast("dict[str, object]", load(q.last() / "summary.json"))
     if sm["baseline"] != {
         "kit_ref": "HEAD",
@@ -1228,8 +1237,8 @@ def fixture_baseline(s: Scratch) -> None:
     }:
         fail(f"summary.json baseline does not name the fixture commit: {sm['baseline']}")
     again = q.run(0, Q, "--analyze", str(q.last()))
-    if flags not in again.splitlines():
-        fail(f"--analyze does not print the analysis again: {again}")
+    if after(head, 2, again) != block[:3]:
+        fail(f"--analyze does not print the analysis again: {again}; the run printed: {block[:3]}")
     fixture_baseline_refusals(q, ev, one)
     say("qa-fixture-baseline: ok (a self case run at its commit and at --fixture-baseline's beside it on one kit: both"
         " results, the fixture commits named, each config graded on its own commit's skill copy, a case passing at one"

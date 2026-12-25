@@ -69,8 +69,8 @@ scripts/prototype_compare.py's docstring, an interface call's picture as a step'
 not carried when the interface call naming one of its steps changed since its built head (prototype_compare.baseline_moved).
 Each result with a record then gets the kit's judgment model's advisory answer (advise; no gate reads it).
 Then this script sets each passed criterion to built in
-PR, or, one the default branch's status file has built, in the PR that built it there (quality spec #qc-reprove;
-code: first_prs below), through octo-feather-spec-status built (its record, the commit that record was captured at, and the tests its
+PR, or, one not named as an ID that the default branch's status file has built, in the PR that built it there (quality
+spec #qc-reprove; code: first_prs below), through octo-feather-spec-status built (its record, the commit that record was captured at, and the tests its
 demo declares) and each other one to planned, but a prior row that did not fail, which keeps its row byte for byte
 (insufficient evidence leaves it prior; a prior row that fails reads planned, a gap the merge ask
 lists, never this lane's failure: quality spec #qc-prior), and one prior at the lane's base, its text unchanged, that did
@@ -156,6 +156,7 @@ class Named:
     stale: dict[str, list[str]] = field(default_factory=dict)   # made stale by this lane: id -> changed covered paths
     bare: list[str] = field(default_factory=list)   # ids whose contract declares no covered path (sources)
     prior: list[str] = field(default_factory=list)   # prior rows judged beside the claims, unnamed (quality spec #qc-prior)
+    claimed: list[str] = field(default_factory=list)   # the ids named, as the lane claims them (write_status)
 
 
 KIT = Path(__file__).resolve().parent.parent
@@ -1082,8 +1083,9 @@ def earlier(at: str, stem: str, i: str, rid: str, pr: int | None = None) -> Resu
 
 def first_prs(status: Path, root: str) -> dict[str, int]:
     """Each criterion built in STATUS as the default branch has it (octo-feather-gate base names that branch), by the
-    pull request that built it there: a lane's pass of one keeps that PR (quality spec #qc-reprove), whatever the lane's
-    own head has written in its row."""
+    pull request that built it there: a lane's pass of one it only made stale by its commits keeps that PR
+    (quality spec #qc-reprove), whatever the lane's own head has written in its row; one the lane claims does not
+    (write_status)."""
     b = subprocess.run([str(KIT / "scripts" / "octo-feather-gate"), "base"], capture_output=True, text=True, cwd=root)
     ref = None if b.returncode else b.stdout.split()[1]
     rel = status.resolve().relative_to(Path(root).resolve()).as_posix()
@@ -1221,7 +1223,8 @@ def named(statuses: list[Path], ids: list[str], stale: list[Stale], prior: list[
     twice = [f"{i} ({' '.join(str(statuses[k]) for k in held[i])})" for i in ids if len(held[i]) > 1]
     if twice:
         die(64, f"in more than one named status file: {'; '.join(twice)}")
-    groups = [Named(s, d, [i for i in ids if held[i] == [k]]) for k, (s, d) in enumerate(zip(statuses, datas, strict=True))]
+    groups = [Named(s, d, [i for i in ids if held[i] == [k]], claimed=[i for i in ids if held[i] == [k]])
+              for k, (s, d) in enumerate(zip(statuses, datas, strict=True))]
     for x in stale:
         g = next((g for g in groups if g.status.resolve() == x.status.resolve()), None)
         if g is None:
@@ -1516,7 +1519,8 @@ def settle(groups: list[Named], pr: int, head: str, *, nosb: bool) -> int:
 
 
 def write_status(g: Named, pr: int, passed: list[str], verdicts: dict[str, Result]) -> None:
-    """G's status file: its passed ids built in PR, or in the PR that built one on the default branch (first_prs), the
+    """G's status file: its passed ids built in PR, each claimed one (named as an id) always, one only judged beside the
+    claims in the PR that built it on the default branch if any (first_prs) (quality spec #qc-results, #qc-reprove), the
     others planned, but a prior row not failed, which stays as it is, and one not failed that is prior at the lane's base,
     which reads as the base has it (base_priors: a claim withdrawn) (quality spec #qc-prior) (settle)."""
     status, data = g.status, g.data
@@ -1532,7 +1536,7 @@ def write_status(g: Named, pr: int, passed: list[str], verdicts: dict[str, Resul
         tests = [a for t in verdicts[i].get("tests") or g.demos.get(i, {}).get("tests", []) for a in ("--test", str(t))]
         roles: list[str] = verdicts[i].get("stale_by_model") or []
         moved = [a for r in roles for a in ("--stale-by-model", r)]
-        b = subprocess.run([str(STATUS_TOOL), "built", str(status), str(first.get(i, pr)), i, "--record", verdicts[i]["record"],
+        b = subprocess.run([str(STATUS_TOOL), "built", str(status), str(pr if i in g.claimed else first.get(i, pr)), i, "--record", verdicts[i]["record"],
                             "--commit", verdicts[i]["head"], *tests, *moved], capture_output=True, text=True)
         if b.returncode:
             die(3, f"status entry for {i} not written: {b.stderr.strip()}; report {g.report}")

@@ -152,7 +152,9 @@ def unchanged(s: Scratch) -> None:
             check=False,
         )  # real git's own result, whatever its version, is the oracle
         got = agent(s, second, cmd, want=real.returncode)
-        assert (got.out, got.err) == (real.stdout.rstrip("\n"), real.stderr.rstrip("\n")), (
+        said = [x for x in got.err.splitlines() if not x.startswith("pi-role: ")]  # not its lines
+        err = "\n".join(said)
+        assert (got.out, err) == (real.stdout.rstrip("\n"), real.stderr.rstrip("\n")), (
             cmd,
             got,
         )
