@@ -9,3 +9,7 @@ Smoke: .agents/skills/verify-octo-feather/features/scratch-roots.md (verify-octo
 - `verify-octo-feather run scratch-roots`: exit 0, all 25 cases PASS, the four new ones among them: `herdr-close --park w1:p5` stderr `octo-feather-scratch: parked <root> (session <s>): held 24.0 MB; dropped repo-copy (24.0 MB); keeps 12 KB: notes.md`; `list` the root `parked` in KB; lane gh7 moved to lanes/archive/, `sweep` stderr `removed <root> (12 KB, agent; parked, its lane gh7 closed: session <s> in its archived hand-off log, in no open lane's or the director's)`. Evidence record 20261225T080840Z-66881748 (quality#acceptance-verify-map-current).
 
 No live Herdr, GitHub or model route.
+
+## Rerun at 629e1094e (only the sweep command removes closed lanes' parked roots)
+
+- `verify-octo-feather run scratch-roots`: exit 0, all 25 cases PASS, `park-swept` (the sweep command) removing the archived lane's parked root as before; evidence record 20261225T083243Z-dd703b91.
