@@ -24,6 +24,7 @@ from handoff_log import MalformedLineError, encode, lane_log, lane_logs, read_lo
 from kit_env import kit_python
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
+    AT_LINE,
     CHECK_SHAPE,
     COMMENT_URL,
     HEAD_LINE,
@@ -32,6 +33,7 @@ from merge_ask import (
     check_lines,
     outside,
     verdicts,
+    where_key,
 )
 from tracker_calls import SHA, head_matches, utc
 
@@ -52,7 +54,6 @@ OWNER_LINE = re.compile(r"^Owner:[ \t]*(.*?)\s*$")
 OWNER_SHAPE = re.compile(r"`?([^`\s|]+?)`?:\s+(\S[^|]*?)\s*\|\s*restated:\s*(\S[^|]*?)")
 OWNERS_LINE = re.compile(r"^Owners:[ \t]*(.*?)\s*$")
 FIELD_LINE = re.compile(r"^([A-Z][A-Za-z-]*(?: [A-Za-z-]+)*):[ \t]*(.*?)\s*$")
-AT_LINE = re.compile(r":\d+$")   # `<path>:<line>`: the path alone
 RULING_WORD = re.compile(r"\brulings?\b", re.IGNORECASE)   # a field naming a ruling (verdict, Ruling covers)
 
 
@@ -216,11 +217,6 @@ def log_shadow(pr: int, head: str, findings: list[dict[str, str | None]]) -> Non
 # the director's condition 1 on #1586: keyed by class and where, never class alone; #1591) ---
 
 Key = tuple[str, str]   # (class, where)
-
-
-def where_key(at: str) -> str:
-    """A finding's `at:` (or a log line's where) as an escape keys it: the path without `:<line>`, or the command."""
-    return AT_LINE.sub("", at.strip().strip("`"))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -516,6 +512,12 @@ def cmd_verdict(args: list[str]) -> int:
     robust = tuple(dict.fromkeys(cast("str", f["class"]) for f in findings if f["mark"] == "block"
                                  and f["kind"] == "robustness")) if verdict == "blocking" else ()
     rounds = review_rounds(report, judged, base, posted, verdict, tuple(cls), robust)
+    standing = [(n, c) for n, c in merge_ask.recorded_checks(rounds) if c.endswith("| class: proxy")]
+    if verdict == "clear" and standing:   # issue-lifecycle #lanes-review-record
+        raise Refuse("report says `Verdict: clear` while the review record holds a proxy check: " + "; ".join(
+            f"round {n}'s `{c}`" for n, c in standing) + " (a proxy check blocks, docs/adr/0008; issue-lifecycle "
+            "#lanes-review-record); class it again in this report under that file and rule (its path, a line or none, "
+            "and the same rule, `class: exact` or `class: declaration`), or post `Verdict: blocking`; nothing posted")
     lines = [ln for n, r in enumerate(rounds, 1) for ln in r.line(n)]
     was = merge_ask.decision_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])   # kept: only the check lowers a tier
     carried = [*dict.fromkeys([*was[0], *decided])] + [f"Opt-out cleared: {c}" for c in dict.fromkeys([*was[1], *cleared])]
@@ -949,7 +951,9 @@ reader scope: .agents/skills/code-review/SKILL.md step 4, **Report fields**. The
 in scope is the verdict, and lines that disagree are refused. What the check field classifies:
 docs/adr/0008, Who builds what. Refused: no
 verdict, neither check form, both, a malformed Check line, a class other than exact, proxy or declaration, and
-a `class: proxy` line with `Verdict: clear` (a proxy check blocks; the declaration class: docs/adr/0008 rung 2). The comment's header carries
+a `class: proxy` line with `Verdict: clear` (a proxy check blocks; the declaration class: docs/adr/0008 rung 2), and a
+`Verdict: clear` report the review record refuses (below), naming each proxy check it leaves standing as the record
+holds it, its round and the way out; nothing posted. The comment's header carries
 the lines; merge-ask prints them under the section for the owner. It also carries the report's owner decision
 lines and `Opt-out cleared: <commit sha>` lines (form: Report fields, above; refused: an owner decision line with
 nothing after its colon, a cleared value that is no sha), with those of the comment it replaces kept: only
@@ -1006,7 +1010,7 @@ line (its form: Report fields, above). Refused: no Range, `to` not HEAD, `from` 
 ended on (a delta round), naming that head and the two ways out. The comment keeps every posted round under
 `### Rounds` (`- Round N: <from>..<to>, full|delta, verdict V`, its check lines under it), a report of the last
 round's range replacing that round; its header's `Check:` lines are the lane's check set: the latest full round's,
-then each later delta's, a later line for the same path and rule replacing the earlier. A comment posted before
+then each later delta's, by the review record's rule (issue-lifecycle #lanes-review-record). A comment posted before
 rounds counts as one round, the whole lane ending at its Head (`legacy`), so the next round may be a delta from
 it. --resolution comments take no Range.
 With --resolution, HEAD is such a merge, the review covering what `resolution` prints for it alone: the PR's one
