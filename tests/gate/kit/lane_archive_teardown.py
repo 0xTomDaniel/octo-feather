@@ -29,15 +29,17 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from herdr_messaging import ASSETS, agent, lines
 from lane_merge import DIRECTOR, STEPS, SUPERVISOR, World
 from lane_post_merge import run1
-from testkit import HERE, Scratch, detached, main, reflector, routine, systemd_run
+from testkit import HERE, Scratch, detached, kit, main, reflector, routine, systemd_run
 from testkit.realcase import (
     NO_CI,
     NO_CI_TAPES,
@@ -51,7 +53,7 @@ from testkit.realcase import (
 )
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Callable
 
     from testkit import Ran
 
@@ -356,8 +358,10 @@ def shared_supervisor_kept(s: Scratch) -> None:
     space or tab (zt1:p1's tab stays open), keeps gh7's worktree and its branch gh70 (zt1:p1
     works in it), gh8's record is byte for byte unchanged, and the director's one message names
     the tab kept with gh8, the lane holding it, and the worktree kept with that pane, among what
-    is left on disk on purpose; PR #9 retargeted as when not shared."""
+    is left on disk on purpose; PR #9 retargeted as when not shared. gh7's log names the kept
+    supervisor's own parked session: its scratch root stays (comms #transport-close-space)."""
     t = Lane(s)
+    sup = agent_root(s, t.w.lanes / "gh7.handoffs.jsonl", "sup1", "zt1:p1")
     t.w.record("gh8", "zt1:p1", "gh80", None)
     world = json.loads((t.w.herdr / "agents.json").read_text())
     world["zt1:p1"]["cwd"] = str(t.wt)
@@ -376,6 +380,7 @@ def shared_supervisor_kept(s: Scratch) -> None:
     assert gh8.read_bytes() == before, "gh8's record changed"
     assert t.wt.is_dir(), "worktree removed under its kept supervisor"
     assert t.branch("local"), "branch gh70 deleted under its kept worktree"
+    assert sup.is_dir(), "kept supervisor's scratch root removed"
     said = t.said()
     sys.stdout.write("# the director's messages\n" + "\n".join(said) + "\n")
     assert len(said) == 1, f"director got {len(said)} messages: {said}"
@@ -390,6 +395,134 @@ def shared_supervisor_kept(s: Scratch) -> None:
     )
     items = said[0].split(" | ")
     assert items[-2:] == [f"left on disk on purpose: {kept}", f"teardown: {teardown}"], said[0]
+
+
+def agent_root(s: Scratch, log: Path, session: str, pane: str, mib: int = 1) -> Path:
+    """A parked agent's scratch root (octo-feather-scratch agent, then park) holding MIB MiB,
+    its spawn and parked lines appended to hand-off LOG."""
+    scratch = kit("octo-feather-scratch")
+    root = Path(s.run([scratch, "agent", session, "--pane", pane]).out)
+    (root / "copy").write_bytes(b"\0" * mib * 1024 * 1024)
+    s.run([scratch, "park", session])
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a") as f:
+        for kind in ("spawn", "parked"):
+            line = {"at": "2026-12-25T00:00:00Z", "kind": kind, "name": f"implementer-{session}"}
+            line |= {"role": "implementer", "pane": pane, "session": session}
+            f.write(json.dumps(line) + "\n")
+    return root
+
+
+class Merged:
+    """The gh1255 remerge's real case (testkit.realcase REMERGE, both tapes, PRIOR) as
+    archive_tears_down stands it: lane A's worktree on its branch at the PR's recorded head, the
+    systemd stand-in; `merge` of PR N run (steps 1-7 ok) once LOGS, run first, wrote its lines."""
+
+    def __init__(self, s: Scratch, logs: Callable[[RealCase], None]) -> None:
+        self.w = w = RealCase(s, *REMERGE_TAPES, PRIOR, case=REMERGE)
+        self.a, self.b, self.unit = (
+            REMERGE.lane,
+            REMERGE.other,
+            f"octo-feather-teardown-{REMERGE.lane}",
+        )
+        merge_tape = REMERGE_TAPES[0]
+        pr = f"pr view {REMERGE.pr} --json state,headRefOid -R {REALCASE}"
+        self.head = json.loads(recorded(merge_tape, pr))["headRefOid"]
+        self.wt = s.root / "wt"
+        s.git(w.checkout, "worktree", "add", "-q", "-b", self.a, str(self.wt), self.head)
+        self.syslog = systemd(s)
+        logs(w)
+        routine(s, w.lane("merge", str(REMERGE.pr), self.head[:12], "--repo", REALCASE).out)
+
+    def archive(self) -> None:
+        """`archive A` from its worktree, its teardown unit waited for, its lines printed."""
+        self.w.lane("archive", self.a, cwd=self.wt)
+        ended(self.syslog, self.unit)
+        sys.stdout.write(text(self.w.top / "post-merge" / f"{self.a}.teardown.log"))
+
+    def said(self) -> list[str]:
+        return [x.split("\t", 1)[1] for x in self.w.told() if x.startswith(f"{DIRECTOR}\t")]
+
+
+def teardown_scratch(s: Scratch) -> None:
+    """comms#acceptance-teardown-scratch, #transport-close-space, on the gh1255 remerge's real case
+    (Merged): merged lane A's log names two parked workers (zt1:p2, zt1:p3, 1 MiB each), a closed
+    reviewer whose root is gone, and a worker whose root a live process works in; open lane B's
+    log names its parked worker zt2:p2; another Herdr session's state dir has a lane A too, whose
+    parked agent's pane id is zt1:p2 as well. Supervisor A's `archive A`: the two parked workers'
+    roots gone, the director's one message saying `2 removed` and their size, the root in use
+    kept and named with its reason among what is left on disk on purpose, the teardown ok; B's
+    and the other session's roots still there, `octo-feather-scratch list` naming them."""
+    gone: list[Path] = []
+    stay: list[Path] = []
+    busy: list[Path] = []
+
+    def logs(w: RealCase) -> None:
+        a, b = REMERGE.lane, REMERGE.other
+        mine = w.lanes / f"{a}.handoffs.jsonl"
+        gone.extend(
+            agent_root(s, mine, sid, p) for sid, p in (("w7a", "zt1:p2"), ("w7b", "zt1:p3"))
+        )
+        with mine.open("a") as f:
+            f.write(json.dumps({"kind": "close", "pane": "zt1:p4", "session": "r7"}) + "\n")
+        busy.append(agent_root(s, mine, "w7c", "zt1:p5"))
+        other = w.top / "sessions" / "other" / "lanes" / f"{a}.handoffs.jsonl"
+        stay.append(agent_root(s, w.lanes / f"{b}.handoffs.jsonl", "w8", "zt2:p2"))
+        stay.append(agent_root(s, other, "x9", "zt1:p2"))
+
+    m = Merged(s, logs)
+    (m.w.herdr / "prompt-watch").write_text(str(m.wt))
+    user = subprocess.Popen(["sleep", "600"], cwd=busy[0], start_new_session=True)  # noqa: S607
+    try:
+        m.archive()
+    finally:
+        user.kill()
+        user.wait()
+    listed = s.run([kit("octo-feather-scratch"), "list"]).out
+    sys.stdout.write(f"$ octo-feather-scratch list\n{listed}\n")
+    assert not [x for x in gone if x.exists()], f"merged lane's roots kept: {listed}"
+    assert busy[0].is_dir(), "root in use removed"
+    for x in stay:
+        assert x.is_dir(), f"{x} removed: {listed}"
+        assert str(x) in listed, listed
+    assert not m.wt.exists(), "worktree kept"
+    said = m.said()
+    assert len(said) == 1, said
+    items = said[0].split(" | ")
+    left = next(x for x in items if x.startswith("left on disk on purpose: "))
+    assert f"kept: scratch root {busy[0]} (session w7c): in use (pid {user.pid} " in left, left
+    teardown = items[-1]
+    want = rf"scratch roots of lane {m.a}'s agents: 2 removed \(2\.\d MB\)"
+    assert re.search(want, teardown), teardown
+    shown = m.w.lane("post-merge", "--lane", m.a).out.split("\n")
+    assert any(x.startswith("step 8 teardown: ok at ") for x in shown), shown
+
+
+def teardown_scratch_rerun(s: Scratch) -> None:
+    """comms#acceptance-teardown-scratch on the gh1255 remerge's real case (Merged): the teardown
+    stops after removing lane A's parked worker's root (its worktree dirty), the director told
+    the stop naming `1 removed`; the worktree cleaned, the rerun the stop names ends ok, its
+    teardown line saying the roots are already removed."""
+    roots: list[Path] = []
+    m = Merged(
+        s,
+        lambda w: roots.append(
+            agent_root(s, w.lanes / f"{REMERGE.lane}.handoffs.jsonl", "w7a", "zt1:p2")
+        ),
+    )
+    (m.wt / "stray").write_text("x\n")
+    m.archive()
+    assert not roots[0].exists(), "root kept"
+    said = m.said()
+    assert len(said) == 1, said
+    assert f"scratch roots of lane {m.a}'s agents: 1 removed (1.0 MB)" in said[0], said
+    (m.wt / "stray").unlink()
+    cmd = ["post-merge", str(REMERGE.pr), m.head, "--lane", m.a, "--repo", REALCASE]
+    r = m.w.lane(*cmd)
+    s8 = next(x for x in r.out.split("\n") if x.startswith("step 8 teardown: "))
+    assert s8.startswith("step 8 teardown: ok: "), s8
+    assert f"; scratch roots of lane {m.a}'s agents already removed; " in s8, s8
+    assert not m.wt.exists(), "worktree kept"
 
 
 def no_manager(s: Scratch) -> None:
@@ -659,4 +792,6 @@ if __name__ == "__main__":
         unit_killed,
         unit_start_fails,
         shared_supervisor_kept,
+        teardown_scratch,
+        teardown_scratch_rerun,
     )

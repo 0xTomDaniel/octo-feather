@@ -12,6 +12,8 @@ from lane_archive_teardown import (
     no_manager,
     red_main,
     shared_supervisor_kept,
+    teardown_scratch,
+    teardown_scratch_rerun,
     unit_fails,
     unit_killed,
     unit_start_fails,
@@ -31,6 +33,16 @@ def test_lane_archive_tears_down(case: Case) -> None:
 @pytest.mark.criterion("comms#acceptance-shared-supervisor-kept", source=SOURCE)
 def test_lane_archive_shared_supervisor_kept(case: Case) -> None:
     case(shared_supervisor_kept)
+
+
+@pytest.mark.criterion("comms#acceptance-teardown-scratch", source=SOURCE)
+def test_lane_archive_teardown_scratch(case: Case) -> None:
+    case(teardown_scratch)
+
+
+@pytest.mark.criterion("comms#acceptance-teardown-scratch", source=SOURCE)
+def test_lane_archive_teardown_scratch_rerun(case: Case) -> None:
+    case(teardown_scratch_rerun)
 
 
 def test_lane_archive_teardown_no_manager(case: Case) -> None:
