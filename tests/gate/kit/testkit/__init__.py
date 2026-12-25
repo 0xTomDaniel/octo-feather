@@ -76,6 +76,7 @@ CLEARED = (
     "GH_CONFIG_DIR",
     "GH_REPO",
     "OPENROUTER_API_KEY",
+    "PI_CODING_AGENT_DIR",
     "OCTO_FEATHER_CHECK_RUN",
 )
 # Set in every scenario as git's environment config (GIT_CONFIG_COUNT, outranking any repo's

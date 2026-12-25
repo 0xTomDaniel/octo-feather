@@ -3144,15 +3144,17 @@ def launch_change(top: str, sha: str, inputs: list[Result]) -> str | None:
 def launch_of(
     kit: str, role: str, env: dict[str, str], cwd: Path
 ) -> tuple[list[str], list[str]] | str:
-    """(the args and path of `pi-role --json`, the sorted lines of `pi-role --print-env`) of
+    """(the args and path of `pi-role --args`, the sorted lines of `pi-role --print-env`) of
     KIT's launcher for agents/ROLE.md, run in the new empty dir CWD under ENV, KIT's root (as
     given and resolved) as <KIT>, the args without `--model` and its value (by_model owns the
-    model); else why it gave none."""
+    model); else why it gave none. `--args` starts nothing (no reach proof: pi-role --help);
+    a kit whose launcher refuses it predates it, and its `--json` gives the same answer."""
     cwd.mkdir()
     roots = sorted({kit, os.path.realpath(kit)}, key=len, reverse=True)
     out: list[str] = []
-    for flag in ("--json", "--print-env"):
-        p = subprocess.run(
+
+    def ask(flag: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
             [f"{kit}/scripts/pi-role", flag, f"{kit}/agents/{role}.md"],
             capture_output=True,
             text=True,
@@ -3160,6 +3162,11 @@ def launch_of(
             env=env,
             check=False,
         )
+
+    for first, older in (("--args", "--json"), ("--print-env", None)):
+        flag, p = first, ask(first)
+        if p.returncode and older:
+            flag, p = older, ask(older)
         if p.returncode:
             why = p.stderr.strip()[-200:]
             return f"{flag} exit {p.returncode}" + (f": {why}" if why else "")
