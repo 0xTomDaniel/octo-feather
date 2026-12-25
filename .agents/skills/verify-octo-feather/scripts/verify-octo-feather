@@ -9192,6 +9192,41 @@ def proto_freeze(f: Feature, w: ProtoWorld, name: str) -> str:
     return candidate
 
 
+# The screen's page as Spec Chat draws it, its top line (mockups#prototype-commit): the text, its id's title.
+PROTO_LINE = ('JSON.stringify((p => [p.textContent, p.querySelector(".hx-range-id").title])'
+              '(document.getElementById("hx-proto-commit")))')
+
+
+def proto_page_line(f: Feature, w: ProtoWorld, name: str, candidate: str) -> None:
+    """The screen's page opened in the contract's [browser] pin's headless shell by agent-browser, its state in the
+    scratch: once Spec Chat draws its top line, that line reads Prototype at CANDIDATE's 7-character id, the full id
+    its title. Unreachable on a box without that shell or agent-browser."""
+    pin = f.s.contract.browser
+    pins = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "octo-feather" / "ms-playwright" / pin
+    shells = sorted(glob.glob(f"{glob.escape(str(pins))}/chromium_headless_shell-*/chrome-headless-shell-linux64/"
+                              "chrome-headless-shell")) if pin else []
+    if not shells or not shutil.which("agent-browser"):
+        f.unreachable_step(name, f"no headless shell of the contract's pin ({pin or 'no [browser] playwright'}) at {pins}, "
+                                 "or no agent-browser: just install-check names how the box gets them")
+        return
+    run = w.sc / "run"
+    run.mkdir(mode=0o700, exist_ok=True)
+    saved = f.env
+    f.env = f.env | {"XDG_RUNTIME_DIR": str(run), "AGENT_BROWSER_EXECUTABLE_PATH": shells[-1],
+                     "AGENT_BROWSER_SESSION": f"verify-{name}-{os.getpid()}"}
+    try:
+        f.run(f"{name}-open", "agent-browser", "open", f"{w.service}{PROTO_MOCKUP}")
+        f.check(f"{name}-open", lambda c: c.code == 0)
+        f.run(f"{name}-drawn", "agent-browser", "wait", "--fn", 'document.getElementById("hx-proto-commit") !== null')
+        f.check(f"{name}-drawn", lambda c: c.code == 0)
+        f.run(name, "agent-browser", "eval", PROTO_LINE)
+        f.check(name, lambda c: c.code == 0 and json.loads(json.loads(c.out)) == [f"Prototype at {candidate[:7]}", candidate])
+    finally:
+        f.run(f"{name}-close", "agent-browser", "close")
+        f.check(f"{name}-close", lambda c: c.code == 0)
+        f.env = saved
+
+
 def proto_stop(f: Feature, w: ProtoWorld) -> None:
     """Every process the drive started, stopped through its own command: the frozen prototype, the review service."""
     if w.proto.exists():
@@ -9232,6 +9267,12 @@ def drive_prototype_freeze(f: Feature) -> None:
         candidate = proto_freeze(f, w, "freeze")
         f.run("page", "curl", "-sS", "-o", "/dev/null", "-D", "-", f"{w.service}{PROTO_MOCKUP}")
         f.check("page", lambda c: c.code == 0 and f"x-spec-chat-commit: {candidate}" in c.out.lower())
+        spec = w.shape / PROTO_SPEC  # the shaper commits past the candidate on spec/screen: the drive's own git step
+        spec.write_text(spec.read_text().replace('data-anchor="title">', 'data-anchor="title">Shaped on: '))
+        subprocess.run(["git", "-C", str(w.shape), "commit", "-qam", "spec: shaped on"], env=case_env(f.env),
+                       check=True, capture_output=True)
+        say(f"the shaper committed past the candidate on spec/{PROTO_SLUG}")
+        proto_page_line(f, w, "page-line", candidate)
         port = w.service.rsplit(":", 1)[1]
         f.run("screen", "curl", "-sS", "-H", f"Host: {PROTO_SLUG}-prototype.localhost:{port}", f"{w.service}/")
         f.check("screen", lambda c: c.code == 0 and "<h1>Candidate one</h1>" in c.out)
@@ -9242,8 +9283,8 @@ def drive_prototype_freeze(f: Feature) -> None:
 
 def drive_prototype_state(f: Feature) -> None:
     """prototyping#acceptance-unfreeze: the shaper's `octo-feather-prototype state` in the fixture target, live before
-    any freeze, frozen naming the candidate after one, still frozen with the owner's note on the screen only a draft,
-    live with that candidate withdrawn once the owner sends it. Cases: features/prototype-state.md."""
+    any freeze, frozen naming the candidate after one, live with that candidate withdrawn once the owner sends a note
+    on its screen, as the page sends it, with its own hand-off. Cases: features/prototype-state.md."""
     w = proto_world(f, "prototype-state")
     try:
         proto_start(f, w)
@@ -9253,10 +9294,8 @@ def drive_prototype_state(f: Feature) -> None:
         candidate = proto_freeze(f, w, "freeze")
         f.run("state-frozen", "octo-feather-prototype", "state", PROTO_SLUG)
         f.check("state-frozen", lambda c: c.code == 0 and c.out == f"state: frozen\ncandidate: {candidate}\n")
-        proto_post(f, w, "note-draft", {"id": "u1", "event": "comment", "anchorId": "value", "target": None,
-                                        "quote": None, "text": "Make the value bold"})
-        f.run("state-draft", "octo-feather-prototype", "state", PROTO_SLUG)
-        f.check("state-draft", lambda c: c.code == 0 and c.out == f"state: frozen\ncandidate: {candidate}\n")
+        proto_post(f, w, "note", {"id": "u1", "event": "comment", "anchorId": "value", "target": None,
+                                  "quote": None, "text": "Make the value bold"})
         proto_post(f, w, "note-sent", {"id": "h1", "event": "handoff", "events": ["u1"], "anchorId": "",
                                        "target": None, "text": ""})
         f.run("state-live", "octo-feather-prototype", "state", PROTO_SLUG)
