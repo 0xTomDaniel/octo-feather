@@ -4,8 +4,8 @@
 tests/gate/kit/prototype_freeze.py (its Target: the fixture target, the pinned Spec Chat on
 loopback, the session started; every process stopped when the scenario ends).
 
-unfreeze: prototyping#acceptance-unfreeze on the candidate's screen, the owner's note posted
-first as a draft, then handed off (which of the two is a note sent while frozen: --help, state).
+unfreeze: prototyping#acceptance-unfreeze on the candidate's screen, the owner's note sent as the
+page sends it, with its own hand-off (a note sent while frozen: --help, state).
 disposable: state on a spike's session (`start spike q`, a scratch repo) refuses, exit 2.
 """
 
@@ -39,8 +39,6 @@ def unfreeze(s: Scratch) -> None:
                 "text": "Make the value bold",
             }
         )
-        assert state(t) == f"state: frozen\ncandidate: {candidate}", f"a draft: {state(t)}"
-
         t.post(
             {
                 "id": "h1",

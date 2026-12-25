@@ -12,13 +12,12 @@ What state prints and which note counts as sent while frozen: `octo-feather-prot
 
 - `state-started` a started session never frozen: live.
 - `state-frozen` after a freeze: frozen, naming the candidate.
-- `state-draft` the owner's note on the screen, not yet sent: still frozen.
 - `state-live` the note sent: live, that candidate withdrawn, the note named.
 
 ## How to get to it (user POV)
 
 - The shaper, asked by the owner for the session's state, runs `octo-feather-prototype state SLUG` from any checkout of the target and answers from its lines.
-- The owner writes and sends a note on the frozen candidate's screen in Spec Chat's review page.
+- The owner writes a note on the frozen candidate's screen in Spec Chat's review page; the page sends it as written.
 
 ## Driving it with verify-octo-feather
 
@@ -31,8 +30,7 @@ The world is [prototype-freeze](./prototype-freeze.md)'s: the fixture target, Sp
 - **Start** (`start`). Exit 0.
 - **Started** (`state-started`). Exit 0, stdout exactly `state: live`.
 - **Frozen** (`freeze`, `state-frozen`). After the prototyper's commit and a freeze: `state: frozen` and `candidate: <the freeze's candidate>`.
-- **Draft** (`note-draft`, `state-draft`). The owner's comment on `#value` posted with no hand-off: still frozen, the same candidate.
-- **Sent** (`note-sent`, `state-live`). Its hand-off posted: `state: live`, `withdrawn: <that candidate>`, `note: mockups/screen/01-screen.mockup.html: u1 on #value: 'Make the value bold'`.
+- **Sent** (`note`, `note-sent`, `state-live`). The owner's comment on `#value` and its hand-off, posted as the page sends a note (each as written, with its own hand-off): `state: live`, `withdrawn: <that candidate>`, `note: mockups/screen/01-screen.mockup.html: u1 on #value: 'Make the value bold'`.
 - **Stopped** (`stop`, `review-host-stop`). Each exit 0.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 
