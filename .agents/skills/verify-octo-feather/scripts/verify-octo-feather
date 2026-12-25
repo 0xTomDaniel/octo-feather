@@ -8097,6 +8097,10 @@ def drive_lane_start(f: Feature) -> None:
         and c.o["made"] == "")
     subprocess.run(["uv", "sync", "--project", str(kit), "--locked", "--offline", "--quiet"], cwd=kit, env=refresh_env,
                    check=True, capture_output=True)
+    readings = w.sc / "home" / ".local" / "state" / "octo-feather" / "usage-readings.jsonl"
+    readings.parent.mkdir(parents=True, exist_ok=True)
+    readings.write_text(LANE_BUSY)
+    say(f"stored before, a busy hour: {LANE_BUSY.strip()}")
     replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
                                "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
     try:
@@ -8110,11 +8114,10 @@ def drive_lane_start(f: Feature) -> None:
         replay.wait()
     out = (f.d / "start.stdout").read_text()
     pane = next((x.removeprefix("pane=") for x in out.split() if x.startswith("pane=")), "")
-    readings = w.sc / "home" / ".local" / "state" / "octo-feather" / "usage-readings.jsonl"
     f.obs("start", "readings", readings.read_text() if readings.exists() else "")
     unset = lane_unset(kit)
     f.check("start", lambda c: c.code == 0 and c.out == f"{lane_room(kit, 0)}\n{LANE_CLEAR.format(host=host, source=unset)}\nkey=gh905 pane={pane} issue=905\n"
-            and pane.startswith("w") and c.o["readings"] == LANE_STORED and LANE_KEY not in c.out + c.err)
+            and pane.startswith("w") and c.o["readings"] == LANE_BUSY + LANE_STORED and LANE_KEY not in c.out + c.err)
     f.run("supervisor", "herdr", "agent", "get", "gh905")
     calls = (w.world / "log").read_text().splitlines()
     f.obs("supervisor", "workspace-create", "\n".join(x for x in calls if x.startswith("workspace create ")))
@@ -8154,19 +8157,27 @@ def drive_lane_start(f: Feature) -> None:
     lane_start_parked(f, w, store, checkout, kit)
     lane_start_brake_off(f, w, store, checkout, kit)
     lane_start_settings(f, w, store, checkout, kit)
+    lane_start_head_start(f, w, store, checkout, kit)
     f.env, f.pre = {}, []
     say(f"lane-start evidence: {f.d}")
 
 
 LANE_START = 'cd "$1" && exec octo-feather-lane start "$2" --goal "$3" --outcome "$4" --brief-file "$5"'
 # The brake's route (issue-lifecycle #acceptance-lane-start-clear, -unread): a dummy key shown nowhere, and the real
-# route's answers recorded by scripts/lane_brake.py record; the reading they give, worked by hand as
-# tests/gate/kit/lane_start.py's CLEAR is, and the one line the start stores of it.
+# route's answers recorded by scripts/lane_brake.py record; the reading they give against the pace line (head start and
+# reserve 0.1: 30.6% of the week elapsed, the line 0.1 + 0.8 x 0.306 = 34.4%, 15.4 points over the 19% used; the bar's
+# 50 cells: 9 filled, the time's mark in cell 15, the line's in 17), worked by hand as tests/gate/kit/lane_start.py's
+# CLEAR is, and the one line the start stores of it. LANE_BUSY: a stored reading an hour before, 10% used, so the last
+# hour's rate would pass the limit before the reset (issue-lifecycle #acceptance-lane-start-busy-hour).
 LANE_KEY = "verify-dummy-anthropic-key"
 LANE_RECORDED = "tests/gate/kit/fixtures/lane-brake"
-LANE_CLEAR = ("usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none), "
-              "reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%, usage_reserve from {source})")
+LANE_LEGEND = "(= used, | time, ^ pace line)"
+LANE_WEEK = "reset 2026-12-03T03:00:00Z"
+LANE_CLEAR = (f"usage: 7d [=========......|.^{'.' * 32}] {LANE_LEGEND} 19% used, 30.6% of the week elapsed, pace line 34.4%"
+              " (head start 10%, reserve 10%, usage_reserve from {source}), 15.4 points of room under it,"
+              f" {LANE_WEEK}, read at 2026-11-28T06:19:36Z ({{host}})")
 LANE_STORED = '{"at": "2026-11-28T06:19:36Z", "windows": {"7d": {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}}}\n'
+LANE_BUSY = '{"at": "2026-11-28T05:19:36Z", "windows": {"7d": {"used": 0.1, "reset": "2026-12-03T03:00:00Z"}}}\n'
 
 
 def lane_unset(kit: Path) -> str:
@@ -8445,30 +8456,38 @@ def lane_start_sub_issue(f: Feature, w: CommsWorld, store: Path, checkout: Path)
 
 
 # The usage and carried refusals (issue-lifecycle #acceptance-lane-start-usage, -carried): the same recording against the
-# line 1 - 0.5, its 62% course over 50%, worked by hand as tests/gate/kit/lane_start.py's USAGE and CARRIED are.
-LANE_OVER = ("over 50% (reserve 50%, usage_reserve from kit default {budget}); no lane started, nothing made: wait for the "
-             "reset at 2026-12-03T03:00:00Z, or change usage_reserve in {box}")
+# reserve 0.7, the line 0.1 + 0.2 x 0.306 = 16.1%, 19% used 2.9 points over it, the line reaching 19% at 0.45 of the
+# week (75.6 h in); carried an hour on at 0.37%/h, 19.4% against the line 16.2%, reached at 0.4685 of the week (78.71 h
+# in): worked by hand as tests/gate/kit/lane_start.py's USAGE and CARRIED are.
+LANE_BAR_OVER = "========^......|" + "." * 34
+LANE_OVER = ("the pace line reaches the use at {reach}; no lane started, nothing made: wait until then, or change "
+             "usage_reserve in {box}")
 # The box's settings file (lane_box, issue 1690): the drive's director's XDG_CONFIG_HOME, under the run's scratch SC.
 LANE_BOX = "{sc}/config/octo-feather/box.toml"
-LANE_USAGE = ("refused (usage): 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h "
-              "none), reset 2026-12-03T03:00:00Z, course 62% at reset, " + LANE_OVER)
+LANE_FIGURES = (f"7d [{LANE_BAR_OVER}] {LANE_LEGEND} 19% used, 30.6% of the week elapsed, pace line 16.1% (head start 10%,"
+                f" reserve 70%, usage_reserve from kit default {{budget}}), 2.9 points over it, {LANE_WEEK}, read at"
+                " 2026-11-28T06:19:36Z ({host})")
+LANE_USAGE = "refused (usage): " + LANE_FIGURES + "; " + LANE_OVER.replace("{reach}", "2026-11-29T06:36:00Z")
 LANE_NOW = "2026-11-28T07:19:36Z"
 LANE_CARRIED = (f"clock overridden: OCTO_FEATHER_NOW={LANE_NOW}; refused (usage, carried): usage not read now ({{why}}); "
-                "last reading 7d 19% at 2026-11-28T06:19:36Z, carried at its burn then: burn 0.37%/h (week average 0.37%/h, "
-                "last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, " + LANE_OVER)
+                "last reading 7d 19% at 2026-11-28T06:19:36Z, carried to now at its burn 0.37%/h (week average 0.37%/h, "
+                f"last 6h none): 7d [{LANE_BAR_OVER}] {LANE_LEGEND} 19.4% used, 31.1% of the week elapsed, pace line 16.2%"
+                f" (head start 10%, reserve 70%, usage_reserve from kit default {{budget}}), 3.1 points over it, {LANE_WEEK}; "
+                + LANE_OVER.replace("{reach}", "2026-11-29T09:42:34Z"))
 
 
 def lane_start_usage(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
-    """issue-lifecycle#acceptance-lane-start-usage, then #acceptance-lane-start-carried: the box's usage_reserve 0.5 (the
+    """issue-lifecycle#acceptance-lane-start-usage, then #acceptance-lane-start-carried: the box's usage_reserve 0.7 (the
     kit install's gate-budget.toml, a setting), the box's readings removed, the route replaying the same real recording:
-    `start 910` exits 1 naming the figures, the reset to wait for and the file to change, nothing made, the reading
+    `start 910` exits 1 showing the week's bar, naming the figures, the time the line reaches the use and the file to
+    change, nothing made, the reading
     stored; then the route at a closed port and OCTO_FEATHER_NOW an hour after the recorded Date: refused carried from
     that reading, nothing made, nothing more stored."""
     budget = kit / "gate-budget.toml"
-    budget.write_text("usage_reserve = 0.5\n")
+    budget.write_text("usage_reserve = 0.7\n")
     readings = w.sc / "home" / ".local" / "state" / "octo-feather" / "usage-readings.jsonl"
     readings.unlink(missing_ok=True)
-    say(f"usage_reserve = 0.5 in {budget}; the box's readings removed")
+    say(f"usage_reserve = 0.7 in {budget}; the box's readings removed")
     brief, log, prompts = str(w.sc / "brief.md"), w.world / "log", w.world / "prompts"
     calls, sent, gh = len(log.read_text().splitlines()), prompts.read_text(), len((store / "log").read_text().splitlines())
 
@@ -8509,11 +8528,11 @@ def lane_start_usage(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit
 
 
 
-# The owner's dated switch-off (issue-lifecycle #acceptance-lane-start-usage-off, -usage-off-ended; issue 1456): the
-# same recording over the 50% line, worked by hand as tests/gate/kit/lane_start.py's OFF_LINE, PASSED and MALFORMED are.
-LANE_OFF = ("usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none), "
-            "reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%, usage_reserve from kit default {budget}); "
-            "usage brake off until 2026-12-10T03:00:00Z (usage_brake_off_until from kit default {budget})")
+# The owner's dated switch-off (issue-lifecycle #acceptance-lane-start-usage-off, -usage-off-ended, -usage-off-no-time;
+# issue 1456): the same recording over the 16.1% line, worked by hand as tests/gate/kit/lane_start.py's OFF_LINE, PASSED
+# and MALFORMED are.
+LANE_OFF = ("usage: " + LANE_FIGURES + "; usage brake off until 2026-12-10T03:00:00Z (usage_brake_off_until from kit "
+            "default {budget})")
 LANE_PASSED = ("; usage brake off until 2026-11-28T07:00:00Z passed (usage_brake_off_until from kit default {budget}): the "
                "brake applies")
 LANE_MALFORMED = ("; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is no ISO 8601 time (as "
@@ -8522,12 +8541,12 @@ LANE_MALFORMED = ("; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is
 
 def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
     """issue-lifecycle#acceptance-lane-start-usage-off, then #acceptance-lane-start-usage-off-ended: after the parked case
-    (gh912 started), five lanes working, seven parked; usage_reserve 0.5 and usage_brake_off_until
-    in the kit install's gate-budget.toml, the route replaying the same recording (course 62%, over 50%). The key the
+    (gh912 started), five lanes working, seven parked; usage_reserve 0.7 and usage_brake_off_until
+    in the kit install's gate-budget.toml, the route replaying the same recording (19% over the 16.1% line). The key the
     owner's date: `start 910` starts, printing the reading over the line and that the brake is off until then by that
     key, the reading stored. The key past (OCTO_FEATHER_NOW after it, the route at a closed port): `start 911` refused
-    carried as with no key, ending that the key passed. The key no ISO time: refused as with no key, naming the key and
-    its value. Each refusal: nothing made."""
+    carried as with no key, ending that the key passed. The key no ISO time (#acceptance-lane-start-usage-off-no-time):
+    refused as with no key, naming the key and that its value is no time. Each refusal: nothing made."""
     top = w.sc / "home" / ".local" / "state" / "octo-feather"
     issue = json.loads((store / "issue" / "905.json").read_text()) | {"number": 910, "title": "Over the line",
                                                                        "url": "https://github.com/o/r/issues/910"}
@@ -8542,13 +8561,13 @@ def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path,
         out += output(["git", "-C", str(checkout), "branch", "--list", key])[1].split()
         return "\n".join(out)
 
-    budget.write_text('usage_reserve = 0.5\nusage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    budget.write_text('usage_reserve = 0.7\nusage_brake_off_until = "2026-12-10T03:00:00Z"\n')
     stored = readings.read_text() if readings.exists() else ""
     replay = subprocess.Popen(provider, stdout=subprocess.PIPE, text=True)
     try:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
         lane_route(w.sc, host)
-        say(f"five lanes working, seven parked; {budget}: usage_reserve 0.5, usage_brake_off_until "
+        say(f"five lanes working, seven parked; {budget}: usage_reserve 0.7, usage_brake_off_until "
             f"2026-12-10T03:00:00Z; brake route {host} replaying {LANE_RECORDED}")
         f.run("brake-off", "sh", "-c", LANE_START, "sh", str(checkout), "910", "Over the line", "a scratch proof", brief)
     finally:
@@ -8559,7 +8578,7 @@ def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path,
         re.escape(f"{lane_room(kit, 5, 7)}\n{LANE_OFF.format(host=host, budget=budget)}\n") + r"key=gh910 pane=w\S+ issue=910\n", c.out)
         is not None and c.o["readings-added"] == LANE_STORED and LANE_KEY not in c.out + c.err)
 
-    budget.write_text('usage_reserve = 0.5\nusage_brake_off_until = "2026-11-28T07:00:00Z"\n')
+    budget.write_text('usage_reserve = 0.7\nusage_brake_off_until = "2026-11-28T07:00:00Z"\n')
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         host = f"127.0.0.1:{sock.getsockname()[1]}"
@@ -8575,7 +8594,7 @@ def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path,
             and LANE_CARRIED.format(why=why, budget=budget, box=LANE_BOX.format(sc=w.sc)) + LANE_PASSED.format(budget=budget) in c.err
             and c.err.count("\n") == 1 and c.o["readings-added"] == "" and c.o["made"] == "")
 
-    budget.write_text('usage_reserve = 0.5\nusage_brake_off_until = "2026-12-10 03:00 UTC"\n')
+    budget.write_text('usage_reserve = 0.7\nusage_brake_off_until = "2026-12-10 03:00 UTC"\n')
     replay = subprocess.Popen(provider, stdout=subprocess.PIPE, text=True)
     try:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
@@ -8596,7 +8615,7 @@ def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path,
 def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
     """issue-lifecycle#acceptance-lane-start-settings-bad, -template, -file and -logged (issue 1690): the box's settings
     file, the director's ${XDG_CONFIG_HOME}/octo-feather/box.toml (LANE_BOX), over the kit install's gate-budget.toml.
-    After the brake-off cases (six lanes working, seven parked), the route replaying the recording (course 62%). A box
+    After the brake-off cases (six lanes working, seven parked), the route replaying the recording (CLEAR's). A box
     file whose lane_limit is no count: `start 913` refused naming the file, lane_limit and the fix, nothing made. The kit
     install's gate-budget.toml the kit's own and box.template.toml copied into place unchanged: `start 913` starts, its
     room and usage lines each naming the kit default. The box file usage_reserve 0.2 and lane_limit 12: `start 914`
@@ -8645,13 +8664,12 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     shutil.copy(Path(f.s.repo) / "gate-budget.toml", budget)
     shutil.copy(Path(f.s.repo) / "box.template.toml", box)
     # The kit's committed defaults today (lane_limit 10, usage_reserve 0.1, usage_brake_off_until 2026-12-13T12:00:00Z),
-    # worked by hand against the recording's 62% course: the line 1 - 0.1 = 90%, the reserve 10%.
+    # worked by hand against the recording: the reserve 10%, so LANE_CLEAR's pace line.
     off = "; usage brake off until 2026-12-13T12:00:00Z (usage_brake_off_until from {source})"
 
     def lines(n: int, host: str, source: str) -> str:
         """The room and usage lines, N lanes working, each of today's kit defaults from SOURCE."""
-        usage = (f"usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none),"
-                 f" reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%, usage_reserve from {source})")
+        usage = LANE_CLEAR.format(host=host, source=source)
         return f"room: {n} of 10 lanes working, 7 parked (lane_limit from {source})\n{usage}{off.format(source=source)}\n"
 
     say(f"{budget} the kit's own; {box} the kit's box.template.toml, unchanged")
@@ -8667,8 +8685,11 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     mine = f"box file {box}"
     room = f"room: 7 of 12 lanes working, 7 parked (lane_limit from {mine})"
     until = off.format(source=f"kit default {budget}")
-    usage = (f"usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none),"
-             f" reset 2026-12-03T03:00:00Z, course 62% at reset, under 80% (reserve 20%, usage_reserve from {mine}){until}")
+    # The reserve 0.2: the line 0.1 + 0.7 x 0.306 = 31.4%, 12.4 points over the 19% used; its mark and the time's both in
+    # cell 15, set side by side in their order.
+    usage = (f"usage: 7d [=========......|^{'.' * 33}] {LANE_LEGEND} 19% used, 30.6% of the week elapsed, pace line 31.4%"
+             f" (head start 10%, reserve 20%, usage_reserve from {mine}), 12.4 points of room under it, {LANE_WEEK}, read at"
+             f" 2026-11-28T06:19:36Z ({host}){until}")
     changed = (f"setting changed: usage_reserve 0.1 -> 0.2 ({mine}), logged in {log}\n"
                f"setting changed: lane_limit 10 -> 12 ({mine}), logged in {log}\n")
     f.check("settings-file", lambda c: c.code == 0 and re.fullmatch(
@@ -8682,6 +8703,67 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
         {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 10, "file": str(box)}))
     f.check("settings-logged", lambda c: c.code == 1 and c.out.startswith(room.replace("7 of 12", "8 of 12") + "\nusage: ")
             and "lane gh914 exists: " in c.err and c.o["logged"] == want)
+
+
+# Early in the week (issue-lifecycle #acceptance-lane-start-head-start): the recording with its 7d reset 1796391096
+# (2026-12-04T13:31:36Z), 151.2 h after its Date, so 10% of the week elapsed, and 15% used: the spec's reading A at
+# #lanes-start-pace-examples, the line 18%, 3 points of room; the bar's time mark in cell 5, 15% filling to cell 6,
+# the line's mark in cell 9. Then 95% used, over 1 less the reserve, 90%: no line reaches it before the reset, the reset
+# the wait. Worked by hand as tests/gate/kit/lane_start.py's HEAD_START and BEYOND are.
+LANE_EARLY = ("anthropic-ratelimit-unified-7d-reset=1796391096", "anthropic-ratelimit-unified-7d-utilization")
+LANE_HEAD_START = (f"usage: 7d [=====|=..^{'.' * 40}] {LANE_LEGEND} 15% used, 10% of the week elapsed, pace line 18% (head"
+                   " start 10%, reserve 10%, usage_reserve from {source}), 3 points of room under it, reset"
+                   " 2026-12-04T13:31:36Z, read at 2026-11-28T06:19:36Z ({host})")
+LANE_BEYOND = (f"refused (usage): 7d [=====|===^{'=' * 37}...] {LANE_LEGEND} 95% used, 10% of the week elapsed, pace line"
+               " 18% (head start 10%, reserve 10%, usage_reserve from {source}), 77 points over it, reset"
+               " 2026-12-04T13:31:36Z, read at 2026-11-28T06:19:36Z ({host}); the use is over 90% (1 less the reserve), which"
+               " no pace line reaches before the reset; no lane started, nothing made: wait for the reset at"
+               " 2026-12-04T13:31:36Z, or change usage_reserve in {box}")
+
+
+def lane_start_head_start(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
+    """issue-lifecycle#acceptance-lane-start-head-start: after the settings cases (gh914 started: eight lanes working,
+    seven parked), the box file removed and the kit install's gate-budget.toml empty (the spec's defaults), the route
+    replaying the recording early in its week (LANE_EARLY): `start 915` starts, the bar showing the time's mark, then the
+    use, then the line's mark (LANE_HEAD_START). Then 95% used: `start 916` refused, the reset the wait (LANE_BEYOND),
+    nothing made."""
+    Path(LANE_BOX.format(sc=w.sc)).unlink(missing_ok=True)
+    (kit / "gate-budget.toml").write_text("")
+    for n in (915, 916):
+        issue = json.loads((store / "issue" / "905.json").read_text()) | {"number": n, "title": "Early in the week",
+                                                                           "url": f"https://github.com/o/r/issues/{n}"}
+        (store / "issue" / f"{n}.json").write_text(json.dumps(issue))
+    brief = str(w.sc / "brief.md")
+
+    def start(case: str, key: str, used: str) -> str:
+        replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
+                                   "--replay", str(Path(f.s.repo) / LANE_RECORDED), "--header", LANE_EARLY[0],
+                                   "--header", f"{LANE_EARLY[1]}={used}"], stdout=subprocess.PIPE, text=True)
+        try:
+            host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+            lane_route(w.sc, host)
+            say(f"box file removed, {kit / 'gate-budget.toml'} empty; brake route {host} replaying {LANE_RECORDED} with"
+                f" {LANE_EARLY[0]}, {LANE_EARLY[1]}={used}")
+            f.run(case, "sh", "-c", LANE_START, "sh", str(checkout), key, "Early in the week", "a scratch proof", brief)
+        finally:
+            replay.kill()
+            replay.wait()
+        return host
+
+    host = start("head-start", "915", "0.15")
+
+    def ordered(out: str) -> bool:
+        bar = out.split("[", 1)[1].split("]", 1)[0] if "[" in out else ""
+        return "|" in bar and "^" in bar and bar.index("|") < bar.rindex("=") < bar.index("^")
+    f.check("head-start", lambda c: c.code == 0 and re.fullmatch(
+        re.escape(f"{lane_room(kit, 8, 7)}\n{LANE_HEAD_START.format(host=host, source=lane_unset(kit))}\n")
+        + r"key=gh915 pane=w\S+ issue=915\n", c.out) is not None and ordered(c.out) and LANE_KEY not in c.out + c.err)
+    host = start("head-start-beyond", "916", "0.95")
+    made = [str(p) for p in (checkout.with_name("target-gh916"), w.state / "lanes" / "gh916.toml") if p.exists()]
+    f.obs("head-start-beyond", "made", "\n".join(made))
+    f.check("head-start-beyond", lambda c: c.code == 1 and c.out == "" and LANE_BEYOND.format(
+        host=host, source=lane_unset(kit), box=LANE_BOX.format(sc=w.sc)) in c.err and c.err.count("\n") == 1
+        and c.o["made"] == "" and LANE_KEY not in c.out + c.err)
 
 
 DEAD_MODEL = """import socket, sys

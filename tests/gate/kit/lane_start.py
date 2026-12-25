@@ -112,9 +112,10 @@ so. The brake's cases ride the scenarios above, adding no gh store entry:
 
   started  the route testkit/provider.py replaying the real route's recorded answers
            (fixtures/lane-brake/, scripts/lane_brake.py record): before `key=...` the usage line
-           (window, share, the answer's Date, the route's host, burn, reset, course, under the
-           line, worked by hand in CLEAR); usage-readings.jsonl holds that one reading, its time
-           and window's share and reset only.
+           (window, the week's bar, share, share of the week elapsed, pace line, room, reset, the
+           answer's Date, the route's host, worked by hand in CLEAR); usage-readings.jsonl holds
+           that one reading, its time and window's share and reset only, after the busy hour's
+           (#1902, below).
   unicode_title  the route at a closed port: `usage: not read (... Connection refused)` and no
            reading this week, then the lane starts; nothing stored.
   files    the route replaying the real recorded 401: `usage: not read (... answered 401)`, then
@@ -137,16 +138,17 @@ Seams (ticket #1348, recorded before any test): issue-lifecycle#acceptance-lane-
 and state. They ride `refused` (usage_carried), adding no gh store entry: the brake refuses before
 the ticket is read.
 
-  refused  then the box's usage_reserve 0.5 (the scratch kit install's gate-budget.toml, a setting,
-           not an edited answer), the route replaying the same real recording, whose course (62%,
-           CLEAR) passes the 50% line: exit 1, stderr naming the share, the burn, the reading's
-           time, the reset, the course, the line, the reset to wait for and usage_reserve's file to
-           change (worked by hand in USAGE); nothing on stdout, no ticket read, nothing made, no
-           supervisor; the reading stored as the clear start stores it. Then the route at a closed
-           port and OCTO_FEATHER_NOW an hour after the recorded Date: exit 1, stderr the clock
-           override, then the last reading, its time and the course carried from it at its burn
-           then (62%, over 50%), why it was not read now and the reset to wait for (CARRIED);
-           nothing made, no supervisor, nothing more stored; the key nowhere.
+  refused  then the box's usage_reserve 0.7 (the scratch kit install's gate-budget.toml, a setting,
+           not an edited answer), the route replaying the same real recording, its 19% over the
+           16.1% pace line (#1902): exit 1, stderr the week's bar, the share used, the share of
+           the week elapsed, the line, how far over it, the reset, the time the line reaches the
+           use and usage_reserve's file to change (worked by hand in USAGE); nothing on stdout, no
+           ticket read, nothing made, no supervisor; the reading stored as the clear start stores
+           it. Then the route at a closed port and OCTO_FEATHER_NOW an hour after the recorded
+           Date: exit 1, stderr the clock override, then the last reading, its time, the burn it
+           is carried at and the use carried to now (19.4%, over the line 16.2%), why it was not
+           read now and the time the line reaches that use (CARRIED); nothing made, no
+           supervisor, nothing more stored; the key nowhere.
 
 Seam (ticket #1347, recorded before any test): issue-lifecycle#acceptance-lane-start-room,
 `octo-feather-lane start`, the same stand-ins; the limit lane_limit in the scratch kit install's
@@ -201,9 +203,9 @@ Seams (ticket #1456, recorded before any test): issue-lifecycle#acceptance-lane-
 started_off start where `refused` stands after its room refusal (after_room: its usage_carried
 start and reading, its seven lane records, two of them removed, five open), GitHub the real
 recording TAPE only (no gh store entry; started_off starts its issue, 1457), then set the
-install's gate-budget.toml usage_reserve 0.5 (the recording's 62% course over the line, USAGE) and
-usage_brake_off_until. They were `refused`'s tail, split off so each item keeps to the CPU budget
-(issue 1523, quality #acceptance-test-cpu-budget):
+install's gate-budget.toml usage_reserve 0.7 (the recording's 19% over the 16.1% pace line, USAGE)
+and usage_brake_off_until. They were `refused`'s tail, split off so each item keeps to the CPU
+budget (issue 1523, quality #acceptance-test-cpu-budget):
 
   refused  the key set to the owner's date before the room refusal (full): refused on the room
            all the same.
@@ -211,20 +213,21 @@ usage_brake_off_until. They were `refused`'s tail, split off so each item keeps 
            OCTO_FEATHER_NOW (NOW) after it: refused exactly as with no key (CARRIED), the line
            ending that the key passed (PASSED); nothing stored. The route replaying: the key
            `2026-12-10 03:00 UTC` (no ISO time) refused as with no key (USAGE), the line naming the
-           key and its value (MALFORMED); the key the recording's Date itself, passed; the key
+           key and that its value is no time (MALFORMED; #acceptance-lane-start-usage-off-no-time);
+           the key the recording's Date itself, passed; the key
            0001-01-01T00:00:00+01:00, before year 1 in UTC, refused naming it (RANGE: review B1 on
            f7039a67, the brake had failed open). Each: nothing made, no supervisor.
   started_off  the key the owner's date, 2026-12-10T03:00:00Z, after the recording's Date: the lane
            starts, stdout the room line, the usage line over the line ending `usage brake off until
            2026-12-10T03:00:00Z (gate-budget.toml usage_brake_off_until)` (OFF_LINE), then
            key=gh1457; the reading stored.
-  sub_issue  then (usage_off_forms) usage_reserve 0.5 and the recording's reading stored, each
+  sub_issue  then (usage_off_forms) usage_reserve 0.7 and the recording's reading stored, each
            start of 907 past the brake to its sub-issue refusal: a TOML date-time
            2026-12-10T04:00:00+01:00, said as 2026-12-10T03:00:00Z (OFF_LINE);
            `2026-12-10T03:00:00` (no zone, so UTC) with the route closed and NOW: carried over the
            line, not refused (OFF_CARRIED); the value bare, so no TOML: the file named unreadable
-           and the key not read, usage_reserve's default (0.1) putting the carried course under
-           the line. The key nowhere.
+           and the key not read, usage_reserve's default (0.1) putting the carried 19.4% under the
+           34.9% line. The key nowhere.
 
 Every room and usage line, and the room and usage refusals, name each setting's source
 (#1690): with no box file and no key in the scratch install's gate-budget.toml, `kit default
@@ -236,12 +239,12 @@ Seams (ticket #1690, recorded on it before any test): issue-lifecycle
 #acceptance-lane-start-settings-file, -template, -bad and -logged, `octo-feather-lane start`, the
 same Herdr stand-in and scratch Pi config and state, GitHub the real recording TAPE only (no gh
 store entry; each start of its issue, 1457), the route replaying the recording (CLEAR's reading,
-course 62%) unless named, the box file in the scratch config dir:
+19% used, 30.6% of the week elapsed) unless named, the box file in the scratch config dir:
 
   settings_file  XDG_CONFIG_HOME set, its box file usage_reserve 0.2 and the owner's edit,
            lane_limit 12: the start prints each change (0.1 -> 0.2, 10 -> 12, logged), then the
-           room line `0 of 12` and the usage line under 80% (reserve 20%), each from the box
-           file, and starts.
+           room line `0 of 12` and the usage line's pace line 31.4% (reserve 20%; its mark and the
+           time's in one cell, set side by side), each from the box file, and starts.
   settings_logged  the box file (HOME's .config) lane_limit 12, a count no earlier start saw, the
            route at a closed port: the start says the change and starts; the same start
            again (refused as existing, after the brake) says none; the director log holds
@@ -249,16 +252,32 @@ course 62%) unless named, the box file in the scratch config dir:
   settings_template  the scratch install's gate-budget.toml the kit's own, box.template.toml
            copied into place unchanged (HOME's .config, XDG_CONFIG_HOME unset): the start goes
            on, its room and usage lines today's committed defaults as worked literals (TEMPLATE_*:
-           `0 of 10`, under 90%, reserve 10%, off until 2026-12-13T12:00:00Z), each named `kit
-           default <install>/gate-budget.toml`; nothing logged. Then the template with every
+           `0 of 10`, CLEAR's pace line, reserve 10%, off until 2026-12-13T12:00:00Z), each named
+           `kit default <install>/gate-budget.toml`; nothing logged. Then the template with every
            setting line uncommented: exactly the same lines, but one lane more and each source the
            box file; nothing logged: the template's keys are the ones the start reads and its
            values gate-budget.toml's.
   settings_bad  a box file whose lane_limit is "ten" (no count), then -1, usage_reserve 1.5,
-           usage_brake_off_until "Sunday", an unknown setting lane_limt and a file that is no
-           TOML: each exit 1, one line naming the file, the setting and the fix (the template's
-           path), nothing on stdout; nothing made, no supervisor, no ticket read, the route asked
-           nothing, nothing stored or logged.
+           usage_reserve 0.9 (with the head start 0.1, no pace line: #1902), usage_brake_off_until
+           "Sunday", an unknown setting lane_limt and a file that is no TOML: each exit 1, one
+           line naming the file, the setting and the fix (the template's path), nothing on stdout;
+           nothing made, no supervisor, no ticket read, the route asked nothing, nothing stored or
+           logged.
+
+Seams (ticket #1902, recorded on it before any test): issue-lifecycle
+#acceptance-lane-start-busy-hour, -head-start and -usage-off-no-time, `octo-feather-lane start`,
+the same stand-ins and scratch Pi config and state; every expected figure worked by hand from the
+spec's formula (#lanes-start-pace-formula), each beside its constant. The start is decided on the
+pace line, the week shown as one bar:
+
+  started  a stored reading of the same window an hour before the recording's, 10% used (BUSY):
+           a last hour's rate that would pass the limit before the reset, the use under the line;
+           the lane starts, its usage line the room under the line (CLEAR).
+  head_start  the route replaying the recording with its 7d reset 151.2 h after its Date (10% of
+           the week elapsed) and 15% used, the spec's reading A: the lane starts, the bar showing
+           the time's mark, then the end of the use, then the line's mark (HEAD_START). Then 95%
+           used, over 1 less the reserve: refused, the reset the wait (BEYOND).
+  refused_off_ended  carries #acceptance-lane-start-usage-off-no-time (MALFORMED), as built.
 """
 
 from __future__ import annotations
@@ -311,41 +330,58 @@ REALCASE_54 = (
 SPOOL = "owner note in the spool: trim the name before greeting"
 SESSION = "shaper session: the owner and I settled on greet v2"
 # The recording's reading as a person reads it: Date Sat, 28 Nov 2026 06:19:36 GMT; 7d utilization
-# 0.19, reset 1796266800. Worked by hand: the week from 2026-11-26T03:00Z, 51.33 h in, so 0.37%/h;
-# 116.67 h to the reset, so 19% + 43% = 62%.
+# 0.19, reset 1796266800 (2026-12-03T03:00:00Z). Worked by hand from the spec's formula, at
+# #lanes-start-pace-formula, the head start and the reserve a tenth each: the week began
+# 2026-11-26T03:00Z, 51.33 h of 168 in, so 30.6% elapsed; the line 0.1 + 0.8 x 0.306 is 34.4%,
+# 15.4 points over the 19% used. The bar, 50 cells of 2%: 19% fills 9, the time's mark in cell 15,
+# the line's in 17.
+LEGEND = "(= used, | time, ^ pace line)"
+BAR_CLEAR = "=========......|.^" + "." * 32
+WEEK = "reset 2026-12-03T03:00:00Z"
 CLEAR = (
-    "usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h,"
-    " last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%,"
-    " usage_reserve from {source})"
+    f"usage: 7d [{BAR_CLEAR}] {LEGEND} 19% used, 30.6% of the week elapsed, pace line 34.4%"
+    " (head start 10%, reserve 10%, usage_reserve from {source}), 15.4 points of room under it,"
+    f" {WEEK}, read at 2026-11-28T06:19:36Z ({{host}})"
 )
 NOT_READ = "usage: not read ({why}); no reading this week: the brake did not stop this start"
-# The same reading against the line 1 - 0.5: its 62% course (CLEAR, worked above) is over 50%; the
-# wait is that window's reset, the change usage_reserve in the install's gate-budget.toml.
-RESERVE_HALF = "usage_reserve = 0.5\n"
+# The same reading against the reserve 0.7: the line 0.1 + 0.2 x 0.306 = 16.1%, the 19% used 2.9
+# points over it; the line reaches 19% at (0.19 - 0.1) / 0.2 = 0.45 of the week, 75.6 h after
+# 2026-11-26T03:00Z. The bar: the line's mark in cell 8, among the 9 filled.
+RESERVE_HIGH = "usage_reserve = 0.7\n"
+BAR_OVER = "========^......|" + "." * 34
 OVER = (
-    "over 50% (reserve 50%, usage_reserve from kit default {budget}); no lane started, nothing"
-    " made: wait for the reset at 2026-12-03T03:00:00Z, or change usage_reserve in {box}"
+    "the pace line reaches the use at {reach}; no lane started, nothing made: wait until then, or"
+    " change usage_reserve in {box}"
 )
-USAGE = (
-    "refused (usage): 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average"
-    " 0.37%/h, last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, " + OVER
+FIGURES = (
+    f"7d [{BAR_OVER}] {LEGEND} 19% used, 30.6% of the week elapsed, pace line 16.1% (head start"
+    f" 10%, reserve 70%, usage_reserve from kit default {{budget}}), 2.9 points over it, {WEEK},"
+    " read at 2026-11-28T06:19:36Z ({host})"
 )
-# Carried from that stored reading at its own time: 19% + 0.37%/h x 116.67 h = 62%, as at the read.
+USAGE = "refused (usage): " + FIGURES + "; " + OVER.replace("{reach}", "2026-11-29T06:36:00Z")
+# Carried from that stored reading to NOW, an hour on, at its burn: 19% over 51.33 h, 0.37%/h, so
+# 19.4% at 52.33 h of 168, 31.1% elapsed; the line 0.1 + 0.2 x 0.311 = 16.2%, 3.1 points under the
+# use; it reaches 19.37% at 0.4685 of the week, 78.71 h after the week began.
 NOW = "2026-11-28T07:19:36Z"
+THEN = (
+    "last reading 7d 19% at 2026-11-28T06:19:36Z, carried to now at its burn 0.37%/h (week average"
+    " 0.37%/h, last 6h none)"
+)
+CARRIED_FIGURES = (
+    f"{THEN}: 7d [{BAR_OVER}] {LEGEND} 19.4% used, 31.1% of the week elapsed, pace line 16.2%"
+    " (head start 10%, reserve 70%, usage_reserve from kit default {budget}), 3.1 points over it,"
+    f" {WEEK}"
+)
 CARRIED = (
     f"clock overridden: OCTO_FEATHER_NOW={NOW}; refused (usage, carried): usage not read now"
-    " ({why}); last reading 7d 19% at 2026-11-28T06:19:36Z, carried at its burn then: burn"
-    " 0.37%/h (week average 0.37%/h, last 6h none), reset 2026-12-03T03:00:00Z, course 62% at"
-    " reset, " + OVER
+    " ({why}); " + CARRIED_FIGURES + "; " + OVER.replace("{reach}", "2026-11-29T09:42:34Z")
 )
 
 
 # The owner's dated switch (issue 1456): usage_brake_off_until in the install's gate-budget.toml.
 OFF_LINE = (
-    "usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h,"
-    " last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%,"
-    " usage_reserve from kit default {budget}); usage brake off until 2026-12-10T03:00:00Z"
-    " (usage_brake_off_until from kit default {budget})"
+    "usage: " + FIGURES + "; usage brake off until 2026-12-10T03:00:00Z (usage_brake_off_until from"
+    " kit default {budget})"
 )
 PASSED = (
     "; usage brake off until 2026-11-28T07:00:00Z passed (usage_brake_off_until from kit default"
@@ -356,11 +392,10 @@ RANGE = (
     " the brake applies"
 )
 OFF_CARRIED = (
-    f"clock overridden: OCTO_FEATHER_NOW={NOW}; usage: not read ({{why}}); last reading 7d 19% at"
-    " 2026-11-28T06:19:36Z, carried at its burn then: burn 0.37%/h (week average 0.37%/h, last 6h"
-    " none), reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%,"
-    " usage_reserve from kit default {budget}): the brake did not stop this start; usage brake off"
-    " until 2026-12-10T03:00:00Z (usage_brake_off_until from kit default {budget})"
+    f"clock overridden: OCTO_FEATHER_NOW={NOW}; usage: not read ({{why}}); "
+    + CARRIED_FIGURES
+    + ": the brake did not stop this start; usage brake off until 2026-12-10T03:00:00Z"
+    " (usage_brake_off_until from kit default {budget})"
 )
 MALFORMED = (
     "; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is no ISO 8601 time"
@@ -539,10 +574,20 @@ def parked(s: Scratch, n: int) -> None:
         (d / f"{k}.handoffs.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
 
 
+# A busy hour (issue-lifecycle #acceptance-lane-start-busy-hour): a stored reading of the same
+# window an hour before the recording's, 10% used, so the last hour burned 9 points, a rate that
+# passes the whole limit within 10 h of the 116.67 h to the reset; the use, 19%, still under the
+# line, 34.4% (CLEAR).
+BUSY = {
+    "at": "2026-11-28T05:19:36Z",
+    "windows": {"7d": {"used": 0.1, "reset": "2026-12-03T03:00:00Z"}},
+}
+
+
 def clear(s: Scratch, r: Ran, host: str) -> str:
-    """R, a start on the replayed recording at HOST, nine lanes working and ten parked, printed the
-    room line, then the usage line (CLEAR), and stored that one reading, the key nowhere; its other
-    line."""
+    """R, a start on the replayed recording at HOST after the busy hour (BUSY stored), nine lanes
+    working and ten parked, printed the room line, then the usage line (CLEAR), and stored that
+    one reading after BUSY, the key nowhere; its other line."""
     room, usage, out = r.out.split("\n")
     assert room == room_line(s, 9, 10), room
     show(f"printed first: {room}")
@@ -550,7 +595,7 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
     show(f"then: {usage}")
     stored = [json.loads(x) for x in readings(s).read_text().splitlines()]
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
-    assert stored == [{"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], stored
+    assert stored == [BUSY, {"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], stored
     show(f"usage-readings.jsonl: {stored}")
     keyless(s, r.out, r.err)
     return out
@@ -563,6 +608,8 @@ def started(s: Scratch) -> None:  # noqa: PLR0915 (one start, each observation s
     brief = s.root / "brief.md"
     brief.write_text(BRIEF)
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
+    readings(s).write_text(json.dumps(BUSY) + "\n")
+    show(f"stored before, the busy hour: {BUSY}")
     director_before = workspace_view(s, "w0")
     with replaying(s, RECORDED) as host:
         r = s.run([*cmd, "--brief-file", str(brief)], cwd=checkout, env=DIRECTOR)
@@ -748,13 +795,13 @@ def refused(s: Scratch) -> None:
     show(f"issue-view malformed: exit 1, {err}")
     usage_carried(s, d, checkout)
     budget = s.root / "kit-install" / "gate-budget.toml"
-    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    budget.write_text(RESERVE_HIGH + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
     full(s, d, checkout, cmd)  # the room refusal, whatever the key says
 
 
 def after_room(s: Scratch, issue: str = "905", reads: int = 0) -> tuple[Path, Path, list[str]]:
     """S's world as `refused` leaves it after its room refusal (the module's docstring, the #1456
-    seams): the start of ISSUE (CMD) refused on the brake (usage_carried: usage_reserve 0.5, the
+    seams): the start of ISSUE (CMD) refused on the brake (usage_carried: usage_reserve 0.7, the
     recording's reading stored), seven open lane records (lanes), two of them removed, five open.
     GitHub is a real recording only (TAPE, its answers to start's two reads), never the store:
     each start's `repo view` answered, READS ticket reads. The Herdr world dir, the checkout and
@@ -1235,12 +1282,12 @@ def behind_kit(s: Scratch) -> None:
 
 
 def usage_carried(s: Scratch, d: Path, checkout: Path) -> None:
-    """In S's world (Herdr world D, CHECKOUT), the install's usage_reserve 0.5: a start on the
+    """In S's world (Herdr world D, CHECKOUT), the install's usage_reserve 0.7: a start on the
     replayed recording refused (USAGE), its reading stored; then the route at a closed port and
     OCTO_FEATHER_NOW at NOW, refused carried (CARRIED). Each: nothing made, no supervisor, no ticket
     read, the key nowhere."""
     budget = s.root / "kit-install" / "gate-budget.toml"
-    budget.write_text(RESERVE_HALF)
+    budget.write_text(RESERVE_HIGH)
     gh = len(s.gh.log())
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
     cmd += ["--brief-file", str(s.root / "brief.md")]
@@ -1255,7 +1302,7 @@ def usage_carried(s: Scratch, d: Path, checkout: Path) -> None:
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
     assert stored == [{"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], stored
     keyless(s, r.out, r.err)
-    show(f"usage_reserve 0.5: exit 1, {r.err}")
+    show(f"usage_reserve 0.7: exit 1, {r.err}")
     show(f"nothing made, no supervisor, no ticket read; usage-readings.jsonl: {stored}")
 
     before = readings(s).read_text()
@@ -1278,7 +1325,7 @@ def usage_off_ended(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None
     usage_brake_off_until past, at the Date, malformed or past UTC's range (the module's docstring,
     refused)."""
     budget = s.root / "kit-install" / "gate-budget.toml"
-    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-11-28T07:00:00Z"\n')
+    budget.write_text(RESERVE_HIGH + 'usage_brake_off_until = "2026-11-28T07:00:00Z"\n')
     before = readings(s).read_text()
     host = closed(s)
     r = s.run(cmd, cwd=checkout, env=DIRECTOR | {"OCTO_FEATHER_NOW": NOW}, want=1)
@@ -1304,7 +1351,7 @@ def ended(s: Scratch, checkout: Path, cmd: list[str], value: str, tail: str) -> 
     world made it), the key nowhere."""
     d = s.root / "herdr"
     budget = s.root / "kit-install" / "gate-budget.toml"
-    budget.write_text(RESERVE_HALF + f"usage_brake_off_until = {value}\n")
+    budget.write_text(RESERVE_HIGH + f"usage_brake_off_until = {value}\n")
     with replaying(s, RECORDED) as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     usage = USAGE.format(host=host, budget=budget, box=box(s))
@@ -1320,7 +1367,7 @@ def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     """CMD, a start of an issue in CHECKOUT (Herdr world D), started with usage_brake_off_until
     the owner's date (the module's docstring, started_off)."""
     budget = s.root / "kit-install" / "gate-budget.toml"
-    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    budget.write_text(RESERVE_HIGH + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
     before = readings(s).read_text()
     with replaying(s, RECORDED) as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR)
@@ -1329,7 +1376,7 @@ def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     assert usage == OFF_LINE.format(host=host, budget=budget), r.out
     n = cmd[2]  # the issue started
     assert re.fullmatch(rf"key=gh{n} pane=\S+ issue={n}", out), r.out
-    show(f"key 2026-12-10T03:00:00Z, the course over 50%: printed {r.out!r}")
+    show(f"key 2026-12-10T03:00:00Z, the use over the pace line: printed {r.out!r}")
     show(f"supervisor gh{n} at {supervised(d, f'gh{n}')}")
     added = [json.loads(x) for x in readings(s).read_text()[len(before) :].splitlines()]
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
@@ -1339,7 +1386,7 @@ def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
 
 
 def usage_off_forms(s: Scratch, checkout: Path, cmd: list[str]) -> None:
-    """CMD, a start of the sub-issue 907 in CHECKOUT, usage_reserve 0.5 and a stored reading
+    """CMD, a start of the sub-issue 907 in CHECKOUT, usage_reserve 0.7 and a stored reading
     (the recording's), against forms of usage_brake_off_until, each past the brake to the
     sub-issue refusal (the module's docstring, sub_issue)."""
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
@@ -1354,13 +1401,16 @@ def usage_off_forms(s: Scratch, checkout: Path, cmd: list[str]) -> None:
     usage = past_brake(s, checkout, cmd, '"2026-12-10T03:00:00"', {"OCTO_FEATHER_NOW": NOW})
     why = f"GET {host}/v1/models: [Errno 111] Connection refused"
     assert usage == OFF_CARRIED.format(why=why, budget=kit_budget(s)), usage
-    # Bare, so no TOML: usage_reserve and lane_limit unread too (0.1, 10), the carried course under
-    # the line, each source naming the file unreadable.
+    # Bare, so no TOML: usage_reserve and lane_limit unread too (0.1, 10), the carried 19.4% under
+    # the line 0.1 + 0.8 x 0.311 = 34.9% by 15.5 points, each source naming the file unreadable.
     unread = unset(s, "{budget} unreadable")
     usage = past_brake(
         s, checkout, cmd, "2026-12-10 03:00 UTC", {"OCTO_FEATHER_NOW": NOW}, limit=unread
     )
-    assert f"under 90% (reserve 10%, usage_reserve from {unread}): the brake" in usage, usage
+    want = (
+        f"pace line 34.9% (head start 10%, reserve 10%, usage_reserve from {unread}), 15.5 points"
+    )
+    assert f"{want} of room under it, {WEEK}: the brake did not stop" in usage, usage
     assert f"; {kit_budget(s)} unreadable (" in usage, usage
     assert usage.endswith("): usage_brake_off_until not read, the brake applies"), usage
 
@@ -1372,7 +1422,7 @@ def past_brake(  # noqa: PLR0913 (the start, the key's value, its env and the li
     (the room line, the limit from LIMIT, unset's by default; one usage line), the start refused on
     907 being a sub-issue; that usage line, the key nowhere."""
     budget = s.root / "kit-install" / "gate-budget.toml"
-    budget.write_text(RESERVE_HALF + f"usage_brake_off_until = {value}\n")
+    budget.write_text(RESERVE_HIGH + f"usage_brake_off_until = {value}\n")
     r = s.run(cmd, cwd=checkout, env=DIRECTOR | env, want=1)
     room, usage = r.out.split("\n")
     assert room == room_line(s, 0, source=limit), r.out
@@ -1384,10 +1434,12 @@ def past_brake(  # noqa: PLR0913 (the start, the key's value, its env and the li
 
 # The box's settings file (#1690; the module's docstring, the #1690 seams): the recording's reading
 # (CLEAR) against the reserve each start reads, said with its source.
+# The box's reserve 0.2: the line 0.1 + 0.7 x 0.306 = 31.4%, 12.4 points over the 19% used; its
+# mark and the time's both in cell 15, set side by side in their order (time 30.6% first).
 SETTINGS_USAGE = (
-    "usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h,"
-    " last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, under {line} (reserve"
-    " {keep}, usage_reserve from {source})"
+    "usage: 7d [=========......|^" + "." * 33 + f"] {LEGEND} 19% used, 30.6% of the week elapsed,"
+    " pace line 31.4% (head start 10%, reserve 20%, usage_reserve from {source}), 12.4 points of"
+    f" room under it, {WEEK}, read at 2026-11-28T06:19:36Z ({{host}})"
 )
 
 
@@ -1445,10 +1497,10 @@ def settings_file(s: Scratch) -> None:
         f"setting changed: lane_limit 10 -> 12 ({mine}), logged in {log}",
     ], out
     assert out[2] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from {mine})", out
-    usage = SETTINGS_USAGE.format(host="{host}", line="80%", keep="20%", source=mine)
+    usage = SETTINGS_USAGE.format(host="{host}", source=mine)
     assert out[3] == usage, out
     assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[4]), out
-    show(f"the room line 0 of 12 and the usage line under 80% (reserve 20%), each from {mine}")
+    show(f"the room line 0 of 12, the usage line's pace line 31.4% (reserve 20%), each from {mine}")
 
 
 def settings_logged(s: Scratch) -> None:
@@ -1478,8 +1530,8 @@ def settings_logged(s: Scratch) -> None:
 
 
 # The kit's committed defaults today (gate-budget.toml: lane_limit 10, usage_reserve 0.1,
-# usage_brake_off_until 2026-12-13T12:00:00Z), worked by hand against the recording's 62% course:
-# the line 1 - 0.1 = 90%, the reserve 10%, the switch-off said as the same UTC time.
+# usage_brake_off_until 2026-12-13T12:00:00Z), worked by hand against the recording's reading:
+# the reserve 10%, so the pace line CLEAR's, the switch-off said as the same UTC time.
 TEMPLATE_ROOM = "room: 0 of 10 lanes working, 0 parked (lane_limit from {source})"
 TEMPLATE_OFF = "; usage brake off until 2026-12-13T12:00:00Z (usage_brake_off_until from {source})"
 
@@ -1492,7 +1544,7 @@ def settings_template(s: Scratch) -> None:
     shutil.copy(ROOT / "box.template.toml", f)  # copied into place unchanged
     kit_default = f"kit default {kit_budget(s)}"
     out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE))
-    usage = SETTINGS_USAGE.format(host="{host}", line="90%", keep="10%", source=kit_default)
+    usage = CLEAR.format(host="{host}", source=kit_default)
     assert out[:2] == [
         TEMPLATE_ROOM.format(source=kit_default),
         usage + TEMPLATE_OFF.format(source=kit_default),
@@ -1532,6 +1584,14 @@ def settings_bad(s: Scratch) -> None:
         ),
         ("lane_limit = -1\n", f"{f}: lane_limit '-1' is no count"),
         ("usage_reserve = 1.5\n", f"{f}: usage_reserve '1.5' is no share"),
+        (
+            "usage_reserve = 0.9\n",
+            (
+                f"refused (settings): usage_reserve 0.9 from box file {f} with the head start 0.1"
+                " leaves no pace line, the two together under 1; nothing made: set it under 0.9 in"
+                f" {f}, {keys}"
+            ),
+        ),
         ('usage_brake_off_until = "Sunday"\n', f"{f}: usage_brake_off_until 'Sunday' is no time"),
         (
             "lane_limt = 12\n",
@@ -1561,6 +1621,52 @@ def settings_bad(s: Scratch) -> None:
     show("each: nothing made, no supervisor, no ticket read, the route asked nothing, none logged")
 
 
+# Early in the week (issue-lifecycle #acceptance-lane-start-head-start): the recording's answer with
+# its 7d reset 1796391096 (2026-12-04T13:31:36Z), 151.2 h after its Date, so 16.8 h of 168, 10% of
+# the week, elapsed, and 15% used: the spec's reading A (#lanes-start-pace-examples), the line
+# 0.1 + 0.8 x 0.1 = 18%, 3 points of room. The bar: the time's mark in cell 5, 15% filling 7 cells
+# (to cell 6), the line's mark in cell 9: time, then use, then line.
+EARLY = "anthropic-ratelimit-unified-7d-reset=1796391096"
+USED = "anthropic-ratelimit-unified-7d-utilization"
+HEAD_START = (
+    f"usage: 7d [=====|=..^{'.' * 40}] {LEGEND} 15% used, 10% of the week elapsed, pace line 18%"
+    " (head start 10%, reserve 10%, usage_reserve from {source}), 3 points of room under it, reset"
+    " 2026-12-04T13:31:36Z, read at 2026-11-28T06:19:36Z ({host})"
+)
+# The same week, 95% used: over 1 less the reserve, 90%, which no line reaches before the reset, so
+# the reset is the wait; 77 points over the line, the bar filled to cell 46.
+BEYOND = (
+    f"refused (usage): 7d [=====|===^{'=' * 37}...] {LEGEND} 95% used, 10% of the week elapsed,"
+    " pace line 18% (head start 10%, reserve 10%, usage_reserve from {source}), 77 points over it,"
+    " reset 2026-12-04T13:31:36Z, read at 2026-11-28T06:19:36Z ({host}); the use is over 90% (1"
+    " less the reserve), which no pace line reaches before the reset; no lane started, nothing"
+    " made: wait for the reset at 2026-12-04T13:31:36Z, or change usage_reserve in {box}"
+)
+
+
+def head_start(s: Scratch) -> None:
+    d, checkout = taped_world(s, reads=1)
+    cmd = lane_cmd(s, TAPE_ISSUE)
+    with replaying(s, RECORDED, "--header", EARLY, "--header", f"{USED}=0.15") as host:
+        r = s.run(cmd, cwd=checkout, env=DIRECTOR)
+    room, usage, out = r.out.split("\n")
+    assert room == room_line(s, 0), r.out
+    assert usage == HEAD_START.format(host=host, source=unset(s)), usage
+    bar = usage.split("[")[1].split("]")[0]
+    assert bar.index("|") < bar.rindex("=") < bar.index("^"), bar  # time, use, line
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out), r.out
+    show(f"10% of the week elapsed, 15% used: printed {usage}")
+    show(f"supervisor gh{TAPE_ISSUE} at {supervised(d, f'gh{TAPE_ISSUE}')}")
+    keyless(s, r.out, r.err)
+
+    with replaying(s, RECORDED, "--header", EARLY, "--header", f"{USED}=0.95") as host:
+        r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
+    assert BEYOND.format(host=host, source=unset(s), box=box(s)) in r.err, r.err
+    assert r.out == "", r.out
+    show(f"95% used, over 90%: exit 1, {r.err.strip()}")
+    keyless(s, r.out, r.err)
+
+
 def help_(s: Scratch) -> None:
     d, checkout, _ = world(s)
     seed = s.root / "kit-seed"
@@ -1587,8 +1693,11 @@ def help_(s: Scratch) -> None:
         "no less than its first 6 hours",
         "usage_reserve (the box's settings, above; 0.1 when unset)",
         "route to another provider",
+        "head start + (1 - usage_reserve - head start) x the share of the week elapsed",
+        "The window with the least room under its line decides; the rate of use takes no part.",
         "`refused (usage): ",
-        "wait for the reset at <time>, or change usage_reserve in <box file>",
+        "the pace line reaches the use at <time>; no lane started, nothing made: wait until then",
+        "wait for the reset at <time>, or\nchange usage_reserve in <box file>",
         "carried forward from its last reading",
         "`refused (usage,",
         "OCTO_FEATHER_NOW (an ISO time",
@@ -1821,6 +1930,7 @@ def linear_started(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         settings_file,
+        head_start,
         settings_logged,
         settings_template,
         settings_bad,
