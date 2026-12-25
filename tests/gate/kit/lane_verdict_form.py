@@ -40,7 +40,6 @@ from lane_verdict_record import APP, GIT_ENV, MARKER, REALCASE, B, C
 from testkit import Scratch, kit, main, recorder
 
 L = kit("octo-feather-lane")
-G = kit("octo-feather-gate")
 H = kit("octo-feather-handoff")
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-verdict-form.json"
 BASE, LANE, PR = "gh98-1900-base", "gh98-1900-lane", 128
@@ -54,8 +53,8 @@ NO_FINDING = "report says `Verdict: blocking` with no `Finding: block` line"
 
 
 def build(s: Scratch) -> None:
-    """The scratch repo: B on BASE, C1..C4 on LANE, rebuilt byte for byte; the full gate pass
-    recorded at C4; origin's branches at B and C4."""
+    """The scratch repo: B on BASE, C1..C4 on LANE, rebuilt byte for byte; origin's branches at B
+    and C4."""
     r = s.root / "repo"
     s.git(s.root, "init", "-q", "-b", BASE, "repo")
     s.git(r, "remote", "add", "origin", REALCASE)
@@ -71,7 +70,6 @@ def build(s: Scratch) -> None:
     s.git(r, "checkout", "-q", "-b", LANE)
     for n, sha in enumerate(C, 1):
         assert commit(f"feat: round {n}", f"names {n}\n{rest}") == sha, f"C{n} rebuilt"
-    s.run([G, "record", "--reason", "recording", "--seconds", "1"], cwd=r)
     s.git(r, "update-ref", f"refs/remotes/origin/{BASE}", B)
     s.git(r, "update-ref", f"refs/remotes/origin/{LANE}", C[3])
 
