@@ -120,17 +120,21 @@ DRIVER_KEEPS = ("OCTO_FEATHER_QC_HERDR",)
 
 def case_env(env: dict[str, str] | None = None) -> dict[str, str]:
     """The environment of every command a drive runs: the helper's own without DRIVER_LEAKS (DRIVER_KEEPS kept), octo-feather state in
-    the run's scratch (XDG_STATE_HOME) unless ENV names one or a scratch HOME, then ENV. A drive never writes under
-    the caller's state."""
+    the run's scratch (XDG_STATE_HOME) unless ENV names one or a scratch HOME, Pi's config the scratch HOME's, else one
+    with no anthropic route (pi_without_route), unless ENV names one, then ENV. A drive never writes under the caller's
+    state, and never reaches the box's model route: the report, each start, archive and reflection run the lane start's
+    brake, which reads it from Pi's config (comms #report-usage)."""
     env = env or {}
     own = {k: v for k, v in os.environ.items() if k in DRIVER_KEEPS or not k.startswith(DRIVER_LEAKS)}
     state = {} if "HOME" in env else {"XDG_STATE_HOME": str(RUN_DIR / "scratch" / "state")}
-    return own | state | env
+    pi = str(Path(env["HOME"]) / ".pi" / "agent") if "HOME" in env else pi_without_route(RUN_DIR / "scratch" / "pi-agent")
+    return own | state | {"PI_CODING_AGENT_DIR": pi} | env
 
 
+@functools.cache
 def pi_without_route(d: Path) -> str:
-    """D made a Pi config dir for a drive whose commands run the factory report (an archive, a reflection, a report):
-    each entry of the caller's (PI_CODING_AGENT_DIR, else ~/.pi/agent) linked but models.json, copied without
+    """D made, once a run, the Pi config dir of a drive's commands with no HOME or Pi config of its own (case_env): each
+    entry of the caller's (PI_CODING_AGENT_DIR, else ~/.pi/agent) linked but models.json, copied without
     providers.anthropic, so a live role's model (the reflector's) runs as on the box while the lane start's brake, which
     the report runs (comms #report-usage), finds no route and never reaches the box's. D, as a string."""
     src = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi" / "agent")
@@ -735,8 +739,7 @@ def drive_lane_archive(f: Feature) -> None:
     # OCTO_FEATHER_REFLECT_ARGS from the caller rides along (e.g. "--thinking off" for a cheap smoke).
     args = " ".join(["--no-session", os.environ.get("OCTO_FEATHER_REFLECT_ARGS", "")]).strip()
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
-             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc),
-             "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
+             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc)}
     if not has_netns():
         f.summary("FAIL refuse-unreachable: no network namespace (unshare -Un) on this box; the reflector would reach its model")
         f.fails += 1
@@ -822,8 +825,7 @@ def drive_director_reflection(f: Feature) -> None:
     retain = "--session-dir" in extra
     args = shlex.join(extra if retain else ["--no-session", *extra])
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
-             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc),
-             "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
+             "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": "120", **fake_tracker(f.s.repo, sc)}
     # Synthetic source episodes match the fresh review and owner-intervention records.
     conversation = [
         (36, "assistant", "In gh911 I copied the archive refusal contract into help text from memory instead of referring to its source."),
@@ -930,7 +932,7 @@ def drive_correction_lane(f: Feature) -> None:
     args = " ".join(["--no-session", os.environ.get("OCTO_FEATHER_REFLECT_ARGS", "")]).strip()
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
              "OCTO_FEATHER_REFLECT_ARGS": args, "OCTO_FEATHER_REFLECT_TIMEOUT": os.environ.get("OCTO_FEATHER_REFLECT_TIMEOUT") or "1800",
-             **fake_tracker(f.s.repo, sc), "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
+             **fake_tracker(f.s.repo, sc)}
     # The real reflectors (SKILL.md: a role's model run is the one exception to offline), the tracker faked.
     f.run("file-live", "octo-feather-lane", "archive", "gh902")
     f.obs("file-live", "tracker", store.read_text() if store.is_file() else "{}")
@@ -1004,8 +1006,7 @@ def drive_correction_intake(f: Feature) -> None:
                                        " | route: agents/implementer.md Rules | summary: blocking in gh910 and gh911\n")
     tr = fake_tracker(f.s.repo, sc)
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
-             "REFLECT_STUB_DIR": str(sc), **tr, "PATH": f"{sc / 'bin'}:{tr['PATH']}",
-             "PI_CODING_AGENT_DIR": pi_without_route(sc / "pi-agent")}
+             "REFLECT_STUB_DIR": str(sc), **tr, "PATH": f"{sc / 'bin'}:{tr['PATH']}"}
     f.run("file-rule", "octo-feather-lane", "archive", "gh912")
     f.obs("file-rule", "tracker", store.read_text() if store.is_file() else "{}")
 
@@ -5562,8 +5563,7 @@ def comms_world(f: Feature, feature: str) -> CommsWorld:
     # A reflection just ran: an octo-feather-start runs none in the background (scripts/octo-feather-start).
     (state / "director.handoffs.jsonl").write_text(json.dumps({"at": now(), "kind": "reflection"}) + "\n")
     base = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HOME": str(sc / "home"),
-            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd"),
-            "PI_CODING_AGENT_DIR": str(sc / "home" / ".pi" / "agent")}   # the scratch HOME's: no route (comms #report-usage)
+            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
     w = CommsWorld(sc=sc, world=world, state=state, base=base)
     w.put({"w0:p1": comms_agent("w0:p1", "director"), "w1:p1": comms_agent("w1:p1", "gh7"),
            "w1:p2": comms_agent("w1:p2", "implementer-gh7")})
@@ -7365,7 +7365,6 @@ def drive_spec_pr_merge(f: Feature) -> None:
         f.env = {"PATH": f"{sc / 'bin'}:{assets}:{os.environ.get('PATH', '')}", "FAKE_GH": str(store),
                  "GH_TOKEN": "verify-token", "FAKE_HERDR": str(d / "herdr"), "XDG_STATE_HOME": str(d / "xdg"),
                  "HERDR_SESSION": "", "OCTO_FEATHER_KIT_INSTALL": str(d / "kit"), "OCTO_FEATHER_CI_INTERVAL": "0",
-                 "PI_CODING_AGENT_DIR": pi_without_route(d / "pi-agent"),
                  "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
                  "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false",
                  **{f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER")
