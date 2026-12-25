@@ -7,7 +7,8 @@ The design: issue #1146 (its design comment); the rules: issue-lifecycle spec #g
 (octo-feather-lane --help, merge-ask, its Checks line). Imported by scripts/octo-feather-lane
 (`merge-ask` builds one snapshot, checks it and prints check's groups around its own `Checks:
 missing` item; `verdict` and `fields` share the review comment's and the report's parsers
-below, and `verdict` its review rounds: Round, posted_rounds, check_set); how a command finds
+below, and `verdict` its review rounds: Round, posted_rounds, recorded_checks, check_set); how
+a command finds
 this module: the docstring of scripts/correction_lanes.py. Standard
 library only (AGENTS.md Rules, kit scripts). The head proof (#lanes-one-head), the carried
 checks, the full pass and the gate time (#lanes-checkpoints) are judged here too (#1150).
@@ -105,10 +106,12 @@ __all__ = [  # check's interface, then the helpers octo-feather-lane's other com
     "posted_rounds",
     "pr_base",
     "ran_off_default",
+    "recorded_checks",
     "resolution_files",
     "snapshot",
     "stamp",
     "unwrapped",
+    "where_key",
 ]
 
 import contextlib
@@ -2056,6 +2059,8 @@ def review(  # noqa: C901  one branch per verdict gap, in the order printed
             )
         else:
             review_checks, why = check_lines(hdr)
+            rounds, bad = posted_rounds(cb)
+            review_checks = check_set(rounds) if not why else review_checks  # the record's
             proxy = [c for c in review_checks if c.endswith("| class: proxy")]
             if why:
                 miss.append(
@@ -2069,7 +2074,6 @@ def review(  # noqa: C901  one branch per verdict gap, in the order printed
                     "(docs/adr/0008); delete or replace it, review again, and post the verdict "
                     "with `octo-feather-lane verdict`"
                 )
-            rounds, bad = posted_rounds(cb)
             shown = [ln for n, r in enumerate(rounds, 1) for ln in r.shown(n)]
             miss += [f"Review verdict: {w}" for w in bad]
             miss += [f"Review verdict: {w}" for w in chain_gaps(s, rounds)]
@@ -3415,18 +3419,43 @@ def posted_rounds(body: str) -> tuple[list[Round], list[str]]:
     return rounds, bad
 
 
-def check_set(rounds: list[Round]) -> list[str]:
-    """The lane's check lines over ROUNDS: the latest full (or legacy) round's, then each later
-    delta's, a later line for the same path and rule replacing the earlier one; `Checks: none`
-    when none."""
+AT_LINE = re.compile(r":\d+$")  # `<path>:<line>`: the path alone
+
+
+def where_key(at: str) -> str:
+    """A finding's `at:`, a log line's where or a check's path as one key: the path without
+    `:<line>`, or the command."""
+    return AT_LINE.sub("", at.strip().strip("`"))
+
+
+def _check_subject(line: str) -> tuple[str, str] | None:
+    """A `Check:` line's subject (the rule: issue-lifecycle #lanes-review-record); None for any
+    other line."""
+    s = CHECK_SHAPE.fullmatch(line[len("Check: ") :]) if line.startswith("Check: ") else None
+    if not s:
+        return None
+    o = OWNED.fullmatch(s.group(2))
+    rule = (o.group(1) if o else s.group(2)).replace("`", "")
+    return where_key(s.group(1)), " ".join(rule.split())
+
+
+def recorded_checks(rounds: list[Round]) -> list[tuple[int, str]]:
+    """The review record's checks over ROUNDS, each (the round naming it, counted from 1, its line
+    as written), by the rule of issue-lifecycle #lanes-review-record: the one place posted rounds
+    become the record."""
     i = max((k for k, r in enumerate(rounds) if r.kind != "delta"), default=0)
-    out: dict[tuple[str, ...], str] = {}
-    for r in rounds[i:]:
+    out: dict[tuple[str, str], tuple[int, str]] = {}
+    for n, r in enumerate(rounds[i:], i + 1):
         for c in r.checks:
-            s = CHECK_SHAPE.fullmatch(c[len("Check: ") :]) if c.startswith("Check: ") else None
-            if s:
-                out[s.groups()[:2]] = c
-    return list(out.values()) or ["Checks: none"]
+            if key := _check_subject(c):
+                out[key] = (n, c)
+    return list(out.values())
+
+
+def check_set(rounds: list[Round]) -> list[str]:
+    """The lane's check lines over ROUNDS, the record's (recorded_checks); `Checks: none` when
+    none."""
+    return [c for _, c in recorded_checks(rounds)] or ["Checks: none"]
 
 
 def chain_gaps(s: Snapshot, rounds: list[Round]) -> list[str]:
@@ -3663,7 +3692,8 @@ def tier(s: Snapshot) -> Tier:
     said = [ln.strip() for ln in lines if OWNER_DECISION.match(ln)]
     reasons += [Reason(3, ln) for ln in dict.fromkeys([*said, *(x.strip() for x in owner)])]
     reasons += _opt_out_reasons(s.optouts, cleared if clear else [])
-    declared = [c for c in check_lines(hdr)[0] if c.endswith(DECLARATION)] if clear else []
+    record = check_set(posted_rounds(hdr)[0]) if clear else []
+    declared = [c for c in record if c.endswith(DECLARATION)]
     reasons += [Reason(3, "declaration check: " + c.removeprefix("Check: ")) for c in declared]
     seen: set[str] = set()  # a path either end's file gives the owner, named once (head first)
     for o in s.owners if isinstance(s.owners, tuple) else ():
@@ -5676,8 +5706,9 @@ resolved by hand) fails, `hand-merged: merge <sha> ...`, naming the file and eac
 holds and what the rule writes, never as a resolution to review, and no head proof carries across it; a row or key
 the rule refuses keeps the resolution and its review. A status file is one the merge's own tree gives
 merge=octo-status (git check-attr): a merge whose tree predates that attribute reads as before.
-The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
-`class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
+The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines), read as the
+review record its rounds make by verdict's rule (verdict, above; a comment posted before that rule too), none
+`class: proxy`, and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a
 legacy comment; else the check names the range the rounds cover and the lane before them no posted round covers.
 Pass prints them under `Review rounds`, after `Review check classes`, then the lane's review history beside the verdict
