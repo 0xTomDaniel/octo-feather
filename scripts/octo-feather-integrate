@@ -46,9 +46,8 @@ set -euo pipefail
 # gate log and every temp file it and what it runs make are there, removed at its end whatever the exit (#694, #1515).
 # Its kind is not integrate: those runs' recorded peaks held their gate, which now runs on its own (#1710, below).
 me="$(readlink -f "${BASH_SOURCE[0]}")"
-# Which copy of octo-feather-scratch runs each run here (#1896): on the factory's scratch folder the installed kit's,
-# never this copy's; none shown installed, this one in a folder made for the run (octo-feather-scratch --help, Installed,
-# copy). Sets scratch; said on stderr, one line.
+# Which copy of octo-feather-scratch runs each run here (#1896): the one `octo-feather-scratch copy` names
+# (octo-feather-scratch --help, Installed, copy). Sets scratch; said on stderr, one line.
 scratch_copy() { scratch="$(python3 "${me%/*}/octo-feather-scratch" copy --as octo-feather-integrate)"; }
 if [[ "${OCTO_FEATHER_SCRATCH_KIND:-}" != integrate-wrap ]]; then
   scratch_copy; exec python3 "$scratch" run integrate-wrap -- "$me" "$@"
