@@ -879,15 +879,15 @@ def latest(past: Past, now: dt.datetime) -> Last:
 
 
 def last_read(why: str, past: Past, now: dt.datetime, s: Settings) -> Unread:
-    """WHY no reading now, and the week's bar at NOW (comms #report-usage): each window filled to its
-    last reading in PAST this week, not carried, against the line at NOW (the time's mark, the
-    share elapsed, the room), the one with the least room said (Pace.said) with its reading's
-    time; no reading this week, no bar."""
+    """WHY no reading now, and the week's bar at NOW (comms #report-usage): each window filled to
+    its last reading in PAST this week, not carried, against the line at NOW (the time's mark, the
+    share elapsed, the room) on S's head start and reserve (pace_settings), the one with the least
+    room said (Pace.said) with its reading's time; no reading this week, no bar."""
     last = latest(past, now)
     if not last:
         return Unread(f"usage: not read now ({why}); no reading this week")
-    keep, source = reserve(s)
-    paces = [(Pace(Window(n, u, r), now, u, HEAD, keep), at) for (n, r), (at, u) in last.items()]
+    head, keep, source = pace_settings(s)
+    paces = [(Pace(Window(n, u, r), now, u, head, keep), at) for (n, r), (at, u) in last.items()]
     p, at = min(paces, key=lambda x: x[0].room)
     then = f"last reading at {stamp(at)}, its use not carried, against the line now"
     return Unread(f"usage: not read now ({why}); {then}: {p.said(source)}")

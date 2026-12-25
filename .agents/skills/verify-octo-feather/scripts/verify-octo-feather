@@ -1224,7 +1224,8 @@ def drive_report_usage(f: Feature, sc: Path) -> None:
     last = (f"clock overridden: OCTO_FEATHER_NOW={LANE_NOW}; usage: not read now (GET {down}/v1/models: [Errno 111] Connection"
             " refused); last reading at 2026-11-28T06:19:36Z, its use not carried, against the line now: 7d"
             f" [=========......|.^{'.' * 32}] {LANE_LEGEND} 19% used, 31.1% of the week elapsed, pace line 34.9% (head start"
-            f" 10%, reserve 10%, usage_reserve from {lane_unset(kit)}), 15.9 points of room under it, {LANE_WEEK}")
+            f" 10%, reserve 10%, usage_head_start from {lane_unset(kit)}, usage_reserve from {lane_unset(kit)}), 15.9 points of"
+            f" room under it, {LANE_WEEK}")
     f.check("usage-unread", lambda c: c.code == 0 and c.out.splitlines()[2:3] == [last] and c.o["readings"] == LANE_STORED
             and c.out.splitlines()[-1].startswith("unread: usage"))
 

@@ -644,9 +644,12 @@ DOWN = "GET {host}/v1/models: [Errno 111] Connection refused"
 LAST = (
     "last reading at 2026-11-28T06:19:36Z, its use not carried, against the line now: 7d"
     " [=========.......|^" + "." * 32 + "] (= used, | time, ^ pace line) 19% used, 32.3% of the"
-    " week elapsed, pace line 35.9% (head start 10%, reserve 10%, usage_reserve from box file"
-    " {box}), 16.9 points of room under it, reset 2026-12-03T03:00:00Z"
+    " week elapsed, pace line 35.9% (head start 10%, reserve 10%, usage_head_start from box file"
+    " {box}, usage_reserve from box file {box}), 16.9 points of room under it,"
+    " reset 2026-12-03T03:00:00Z"
 )
+# The box file's pace settings: the spec's defaults, so the start's figures (CLEAR), each from it.
+PACE = "usage_head_start = 0.1\nusage_reserve = 0.1\n"
 OFF = "; usage brake off until 2026-12-10T03:00:00Z (usage_brake_off_until from box file {box})"
 
 
@@ -659,12 +662,12 @@ def usage(s: Scratch) -> None:
     then down, OCTO_FEATHER_NOW three hours on, the same week: the bar filled to that last
     reading, not carried, its time named, the usage not read now and named under unread:; with
     the box's own clock, after that week's reset: no reading this week, no bar. The brake
-    switched off: the line says until when. A box file that cannot be used: said in the usage
-    line, the rest of the report printed."""
+    switched off: the line says until when. A box file that cannot be used, or whose head start
+    and reserve leave no pace line: said in the usage line, the rest of the report printed."""
     state = memory_world(s)
     box = s.home / ".config" / "octo-feather" / "box.toml"
     box.parent.mkdir(parents=True)
-    box.write_text("usage_reserve = 0.1\n")
+    box.write_text(PACE)
     clear = CLEAR.replace("{source}", f"box file {box}")
     readings = state / "usage-readings.jsonl"
     lane = [kit("octo-feather-lane"), "report"]
@@ -689,7 +692,7 @@ def usage(s: Scratch) -> None:
     got = usage_of(s.run(lane).out)
     assert got == f"usage: not read now ({down}); no reading this week", got
 
-    box.write_text('usage_reserve = 0.1\nusage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    box.write_text(PACE + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
     with replaying(s, RECORDED) as host:
         got = usage_of(s.run(lane).out)
     assert got == clear.format(host=host) + OFF.format(box=box), got
@@ -699,6 +702,17 @@ def usage(s: Scratch) -> None:
         out = s.run(lane).out
     bad = f"usage: not read now (refused (settings): {box}: lane_limit 'ten' is no count"
     assert usage_of(out).startswith(bad), out
+    assert any(x.startswith("skill reach") for x in out.split("\n")), "the rest not printed"
+    assert out.split("\n")[-1] == "unread: usage", out
+
+    box.write_text("usage_head_start = 0.5\nusage_reserve = 0.5\n")  # together 1: no pace line
+    with replaying(s, RECORDED) as host:
+        out = s.run(lane).out
+    none = (
+        f"usage: not read now (refused (settings): usage_head_start 0.5 from box file {box} and"
+        f" usage_reserve 0.5 from box file {box} leave no pace line, the two together under 1;"
+    )
+    assert usage_of(out).startswith(none), out
     assert any(x.startswith("skill reach") for x in out.split("\n")), "the rest not printed"
     assert out.split("\n")[-1] == "unread: usage", out
 
