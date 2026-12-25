@@ -88,6 +88,12 @@ noticed (#1796 review): over the same kernel, two runs of one lane, each need 10
 MemAvailable of 800 MiB, start at once; the director's herdr-say (the kit's) held on a fifo until
 both waits have begun: the director is told once of the shortage, the other start logging it not
 told, its lane told of that cause already.
+noticed_scratch (#1892, comms#acceptance-report-scratch): over the same kernel, a run of need 1000
+MiB waits: with a factory dir holding no root its notice ends as before (`largest holders: no kit
+scope`); with the factory dir under /dev/shm (a tmpfs) holding lane gh1's and gh2's parked workers'
+roots and one no log names, the notice ends with the scratch held in memory and its largest
+holders by lane; `memory` lists that wait while open, and once SIGTERM ends it, none, its end
+logged.
 Each start's CMD says `started` and blocks reading a fifo of its own the test writes to let it
 end: the test reads each start's output as it comes (select, no clock), never sleeps.
 """
@@ -102,6 +108,7 @@ import selectors
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -113,6 +120,7 @@ from run_scope import world as scratch_world
 from scratch_need import MEMORY_BUDGET, agent_line, memory_kit
 from scratch_need import world as need_world
 from testkit import ROOT, Scratch, main
+from testkit.lane_scratch import agent_root
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -1005,6 +1013,69 @@ def noticed(s: Scratch) -> None:
     )
 
 
+SHORTAGE = (  # a shortage notice as said on stderr: its lane, its text, whether told
+    r"^octo-feather-scratch: lane (\S+), MemAvailable under the need: (.*)"
+    r" \(((?:not )?told[^()]*)\)$"
+)
+
+
+def noticed_scratch(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    shutil.copy2(ROOT / "scripts" / "handoff_log.py", Path(cmd).parent)  # list's lanes reader
+    told = director(s)
+    memory_line(s, "huge", 800 * MIB)  # its need 1000 MiB, over the MemAvailable of 800 MiB
+    pre = kernel(s, 800)
+    log = state(s) / "scratch-memory.log"
+
+    def waited(name: str, space: str) -> tuple[str, str]:
+        """Run NAME of lane SPACE waiting: its notice's text, then `memory` while it waits."""
+        s.env["HERDR_WORKSPACE_ID"] = space  # a lane of its own: each notice told
+        runs = Starts(s, cmd, pre)
+        try:
+            runs.start(name, "huge")
+            line = runs.until(name, "err", SHORTAGE)
+            listed = s.run([*pre, cmd, "memory"]).out
+            runs.procs[name].terminate()  # SIGTERM: its wait ends, logged
+            runs.procs[name].wait()
+        finally:
+            runs.stop()
+        m = re.match(SHORTAGE, line)
+        assert m, line
+        assert (m[1], m[3]) == (space, "told w1:p9"), line
+        return m[2], listed
+
+    s.env["OCTO_FEATHER_SCRATCH"] = str(s.root / "no-root")
+    before, _ = waited("a", "w7")
+    assert before.endswith("; largest holders: no kit scope"), before
+    f = Path(tempfile.mkdtemp(prefix="of-notice-", dir="/dev/shm"))  # a real tmpfs
+    try:
+        s.env["XDG_STATE_HOME"] = str(s.root / "state")
+        s.env["OCTO_FEATHER_SCRATCH"] = str(f)
+        agent_root(s, state(s) / "lanes" / "gh1.handoffs.jsonl", "a1", "w1:p2", 2)
+        agent_root(s, state(s) / "lanes" / "gh2.handoffs.jsonl", "b1", "w2:p2", 1)
+        nobody = Path(s.run([cmd, "agent", "zz", "--pane", "w9:p9"]).out)
+        (nobody / "copy").write_bytes(b"\1" * MIB)
+        held, listed = waited("b", "w8")
+    finally:
+        shutil.rmtree(f)
+    show(f"notice, no root: {before}\nnotice, in memory: {held}")
+    show(f"$ octo-feather-scratch memory\n{listed}")
+    assert held.startswith(before.split(" (pid ", 1)[0]), (before, held)
+    tail = (
+        f"; largest holders: no kit scope; scratch held in memory: 4.0 MB (factory dir {f} on"
+        " tmpfs; named, not reserved), largest by lane: session default lane gh1 2.0 MB;"
+        " session default lane gh2 1.0 MB; (unattributed) 1.0 MB"
+    )
+    assert held.endswith(tail), held
+    assert told()[-1].endswith(tail), told()
+    waiting = r"^  .*huge.*\(.*pid \d+\): need 1000\.0 MB, waiting since \S+Z "
+    assert re.search(waiting, listed, re.MULTILINE), listed
+    after = s.run([*pre, cmd, "memory"]).out
+    assert re.search(r"^waiting for memory: none ", after, re.MULTILINE), after
+    ends = [x for x in log.read_text().splitlines() if " ended its wait: stopped by signal 15" in x]
+    assert len(ends) == 2, log.read_text()  # a's and b's
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
     main(
@@ -1024,4 +1095,5 @@ if __name__ == "__main__":
         beside,
         handed,
         noticed,
+        noticed_scratch,
     )

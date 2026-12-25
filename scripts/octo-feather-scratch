@@ -51,7 +51,11 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       parked agents' and the factory dir, then each lane's share, largest first, as list totals
       it, the unattributed apart. It is named, never subtracted: MemAvailable already leaves out
       what a tmpfs holds, so the available memory is reckoned the same on a disk, where no such
-      line is (nor with no root). need's and a refusal's holders end with the same lines.
+      line is (nor with no root). need's and a refusal's holders end with the same lines, and
+      each director notice (Memory admission) with `; scratch held in memory: TOTAL (factory dir
+      F on TYPE; named, not reserved), largest by lane:` and the three largest, from the same
+      reading, read after the check (never under ADMISSION_LOCK); unreadable, the notice is sent
+      as without it.
   octo-feather-scratch run [--own] [--items N] KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
       when the free space is below KIND's need; then, unless inside a run (--own: even there),
@@ -857,8 +861,12 @@ def namers() -> tuple[dict[str, set[Lane]], dict[str, set[Lane]], list[str]]:
     """The lanes each Pi session id and each agent's dir are named by (docstring, list): the
     hand-off logs of every Herdr session's state dir, read only; then each log unread, named."""
     # Here, not at the top: a copy of this script alone (a test's or drive's partial kit) still
-    # runs every command but list's and memory's lanes. Beside it in scripts/, its dir on sys.path.
-    import handoff_log  # noqa: PLC0415
+    # runs every command, its roots then unattributed, the logs named unread. Beside it in
+    # scripts/, its dir on sys.path.
+    try:
+        import handoff_log  # noqa: PLC0415
+    except ImportError as e:
+        return {}, {}, [f"unread: every hand-off log ({e}): the roots are unattributed"]
 
     base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
     top = Path(base) / "octo-feather"  # octo-feather-state's, whatever the caller's session
@@ -908,29 +916,80 @@ def shares(sized: list[tuple[Root, int]]) -> tuple[list[tuple[Lane, Share]], Sha
     return ranked, apart, unread
 
 
-def in_memory() -> list[str]:
-    """The scratch the factory dir holds in memory, in total and by lane (docstring, memory); none
-    when it is on a disk, absent, or holds no root. Read only."""
+@dataclass(frozen=True)
+class InMemory:
+    """The scratch factory dir F holds on memory filesystem T: its roots sized, their total and
+    parked agents' share, by lane as shares() totals them."""
+
+    f: Path
+    t: str
+    sized: list[tuple[Root, int]]
+    by: list[tuple[Lane, Share]]
+    apart: Share
+    unread: list[str]
+
+    @property
+    def total(self) -> int:
+        return sum(n for _, n in self.sized)
+
+    @property
+    def parked(self) -> int:
+        return sum(n for r, n in self.sized if r.parked)
+
+    def rows(self) -> list[tuple[str, Share]]:
+        """Each lane's share, largest first, then the unattributed."""
+        rows = [(f"session {ln.session} lane {ln.lane}", s) for ln, s in self.by]
+        return rows + ([(UNATTRIBUTED, self.apart)] if self.apart.roots else [])
+
+
+def held_in_memory() -> InMemory | None:
+    """The scratch the factory dir holds in memory (docstring, memory); None when it is on a disk,
+    absent, or holds no root. Read only."""
     f = Path(os.environ.get(ENV) or f"/tmp/of-{os.getuid()}")  # noqa: S108  factory()'s, unmade
     t = fstype(f) if f.is_dir() else None
     if t not in MEMORY_FS or not (rs := roots(f)):
-        return []
+        return None
     sized = [(r, size(r.path)) for r in rs]
     by, apart, unread = shares(sized)
-    total, parked = sum(n for _, n in sized), sum(n for r, n in sized if r.parked)
+    return InMemory(f, cast("str", t), sized, by, apart, unread)
+
+
+def in_memory() -> list[str]:
+    """memory's lines for the scratch held in memory, in total and by lane; none when there is
+    none (held_in_memory)."""
+    if (m := held_in_memory()) is None:
+        return []
+    n = len(m.sized)
     head = (
-        f"scratch held in memory: {readable(total)} in {len(sized)} root{'s' * (len(sized) != 1)},"
-        f" {readable(parked)} of it parked agents' (factory dir {f} on {t}; named, not reserved:"
-        " MemAvailable already leaves it out), by lane, largest first:"
+        f"scratch held in memory: {readable(m.total)} in {n} root{'s' * (n != 1)},"
+        f" {readable(m.parked)} of it parked agents' (factory dir {m.f} on {m.t}; named, not"
+        " reserved: MemAvailable already leaves it out), by lane, largest first:"
     )
-    rows = [(f"session {ln.session} lane {ln.lane}", s) for ln, s in by]
-    rows += [(f"{UNATTRIBUTED}: no hand-off log names them", apart)] if apart.roots else []
     shown = [
-        f"  {readable(s.size):>9}  {what}: {s.roots} root{'s' * (s.roots != 1)},"
-        f" {readable(s.parked)} parked"
-        for what, s in rows
+        f"  {readable(s.size):>9}  {what}{': no hand-off log names them' * (what == UNATTRIBUTED)}:"
+        f" {s.roots} root{'s' * (s.roots != 1)}, {readable(s.parked)} parked"
+        for what, s in m.rows()
     ]
-    return [head, *shown, *(f"  {x}" for x in unread)]
+    return [head, *shown, *(f"  {x}" for x in m.unread)]
+
+
+def in_memory_brief() -> str:
+    """The director's notice's ending for the scratch held in memory: its total and its largest
+    holders by lane (at most three, as Check.brief's holders), from held_in_memory's one reading;
+    '' when there is none, or when it cannot be read (the notice is sent whatever this reads)."""
+    try:
+        m = held_in_memory()
+    except (OSError, ValueError, ImportError, subprocess.SubprocessError):
+        return ""
+    if m is None:
+        return ""
+    top = sorted(m.rows(), key=lambda x: -x[1].size)[:3]
+    held = "; ".join(f"{what} {readable(s.size)}" for what, s in top)
+    unread = f"; {len(m.unread)} hand-off log(s) unread" if m.unread else ""
+    return (
+        f"; scratch held in memory: {readable(m.total)} (factory dir {m.f} on {m.t}; named, not"
+        f" reserved), largest by lane: {held}{unread}"
+    )
 
 
 def state_dir() -> Path:
@@ -1918,7 +1977,8 @@ class Waiter:
         """The director told of CAUSE (TEXT), once in this wait."""
         if cause not in self.told:
             self.told.add(cause)
-            notify(lane_of(), cause, f"{self.me.what} {text}: {c.brief()}", self.bound)
+            held = in_memory_brief()  # after the check: never under ADMISSION_LOCK
+            notify(lane_of(), cause, f"{self.me.what} {text}: {c.brief()}{held}", self.bound)
 
 
 def admit(
