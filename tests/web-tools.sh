@@ -134,7 +134,7 @@ echo "case roles: ok (web roles: their tools plus the web list's, declared and i
 # (the model swapped for the fake provider's, -p for no TUI) and its codemode script reaches the role's tools.
 mkdir -p "$t/kit/.agents/spawn/herdr-comms/assets" "$t/hbin"
 cp "$kit/.agents/skills/herdr-comms/assets/herdr-spawn" "$kit/.agents/skills/herdr-comms/assets/herdr_ready.py" \
-  "$kit/.agents/skills/herdr-comms/assets/herdr_scope.py" \
+  "$kit/.agents/skills/herdr-comms/assets/herdr_scope.py" "$kit/.agents/skills/herdr-comms/assets/herdr_handoff.py" \
   "$t/kit/.agents/spawn/herdr-comms/assets/"
 cp "$kit/gate-budget.toml" "$t/kit/"   # herdr_scope.py reads its oom_score_adj table (#1557)
 cp "$kit/tests/fixtures/herdr-spawn/"* "$t/hbin/"; chmod +x "$t/hbin/herdr"

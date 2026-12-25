@@ -214,6 +214,10 @@ def spawn(s: Scratch, d: Path, role: str, name: str) -> tuple[str, int, str]:
     wt = s.root / f"wt-{name}"
     wt.mkdir()
     spawn = [str(ASSETS / "herdr-spawn"), "--workspace", "w1", "--name", name]
+    if role == "shaper":  # a fresh shaper starts with its goal and hand-off (roles #roles-shaper)
+        brief = s.root / f"handoff-{name}.md"
+        brief.write_text("# Hand-off\n\nThe owner's ask.\n")
+        spawn += ["--goal", "shape the ask", "--brief-file", str(brief)]
     got = dict(
         x.split("=", 1) for x in s.run([*spawn, "--role", role, "--cwd", str(wt)]).out.split()
     )
