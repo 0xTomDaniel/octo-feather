@@ -1,9 +1,11 @@
 """The merge-order rule (issue-lifecycle spec #gates-merge-order), in-process at its interface,
 `check` of scripts/merge_ask.py (ticket #1152, seam `merge_ask.check` posted on it): a Snapshot
-whose Order holds the other open PRs as the reads gave them, each pin's lines as octo-feather-qa
---verdict prints them (its --help, Verdict), the merge-order lines out. The command's wiring (the
-reads over real git, gh pr list and octo-feather-qa): lane_merge_order.py."""
+whose Order holds the other open PRs as the reads gave them, each pin's freshness as
+eval_grading.Freshness reads octo-feather-qa --verdict --json's records (its --help, Verdict),
+the merge-order lines out. The command's wiring (the reads over real git, gh pr list and
+octo-feather-qa): lane_merge_order.py."""
 
+from eval_grading import Freshness
 from merge_ask import Ask, Checks, Order, ParentLine, Pin, Reported, Sibling, Snapshot, check
 
 RUN = "20260101T000000Z-abc123/s1/c1"
@@ -13,24 +15,47 @@ HEAD = (
 )
 
 
-def qa(word: str, fresh: str) -> str:
-    """An octo-feather-qa --verdict line for RUN with freshness FRESH."""
-    run = "run 20260101T000000Z-abc123, kit 0123456789ab, runs 2/2 passed"
-    return f"{word} s1/c1: stored PASS, {run}; {fresh}"
+def qa(word: str, fresh: str, *stale: str, by_model: str = "") -> Freshness:
+    """RUN's freshness from an octo-feather-qa --verdict --json record (its --help, Verdict):
+    verdict WORD, freshness FRESH, each STALE `<path> <reason>`, stale by model for role
+    BY_MODEL."""
+    rec: dict[str, object] = {
+        "pin": RUN,
+        "verdict": word,
+        "stored": "PASS",
+        "insufficient": [],
+        "freshness": fresh,
+        "stale": [
+            {"path": p, "reason": r, "dir": None, "windows": []}
+            for p, _, r in (x.partition(" ") for x in stale)
+        ],
+        "stale_by_model": [{"role": by_model, "ran": "p/a", "named": "p/b"}] if by_model else [],
+        "info": None,
+    }
+    return Freshness.read(rec)
 
 
-FRESH = qa("PASS", "fresh at HEAD aaaaaaaaaaaa")
-OLD = qa("INSUFFICIENT", "stale at HEAD aaaaaaaaaaaa: README.md changed")
+FRESH = qa("PASS", "fresh")
+OLD = qa("INSUFFICIENT", "stale", "README.md changed")
 NEW = qa(
     "INSUFFICIENT",
-    "stale at HEAD bbbbbbbbbbbb: README.md changed; .agents/skills/s/SKILL.md changed; "
+    "stale",
+    "README.md changed",
+    ".agents/skills/s/SKILL.md changed",
     "evals/s1/cases.json case c1 changed",
 )
-MISSING = (
-    "INSUFFICIENT s1/c1: run 20260101T000000Z-abc123: missing: run 20260101T000000Z-abc123 has "
-    "no readable s1/c1/result.json in /q"
+MODEL = qa("PASS", "fresh", by_model="worker")  # its role file's model line moved
+WHY = "run 20260101T000000Z-abc123 has no readable s1/c1/result.json in /q"
+MISSING = Freshness.read(
+    {
+        "pin": RUN,
+        "verdict": "INSUFFICIENT",
+        "insufficient": [WHY],
+        "freshness": "missing",
+        "stale": [],
+        "stale_by_model": [],
+    }
 )
-
 
 H = "0123456789ab" + "0" * 28
 # the head's checks as the PR's rollup reports them, all passing (test_merge_ask_checks.py)
@@ -53,11 +78,13 @@ def order(o: Order) -> list[str]:
 def test_merge_order_names_stales_and_conflicts() -> None:
     """A PR whose pin goes stale only with this lane merged is named with the items newly stale
     (README.md was stale on main already); a conflicting PR with its files; a pin stale alike on
-    both sides, or fresh on both, is not named."""
+    both sides, fresh on both, or fresh at the base and stale by model only merged, is not
+    named."""
     prs = [
         Sibling(12, "gh12", [], [Pin(RUN, OLD, NEW)]),
         Sibling(13, "gh13", ["app.py", "notes.txt"], []),
         Sibling(14, "gh14", [], [Pin(RUN, OLD, OLD), Pin(RUN, FRESH, FRESH)]),
+        Sibling(17, "gh17", [], [Pin(RUN, FRESH, MODEL)]),
     ]
     assert order(Order("main", prs, [])) == [
         HEAD,
@@ -81,7 +108,7 @@ def test_merge_order_unread_and_none() -> None:
     )
     assert order(Order("main", prs, [fetch, qc])) == [
         HEAD,
-        f"- not read: PR #12 (gh12) pinned run {RUN}: octo-feather-qa said {MISSING}",
+        f"- not read: PR #12 (gh12) pinned run {RUN}: octo-feather-qa said {RUN}: missing: {WHY}",
         f"- not read: {fetch}",
         f"- not read: {qc}",
     ]
