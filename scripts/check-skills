@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The gate's side of skills spec #loading-refuse (#558), with #acceptance-skill-frontmatter: every
-.agents/skills/*/SKILL.md and every folder `pi-role --json` hands a role in agents/*.md, asked of
+.agents/skills/*/SKILL.md and every folder `pi-role --args` hands a role in agents/*.md, asked of
 one Pi through extensions/skills-loaded.ts, in RPC mode: no model call, no network, a private
 home. Also: the five role contracts exist; every tracker skill
 the kit has (scripts/pi-role's TRACKERS) holds each tracker script as an executable in its
@@ -79,9 +79,9 @@ def ask_pi(pi: str, pr: ModuleType, dirs: list[str], tmp: Path) -> list[dict[str
 
 
 def launch_skills(pr: ModuleType, role: str, tmp: Path) -> tuple[list[str], str]:
-    """The skill folders the role's launch hands Pi (the listed of its --octo-feather-skills-loaded request), `pi-role --json` run
+    """The skill folders the role's launch hands Pi (the listed of its --octo-feather-skills-loaded request), `pi-role --args` run
     outside any repo (default tracker); or pi-role's error."""
-    r = subprocess.run([str(Path(ROOT, "scripts", "pi-role")), "--json", str(Path(ROOT, "agents", f"{role}.md"))],
+    r = subprocess.run([str(Path(ROOT, "scripts", "pi-role")), "--args", str(Path(ROOT, "agents", f"{role}.md"))],
                        capture_output=True, text=True, cwd=tmp, env=private_env(tmp), timeout=60, check=False)
     if r.returncode != 0:
         return [], r.stderr.strip() or f"exit {r.returncode}"
@@ -111,7 +111,7 @@ def pi_problems(dirs: list[Path], pr: ModuleType) -> tuple[list[str], int]:
         for role in roles:
             listed, err = launch_skills(pr, role, tmp)
             if err:
-                out.append(f"check-skills: role {role}: pi-role --json failed: {err}")
+                out.append(f"check-skills: role {role}: pi-role --args failed: {err}")
             handed[role] = [str(Path(d).resolve()) for d in listed]
         every = list(dict.fromkeys([str(d) for d in dirs] + [d for ds in handed.values() for d in ds]))
         problems = {str(Path(p["path"]).parent.resolve()): p for p in ask_pi(pi, pr, every, tmp)}

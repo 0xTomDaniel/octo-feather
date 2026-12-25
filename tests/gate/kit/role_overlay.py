@@ -53,7 +53,7 @@ from pathlib import Path
 from typing import cast
 
 from tab_headless_same import bench, provider, tab
-from testkit import ROOT, Scratch, main, tool_homes
+from testkit import ROOT, Scratch, main, proved, tool_homes
 from testkit.edge import PiRequest, first_request
 
 THINKING = "high"  # the overlay's, not the implementer's role file's (medium)
@@ -114,6 +114,7 @@ def logged(s: Scratch) -> None:
     f = overlay(s, role)
     f.write_text(OVERLAY)
     s.env |= tool_homes()
+    proved(s, kit, role)  # its model's reach proof, by the probe's stub
     log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
     spawn = kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-spawn"
     errs: list[str] = []

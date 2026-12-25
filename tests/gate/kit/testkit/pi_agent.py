@@ -20,6 +20,8 @@ supplies; none there: exit 2 naming it. Else one bash call (`ls`), then:
                   level it ran at; J any JSON, so a value Pi never sends stands in too)
 Each assistant message carries usage: 100 input and 10*k output tokens, cost 0.001.
 
+A launch's reach probe (print mode with --session-dir): its session record, as pi_probe.py says.
+
 Print mode (-p with no --mode and no -e: a headless role's text reply, as the reflector's run by
 scripts/octo-feather-reflect): the prompt is -p's argument, else stdin; the reply is the file
 reply.WHO in $STUB_REPLY_DIR printed as is, WHO `director` when the prompt is a director
@@ -212,6 +214,11 @@ def qc_pi() -> NoReturn:
     sys.exit(0)
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # pi_probe.py beside this file or its copy
+from pi_probe import answered  # noqa: E402
+
+if answered(a):  # a launch's reach probe (pi_probe.py)
+    sys.exit(0)
 if os.environ.get("FAKE_QC"):
     qc_pi()
 if "-p" in a and "--mode" not in a and "-e" not in a:  # print mode (docstring)

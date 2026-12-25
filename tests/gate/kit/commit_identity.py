@@ -12,9 +12,11 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 from testkit import ROOT, Scratch, kit, main
+from testkit.pi_probe import probe_line
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -29,7 +31,8 @@ NO_CONFIG = {"GIT_CONFIG_NOSYSTEM": "1"}
 # so no commit ever lands outside the scratch repo.
 PI = (
     "#!/bin/sh\n"
-    'case " $* " in *" --octo-feather-role "*) ;; *) exit 0 ;; esac\n'
+    + probe_line(sys.executable)  # a launch's reach probe answered (testkit/pi_probe.py)
+    + 'case " $* " in *" --octo-feather-role "*) ;; *) exit 0 ;; esac\n'
     "exec git -c commit.gpgsign=false commit -q --allow-empty -m role-commit\n"
 )
 

@@ -12,7 +12,8 @@ for s in spec-chat-shape spec-chat-review repair-specs; do
 done
 mkdir -p "$t/home/.agents/skills/tdd"; echo "# home" > "$t/home/.agents/skills/tdd/SKILL.md"
 git -c init.defaultBranch=main init -q "$t/repo"; export T="$t"
-(cd "$t/repo" && HOME="$t/home" XDG_CACHE_HOME="$t/cache" PATH="$kit/scripts:$PATH" just --justfile "$kit/justfile" shape --json) > "$t/launch.json"
+# Its model's reach proof (scripts/reach.py) made by the probe's stub pi (tests/fixtures/pi-probe), in its own agent dir.
+(cd "$t/repo" && HOME="$t/home" XDG_CACHE_HOME="$t/cache" PI_CODING_AGENT_DIR="$t/agent" PATH="$kit/scripts:$kit/tests/fixtures/pi-probe:$PATH" just --justfile "$kit/justfile" shape --json) > "$t/launch.json"
 python3 -c 'import json, sys; a = json.load(sys.stdin)["args"]; print("just shape --json launch:", *a[:a.index("--append-system-prompt")] if "--append-system-prompt" in a else a, sep="\n  ")' < "$t/launch.json"
 got="$(python3 -c '
 import json, os, sys

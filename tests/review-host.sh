@@ -13,6 +13,9 @@
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"
+# The launches' reach proofs (scripts/reach.py) in this test's own Pi agent dir, their probes answered by the
+# probe's stub pi (tests/fixtures/pi-probe): never the box's Pi dir or route.
+export PI_CODING_AGENT_DIR="$t/agent" PATH="$kit/tests/fixtures/pi-probe:$PATH"
 for e in spec-chat spec-chat-installer; do   # review-serve.py loads the clone's scripts/design-set-sync
   "$kit/scripts/check-vendored" --extract "$e" "$t/sc" > /dev/null || { rm -rf "$t"; echo "review-host test: no pinned $e (message above)" >&2; exit 1; }
 done

@@ -5,6 +5,7 @@ OpenAI-compatible chat completions server on 127.0.0.1, for a models.json provid
 "models": [{"id": "fake"}]} (a "cost" there prices its calls in Pi).
 
   provider.py [--log FILE] [--answer TEXT] [--code CODE] [--per-message N] [--hold FILE]
+              [--serve ID]...
   provider.py --replay DIR [--truncated] [--header NAME=VALUE]... [--log FILE]
 
 With --replay, a recorded Anthropic route instead (scripts/lane_brake.py record DIR): each GET or
@@ -15,7 +16,9 @@ then the connection closes (the body cut short). With --header NAME=VALUE, an in
 too: each answer that carries header NAME carries VALUE in its place. Each request is appended to
 FILE as one JSON line, {"request": "<METHOD> <path>"}.
 A POST that is no chat completions request as Pi sends it (request(): an unknown field or role, a
-malformed message): 400, logged as {"refused": why}.
+malformed message): 400, logged as {"refused": why}. With --serve ID (repeatable), a route serving
+only those model ids: a request for another model is answered 400, as the box's proxy answers an
+id it does not serve (before any other check), logged as {"refused": why}.
 
 Prints its port and a newline on stdout once it listens (the caller's readiness: wait for that
 line), then serves until killed. Each request body is appended to FILE as one JSON line. With
@@ -159,6 +162,23 @@ def messages(msgs: object) -> list[tuple[str, str]] | str:
     return seen
 
 
+def model_of(body: bytes) -> str:
+    """The model a request BODY asks for ('' when it is no JSON object naming one)."""
+    try:
+        req: object = json.loads(body)
+    except ValueError:
+        return ""
+    return str(cast("dict[str, object]", req).get("model", "")) if isinstance(req, dict) else ""
+
+
+def served(body: bytes, serve: list[str]) -> Asked | str:
+    """BODY's facts (request()), or why the route refuses it: with SERVE, a model none of it,
+    checked first, as a route does (--serve)."""
+    if serve and model_of(body) not in serve:
+        return f"unknown provider for model {model_of(body)}"
+    return request(body)
+
+
 def request(body: bytes) -> Asked | str:
     """A chat completions request BODY's facts (Asked), parsed once here; or why it is no
     request Pi sends: no JSON object, an unknown field (FIELDS), no non-empty messages list, a
@@ -222,6 +242,7 @@ def main() -> None:
     ap.add_argument("--truncated", action="store_true")
     ap.add_argument("--header", action="append", default=[], metavar="NAME=VALUE")
     ap.add_argument("--hold")
+    ap.add_argument("--serve", action="append", default=[])
     a = ap.parse_args()
     log: str | None = a.log
     replay = recordings(a.replay)
@@ -250,7 +271,7 @@ def main() -> None:
                 self.recorded()
                 return
             body = self.rfile.read(int(self.headers.get("content-length", 0)))
-            got = request(body)
+            got = served(body, a.serve)
             if isinstance(got, str):  # refused, as a provider answers a malformed request
                 append(log, {"refused": got})
                 out = json.dumps({"error": {"message": f"stand-in: {got}"}}).encode()
