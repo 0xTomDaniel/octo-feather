@@ -11,6 +11,7 @@ from park_scratch import (
     parked_bounded,
     swept_blind,
     swept_on_run,
+    swept_open_unread,
     trim_unlogged,
 )
 
@@ -40,6 +41,12 @@ def test_park_scratch_trim_unlogged(case: Case) -> None:
 @linux
 def test_park_scratch_swept_on_run(case: Case) -> None:
     case(swept_on_run)
+
+
+@linux
+@pytest.mark.parametrize("what", ["torn", "bare", "gone"])
+def test_park_scratch_swept_open_unread(case: Case, what: str) -> None:
+    case(swept_open_unread, what)
 
 
 @own_box

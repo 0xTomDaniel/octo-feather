@@ -12,6 +12,8 @@ resumed, the agent's TMPDIR is that same root, its notes there, a new file writt
 and `list` shows it live.
 kept_whole: a root under the bound is kept whole, said; a root a process outside the agent still
 uses is kept whole, named with that user, the agent parked all the same (its tab closed, exit 0).
+swept_open_unread (torn, bare, gone): an open lane's record unread leaves every parked root on
+the closed-lane ground, named; one vanished between the listing and the read is no open lane.
 trim_unlogged: the scratch log read-only, a park over the bound drops nothing, says so, and is
 a park all the same.
 swept_on_run (the run's sweep's demo): the sweep `octo-feather-scratch run gate -- true` starts
@@ -264,6 +266,29 @@ def swept_on_run(s: Scratch) -> None:
         )
 
 
+def swept_open_unread(s: Scratch, what: str) -> None:
+    """world(s) with open lane gh8's record WHAT: `torn` (no TOML) or `bare` (no supervisor key):
+    the run's sweep leaves every parked root on the closed-lane ground, naming gh8's record; or
+    `gone` (a record vanished between the listing and the read: a dangling link): no error, the
+    closed lanes' roots removed as without it."""
+    roots = world(s)
+    rec = s.root / "state" / "octo-feather" / "lanes" / "gh8.toml"
+    if what == "gone":
+        rec.symlink_to(rec.with_name("archived-meanwhile.toml"))
+    else:
+        rec.write_text('issue = "8"\nsupervisor = [' if what == "torn" else 'issue = "8"\n')
+    err = s.run([SCRATCH, "run", "gate", "--", "true"]).err
+    show(f"gh8.toml {what}; octo-feather-scratch run gate -- true:\n{err}")
+    gone = SWEPT if what == "gone" else ()
+    for session, root in roots.items():
+        if session in gone:
+            assert not root.exists(), f"{session}'s root {root} kept: {err}"
+        else:
+            assert (root / "notes.md").is_file(), f"{session}'s root {root} swept: {err}"
+    if what != "gone":
+        assert f"{rec}" in err, f"want gh8's unread record named: {err}"
+
+
 def swept_blind(s: Scratch) -> None:
     roots = world(s)
     err = s.run([SCRATCH, "sweep"]).err
@@ -280,4 +305,12 @@ def in_own_box(s: Scratch, name: str) -> None:
 
 
 if __name__ == "__main__":
-    main(parked_bounded, kept_whole, trim_unlogged, swept_on_run, swept_blind, in_own_box)
+    main(
+        parked_bounded,
+        kept_whole,
+        trim_unlogged,
+        swept_on_run,
+        swept_open_unread,
+        swept_blind,
+        in_own_box,
+    )
