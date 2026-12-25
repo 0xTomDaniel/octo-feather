@@ -33,8 +33,8 @@ refuses_body (roles#acceptance-overlay-refuses-body): the implementer's overlay 
 its frontmatter; the refusal names that text.
 refuses_key (roles#acceptance-overlay-refuses-key): it sets tools, a key an overlay may not set;
 the refusal names the key.
-refuses_model (roles#acceptance-overlay-refuses-model): it sets a model outside the allowed list;
-the refusal names the model.
+refuses_model (roles#acceptance-overlay-refuses-model): it sets a model not named as a vendor and
+an id; the refusal names the model.
 family (roles#acceptance-overlay-family): the code reviewer's overlay sets a model of the
 implementer's family (anthropic, its role file's); then, that overlay gone, the implementer's own
 overlay sets one of the reviewer's family (openai): each time the reviewer is refused, naming the
@@ -151,7 +151,7 @@ def read_as_text(s: Scratch) -> None:
     s.env |= tool_homes()  # pi-role reads the overlay with the kit's uv (scripts/box_config.py)
     f = overlay(s, role)
     _, said = args_of(s, role)  # no overlay yet: the role file's launch
-    assert not said, said
+    assert "overlay" not in said, said
     f.write_text("---\nthinking: off\n---\n")
     args, err = args_of(s, role)
     assert flag(args, "--thinking") == "off", args
@@ -230,8 +230,8 @@ def refuses_key(s: Scratch) -> None:
 
 
 def refuses_model(s: Scratch) -> None:
-    at, f = refusing(s, "implementer", "---\nmodel: openai/gpt-1-unlisted\n---\n")
-    refused(s, at, "implementer", f, "openai/gpt-1-unlisted", "allowed")
+    at, f = refusing(s, "implementer", "---\nmodel: gpt-1-unnamed\n---\n")
+    refused(s, at, "implementer", f, "gpt-1-unnamed", "not named as a vendor and an id")
 
 
 def family(s: Scratch) -> None:

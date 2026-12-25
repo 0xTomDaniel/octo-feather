@@ -7,10 +7,11 @@ fake gh (testkit/gh.py), the only stand-in. `verdict` creates the one marker com
 in place, and refuses a wrong head, a report with no verdict or no check classes (docs/adr/0008),
 a proxy check with a clear verdict and a failed write, leaving no comment behind. `merge-ask`
 passes a complete section and prints it with each row's decision source (quality
-#acceptance-qc-fallback), also through the qc sandbox's offline gh; fails PR #16's real body
-(fixture) naming each missing item; the Checks rules' reads and output (no_ci). The parent
-line, Head, the Checks rules (--help, merge-ask Checks line; the projection aside), criterion
-rows, Built, Failed, the review verdict link, qc's evidence, one judged head (spec
+#acceptance-qc-fallback), then on a qc status commit holding rows stale by model (quality
+#acceptance-qc-eval-stale-model: stale_by_model), also through the qc sandbox's offline gh; fails
+PR #16's real body (fixture) naming each missing item; the Checks rules' reads and output (no_ci).
+The parent line, Head, the Checks rules (--help, merge-ask Checks line; the projection aside),
+criterion rows, Built, Failed, the review verdict link, qc's evidence, one judged head (spec
 #acceptance-one-head), main merges and the gate time (#acceptance-merge-ask-gate-budget):
 test_merge_ask.py and test_merge_ask_checks.py, in-process; their git, gate ledger and trend
 reads through merge-ask: full_pass, merge_ask_passes. Full pass
@@ -631,6 +632,37 @@ def merge_ask_passes(s: Scratch) -> None:
     assert lines[lines.index("Failed:") + 1] == triage, lines
     assert f"| demo#acceptance-c | fail | judged {js} | r |" in lines, lines
     assert ln.writes() == n, "merge-ask wrote"
+    stale_by_model(ln)
+
+
+def stale_by_model(ln: Lane) -> None:
+    """quality#acceptance-qc-eval-stale-model: a later qc status commit H2 on H holds
+    acceptance-a, built with this PR, and acceptance-d, built on main by PR #3 and proved again
+    (its PR kept), each with its evidence link and stale_by_model ["worker"], as just qc writes
+    them (octo-feather-qc --help); merge-ask on H2 passes, Built listing acceptance-a and b."""
+    j = ln.j
+    link = {
+        "record": "20261029T110000Z-abcdef12",
+        "commit": j,
+        "tests": [],
+        "stale_by_model": ["worker"],
+    }
+
+    def qc_again() -> None:
+        data = json.loads((ln.r / STATUS).read_text())
+        data["criteria"]["acceptance-a"] = {"status": "built", "pr": 7} | link
+        data["criteria"]["acceptance-d"] = {"status": "built", "pr": 3} | link
+        ln.write(STATUS, json.dumps(data, indent=2) + "\n")
+        ln.commit(f"qc: built acceptance-a acceptance-d (judged {j[:12]})")
+
+    h2 = ln.on(ln.h, qc_again)
+    ln.git("reset", "-q", "--hard", h2)
+    ln.ci(h2, workflows=True)
+    subject = f"qc: built acceptance-a acceptance-d (judged {j[:12]})"
+    proof = f"{j[:12]} to {h2[:12]}: qc status commits {ln.h[:12]} {h2[:12]} {ONLY}"
+    ln.setpr(pr_head(h2, subject), head=h2[:12], judged=proof)
+    lines = section(ln.ask().out)
+    assert "Built: demo#acceptance-a acceptance-b" in lines, lines
 
 
 def evidence_gaps(ln: Lane) -> None:
@@ -944,11 +976,13 @@ class CurrentHead:
     def projection(self, d: dict[str, Any]) -> None:
         d["statusCheckRollup"] = copy.deepcopy(self.rollup)
 
-    def head(self, rs: list[dict[str, Any]], workflow: int = 5) -> None:
-        """H's check runs RS and its workflow runs (actions/runs), suite 20's of WORKFLOW."""
+    def head(self, rs: list[dict[str, Any]], workflow: int = 5, skipped: int = 10) -> None:
+        """H's check runs RS and its workflow runs (actions/runs), suite 20's of WORKFLOW, suite
+        10's (skipped) run id SKIPPED."""
         h = self.ln.h
         self.ln.runs(h, rs)
-        wf = [{"id": 10, "check_suite_id": 10, "workflow_id": 5, "head_sha": h}]
+        wf = [{"id": skipped, "check_suite_id": 10, "workflow_id": 5, "head_sha": h}]
+        wf[0]["conclusion"] = "skipped"
         wf.append({"id": 20, "check_suite_id": 20, "workflow_id": workflow, "head_sha": h})
         page = f"{API}/actions/runs?head_sha={h}&per_page=100.json"
         self.s.gh.store(page, {"total_count": 2, "workflow_runs": wf})
@@ -959,13 +993,17 @@ class CurrentHead:
 
 def current_head_checks(s: Scratch) -> None:
     """issue-lifecycle#acceptance-ci-status-only (gh786, PR #788): a draft's skipped runs and the
-    eligible run's success on the SAME PR head pass; the current run failing, pending, cancelled
-    or unknown, or a red legacy status context beside it, each refuses naming it."""
+    eligible run's success on the SAME PR head pass; the current run failing, pending (a skipped
+    run newer than it beside, PR #1817's shape, #1844), cancelled or unknown, or a red legacy
+    status context beside it, each refuses naming it."""
     c = CurrentHead(s)
     failing = f"Checks: failing on head {c.hh}: check"
     c.head(c.runs(conclusion="failure"))
     c.refused(f"{failing} failure; fix them")
     c.head(c.runs(status="in_progress", conclusion=None))
+    c.refused(f"Checks: pending on head {c.hh}: check in_progress; wait for them")
+    # PR #1817's shape (#1844): the skipped run newer than the real one, which still runs
+    c.head(c.runs(status="in_progress", conclusion=None), skipped=30)
     c.refused(f"Checks: pending on head {c.hh}: check in_progress; wait for them")
     c.head(c.runs(conclusion="cancelled"))
     c.refused(f"{failing} cancelled; fix them")

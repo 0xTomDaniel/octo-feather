@@ -65,7 +65,7 @@ def digest_prior_count(s: Scratch) -> None:
     assert block(out, HEAD) == [HEAD, *COUNTS, TOTAL], out
     assert out.startswith(f"Merge digest 2026-11-28 ({REALCASE}, "), out
     paras = out.split("\n\n")
-    assert paras[-2] == "\n".join([HEAD, *COUNTS, TOTAL]), f"the text's last block: {out}"
+    assert paras[-3] == "\n".join([HEAD, *COUNTS, TOTAL]), f"the prior block: {out}"
     assert paras[-1].startswith("sha256 "), out
     assert not owed(out), out
     assert s.gh.log() == [str(x["request"]) for x in tape], s.gh.log()

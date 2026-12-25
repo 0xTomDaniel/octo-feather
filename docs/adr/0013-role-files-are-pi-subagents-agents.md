@@ -8,6 +8,10 @@ Models and thinking levels, through cliproxy: each role's row in the roles spec 
 
 The Models decision above is amended in place by the owner-delegated ruling recorded in quality.calls.jsonl call 7. The exception is owned by [quality-reviewer](../specs/quality.spec.html#quality-reviewer); fallback eligibility points there through [quality-judge-family](../specs/quality.spec.html#quality-judge-family). This records the decision, not a launcher or provenance-guard change.
 
+## Model form ruling, 2026-12-21
+
+The unknown-model check above is amended in place by the owner's ruling on #1835 ("We must be able to add new models without a merge"), recorded as the weakens call of lane gh1835 in roles.calls.jsonl. What a model must be is owned by [fm-model](../specs/roles.spec.html#fm-model).
+
 ## Considered options
 
 - octo-lite's Claude-style frontmatter, with the body appended as a contract. Rejected: no per-role model, tools or skills.
