@@ -766,6 +766,22 @@ covers = ["agents/code-reviewer.md", "agents/implementer.md", "schemas/role-over
 [demo."roles#acceptance-no-skill-leak"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "extensions/skills-loaded.ts", "pi-version", "scripts/octo-feather-scratch", "scripts/pi-role", "tests/gate/kit/spawn_skills.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
 
+# Proven by its tagged tests tests/gate/kit/test_shaper_handoff.py::test_shaper_handoff_landed and
+# ::test_shaper_handoff_send_fails (the kit copy's herdr-spawn --role shaper over the testkit's Herdr and systemd
+# stand-ins: with --goal and --brief-file, `/goal TEXT` then the hand-off reach the pane and the tab line prints only
+# after the pane read back shows both; Herdr refusing the goal's prompt closes the tab, exit 69 naming the step); demo:
+# the live smoke in evidence/2026-12-25-gh1783-shaper-handoff.md. No command, the gate's capture of those tests is the
+# record. Covers: the spawn path, its hand-off helper and herdr-say, the role file, the item's own files.
+[demo."roles#acceptance-shaper-handoff"]
+covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_handoff.py", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/shaper.md", "scripts/octo-feather-scratch", "scripts/pi-role", "tests/gate/kit/lane_stale.py", "tests/gate/kit/shaper_handoff.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/systemd.py"]
+
+# Proven by its tagged test tests/gate/kit/test_shaper_handoff.py::test_shaper_handoff_refused (the kit copy's
+# herdr-spawn --role shaper without --goal, without --brief-file, without both, and with an empty hand-off file: exit
+# 64 naming each missing one, and the testkit Herdr's log holds no tab create); demo: the live refusal in
+# evidence/2026-12-25-gh1783-shaper-handoff.md. No command, the gate's capture of that test is the record.
+[demo."roles#acceptance-shaper-handoff-refused"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_handoff.py", "tests/gate/kit/lane_stale.py", "tests/gate/kit/shaper_handoff.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
+
 # Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_target_agents_md (a new repo from each template,
 # octo-feather-new-repo; an implementer started there as no-skill-leak's: its first request holds the repo's AGENTS.md
 # whole, naming `just fast`, `just check` and its own skills): no command, the gate's capture of that test is the record.

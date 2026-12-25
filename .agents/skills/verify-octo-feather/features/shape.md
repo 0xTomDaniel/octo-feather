@@ -13,7 +13,7 @@ Drive criterion: `roles#acceptance-shaper-launch`
 
 ## How to get to it (user POV)
 
-- The owner, in a target repo with Spec Chat linked (`just spec-chat <repo>`), runs `just shape` there and chats with the shaper; the role's skills and when each is read: `agents/shaper.md`. The launch: `scripts/octo-feather-shape` (`just shape --json` prints it); the rules: [skills#loading-shape](../../../../docs/specs/skills.spec.html#loading-shape), [skills#loading-external](../../../../docs/specs/skills.spec.html#loading-external). The director can also start it in a tab (`herdr-spawn --role shaper`), the same `pi-role` launch.
+- The owner, in a target repo with Spec Chat linked (`just spec-chat <repo>`), runs `just shape` there and chats with the shaper; the role's skills and when each is read: `agents/shaper.md`. The launch: `scripts/octo-feather-shape` (`just shape --json` prints it); the rules: [skills#loading-shape](../../../../docs/specs/skills.spec.html#loading-shape), [skills#loading-external](../../../../docs/specs/skills.spec.html#loading-external). The director can also start it in a tab (`herdr-spawn --role shaper ... --goal TEXT --brief-file FILE`: herdr-comms SKILL.md, "Start the shaper for the owner"), the same `pi-role` launch.
 
 ## Driving it with verify-octo-feather
 
