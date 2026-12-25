@@ -8706,8 +8706,8 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
 
 
 # Early in the week (issue-lifecycle #acceptance-lane-start-head-start): the recording with its 7d reset 1796391096
-# (2026-12-04T13:31:36Z), 151.2 h after its Date, so 10% of the week elapsed, and 15% used: the spec's reading A
-# (#lanes-start-pace-examples), the line 18%, 3 points of room; the bar's time mark in cell 5, 15% filling to cell 6,
+# (2026-12-04T13:31:36Z), 151.2 h after its Date, so 10% of the week elapsed, and 15% used: the spec's reading A at
+# #lanes-start-pace-examples, the line 18%, 3 points of room; the bar's time mark in cell 5, 15% filling to cell 6,
 # the line's mark in cell 9. Then 95% used, over 1 less the reserve, 90%: no line reaches it before the reset, the reset
 # the wait. Worked by hand as tests/gate/kit/lane_start.py's HEAD_START and BEYOND are.
 LANE_EARLY = ("anthropic-ratelimit-unified-7d-reset=1796391096", "anthropic-ratelimit-unified-7d-utilization")
