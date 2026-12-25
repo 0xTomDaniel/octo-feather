@@ -59,3 +59,4 @@ The drive's factory dir and state dir are scratch (`OCTO_FEATHER_SCRATCH` under 
 
 - Never drive it without `OCTO_FEATHER_SCRATCH` and a scratch `XDG_STATE_HOME`: the box's peaks set every real run's need, and the default factory dir is the box's, where real gate runs keep their roots.
 - The helper runs itself under `octo-feather-scratch run verify`, whose memory admission (#1621) reads a state dir of the drive's own that the helper makes first, nothing asked of the driver (what it holds and why: the helper's `own_root`).
+- The `agent` case's implementer reach proof (`pi-role --help`, Reach proof) is made first in the scratch HOME's Pi agent dir by one `pi-role --json` with the kit's probe stub `tests/fixtures/pi-probe` first on PATH: a precondition, no model called.

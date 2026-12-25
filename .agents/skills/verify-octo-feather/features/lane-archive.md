@@ -37,3 +37,4 @@ The drive seeds a scratch state (`XDG_STATE_HOME` under `$VERIFY_OCTO_FEATHER_RU
 
 - The live case takes minutes at thinking high; `OCTO_FEATHER_REFLECT_ARGS="--thinking off"` on the drive makes a cheap smoke (the drive adds `--no-session`), `OCTO_FEATHER_REFLECT_TIMEOUT` bounds it (default 1800).
 - The model's findings vary run to run: the case checks their form and the stranded-worker catch, never their count or wording.
+- The live reflector runs with `PI_CODING_AGENT_DIR` a scratch dir linking each entry of the box's Pi agent dir: its route as the box has it, its reach proof (`pi-role --help`, Reach proof) kept in the scratch, never the box's.

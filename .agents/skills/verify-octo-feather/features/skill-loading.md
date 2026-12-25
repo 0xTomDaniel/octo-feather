@@ -32,7 +32,7 @@ Preconditions:
 
 Run: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive skill-loading` (or `run skill-loading`). Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/skill-loading/`.
 
-Each launch case runs, from a scratch git target under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/skill-loading/targets/<case>`, `pi-role <kit>/agents/implementer.md --mode rpc --offline --no-session --no-mcp` with its RPC input on stdin (`offered`, `own-copy`: one `get_commands`; the others: none), `HOME`, `PI_CODING_AGENT_DIR` and `XDG_CACHE_HOME` scratch. The gate cases run the copy's `scripts/check-skills`.
+Each launch case runs, from a scratch git target under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/skill-loading/targets/<case>`, `pi-role <kit>/agents/implementer.md --mode rpc --offline --no-session --no-mcp` with its RPC input on stdin (`offered`, `own-copy`: one `get_commands`; the others: none), `HOME`, `PI_CODING_AGENT_DIR` and `XDG_CACHE_HOME` scratch. The implementer's reach proof (`pi-role --help`, Reach proof) is made first in that scratch agent dir by one `pi-role --json` with the kit's probe stub `tests/fixtures/pi-probe` first on PATH: a precondition, no model called. The gate cases run the copy's `scripts/check-skills`.
 
 - **Each launch case.** Observe the exit code and, for a refusal, `Pi did not load skill <name> (` and the reason on stderr; for `offered`, the `get_commands` response's skills against `offered.obs.role-skills`; for `own-copy`, the same, and `python`'s one path against `own-copy.obs.target-python`.
 - **Each gate case.** Observe the exit code and the stderr lines naming the skill and roles.

@@ -59,3 +59,4 @@ Real Herdr, Pi and systemd, all scratch: the drive starts its own Herdr server (
 - The model socket never answers, so the `busy` turn lasts until the drive sends Escape; nothing reaches a provider.
 - The park closes the director's only tab with its workspace, so the relaunched director lands in a new workspace labelled `director`.
 - `--wait` under 45 s never succeeds (4 reads 15 s apart).
+- The director's reach proof (`pi-role --help`, Reach proof) is made first in the scratch agent dir by one `pi-role --json` with the kit's probe stub `tests/fixtures/pi-probe` first on PATH: the dead model socket never answers a probe.
