@@ -20,7 +20,7 @@ w1 onto lane gh7 of a target whose full gate passes: the same.
 drive: the copy's own verify drive (`verify-octo-feather drive scratch-roots`, before any launch):
 its checkout root (made, in the factory's folder) and its run go through the installed copy: the
 same.
-nokit, nokit_red: no kit installed (no octo-feather-scratch on PATH), the copy's own code, no
+nokit, nokit_red: no kit on PATH (no octo-feather-scratch there), the copy's own code, no
 draft: `just fast` green works in a scratch folder made for its run, named, and leaves none
 behind, its removal a line in the caller's own scratch log first, the factory's folder never made;
 what the run records (its trend line in check-runs.jsonl, its peak) in the caller's own state dir.
@@ -44,17 +44,16 @@ whose handoff_log.py (a module it loads) is; a lone copy, no git. The shapes: he
 install's assets and scripts dirs first, then the system's), no kit, a justfile's (the asker's
 scripts dir first, the install's last), uv's (the asker's .venv/bin, then its scripts, then the
 install's), the install's dir twice, last, and git failing (a git that exits 1 first). For each:
-`copy` names the install wherever it stands, else the asker itself, as the install only when it
-proves its code reviewed (the clones on main, unchanged), else as no installed copy found; `sweep`
-asked of the asker on the factory's folder runs only where `copy` names the asker as the install,
-else exits 77 (fails closed); the other agent's roots held throughout.
+`copy` names the copy octo-feather-scratch --help, Installed, gives (of these askers only the
+install and the clone on main are installs), and `sweep` asked of the asker on the factory's
+folder runs only where that copy is the asker, else exits 77; the other agent's roots held
+throughout.
 item: the same copy asked to run a command with the PATH a gate's test item has (`uv run` in the
 worktree: its .venv/bin first, then its scripts dir, then the installed kit's): the same refusal,
 and its `copy` names the installed copy.
 unlocked: the install's copy, its file's stat stale in its clone's index (touched after the
 checkout, as a refresh's checkout leaves it), asked `copy` with the install on PATH: it names
-itself the installed kit's and leaves the clone's index unwritten (git asked without optional
-locks: no index.lock taken under a refresh).
+itself the installed kit's and leaves the clone's index unwritten.
 """
 
 from __future__ import annotations

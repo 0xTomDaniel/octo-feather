@@ -264,8 +264,7 @@ check-tests *args:
     # need of runs like it (#1624): octo-feather-gate --help, kind; just fast's, at the need of runs of its selection's
     # size, GATE_ITEMS (#1815: octo-feather-gate --help, select). GATE_OWN (octo-feather-integrate's): a run of its own
     # (octo-feather-scratch --help, run --own). Neither reaches what the run runs.
-    # Which copy runs it: on the factory's scratch folder the installed kit's, never this checkout's draft; no kit
-    # installed, this one in a folder made for the run (octo-feather-scratch --help, Installed, copy; #1896).
+    # Which copy runs it: the one `octo-feather-scratch copy` names (octo-feather-scratch --help, Installed, copy; #1896).
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
       kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
       [[ "$kind" == gate-fast ]] || GATE_ITEMS=""
