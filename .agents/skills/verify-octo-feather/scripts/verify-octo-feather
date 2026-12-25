@@ -8626,13 +8626,14 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     room and usage lines each naming the kit default. The box file usage_reserve 0.2 and lane_limit 12: `start 914`
     starts, both said from the box file, each change logged; `start 914` again (refused as existing, after the brake)
     logs nothing more: the top state dir's director log holds one line for lane_limit. Then (issue 1903) the box file
-    usage_head_start 0.95: `start 917` refused naming both values, their sources and the fix; 0.2: `start 917` starts,
-    its usage line the line drawn from it, the head start from the box file, the change logged."""
+    usage_head_start 0.95: `start 914` refused naming both values, their sources and the fix; 0.2: `start 914` again
+    (refused as existing, after the brake) says the change, its usage line the line drawn from it, the head start from
+    the box file, the change logged."""
     top = w.sc / "home" / ".local" / "state" / "octo-feather"
     box = Path(LANE_BOX.format(sc=w.sc))
     box.parent.mkdir(parents=True, exist_ok=True)
     budget, brief, log = kit / "gate-budget.toml", str(w.sc / "brief.md"), top / "director.handoffs.jsonl"
-    for n in (913, 914, 917):
+    for n in (913, 914):
         issue = json.loads((store / "issue" / "905.json").read_text()) | {"number": n, "title": "Box settings",
                                                                            "url": f"https://github.com/o/r/issues/{n}"}
         (store / "issue" / f"{n}.json").write_text(json.dumps(issue))
@@ -8716,16 +8717,15 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     # the line 0.2 + 0.7 x 0.306 = 41.4%, 22.4 points over the 19% used; the bar's time mark in cell 15, the line's in 20.
     box.write_text("usage_head_start = 0.95\n")
     say(f"box file {box}: usage_head_start = 0.95")
-    start("settings-head-start-bad", "917")
-    f.obs("settings-head-start-bad", "made", made("gh917"))
+    start("settings-head-start-bad", "914")
     f.check("settings-head-start-bad", lambda c: c.code == 1 and c.out == "" and (
         f"refused (settings): usage_head_start 0.95 from {mine} and usage_reserve 0.1 from kit default {budget} leave no"
         f" pace line, the two together under 1; nothing made: set usage_head_start under 0.9 or usage_reserve under 0.05"
         f" in {box}, then rerun (the settings, their defaults and meanings: {kit / 'box.template.toml'})") in c.err
-        and c.err.count("\n") == 1 and c.o["made"] == "")
+        and c.err.count("\n") == 1)
     box.write_text("usage_head_start = 0.2\n")
     say(f"box file {box}: usage_head_start = 0.2")
-    host = start("settings-head-start", "917")
+    host = start("settings-head-start", "914")
     f.obs("settings-head-start", "logged", settings())
     usage = (f"usage: 7d [=========......|....^{'.' * 29}] {LANE_LEGEND} 19% used, 30.6% of the week elapsed, pace line"
              f" 41.4% (head start 20%, reserve 10%, usage_head_start from {mine}, usage_reserve from kit default {budget}),"
@@ -8733,9 +8733,8 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     changed = f"setting changed: usage_head_start 0.1 -> 0.2 ({mine}), logged in {log}\n"
     room = f"room: 8 of 10 lanes working, 7 parked (lane_limit from kit default {budget})"
     head = json.dumps({"kind": "setting", "key": "usage_head_start", "value": 0.2, "previous": 0.1, "file": str(box)})
-    f.check("settings-head-start", lambda c: c.code == 0 and re.fullmatch(
-        re.escape(f"{changed}{room}\n{usage}\n") + r"key=gh917 pane=w\S+ issue=917\n", c.out) is not None
-        and c.o["logged"] == f"{want}\n{head}" and LANE_KEY not in c.out + c.err)
+    f.check("settings-head-start", lambda c: c.code == 1 and c.out == f"{changed}{room}\n{usage}\n"
+        and "lane gh914 exists: " in c.err and c.o["logged"] == f"{want}\n{head}" and LANE_KEY not in c.out + c.err)
 
 
 # Early in the week (issue-lifecycle #acceptance-lane-start-head-start): the recording with its 7d reset 1796391096
@@ -8757,7 +8756,7 @@ LANE_BEYOND = (f"refused (usage): 7d [=====|===^{'=' * 37}...] {LANE_LEGEND} 95%
 
 
 def lane_start_head_start(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
-    """issue-lifecycle#acceptance-lane-start-head-start: after the settings cases (gh917 started: nine lanes working,
+    """issue-lifecycle#acceptance-lane-start-head-start: after the settings cases (gh914 started: eight lanes working,
     seven parked), the box file removed and the kit install's gate-budget.toml empty (the spec's defaults), the route
     replaying the recording early in its week (LANE_EARLY): `start 915` starts, the bar showing the time's mark, then the
     use, then the line's mark (LANE_HEAD_START). Then 95% used: `start 916` refused, the reset the wait (LANE_BEYOND),
@@ -8791,7 +8790,7 @@ def lane_start_head_start(f: Feature, w: CommsWorld, store: Path, checkout: Path
         bar = out.split("[", 1)[1].split("]", 1)[0] if "[" in out else ""
         return "|" in bar and "^" in bar and bar.index("|") < bar.rindex("=") < bar.index("^")
     f.check("head-start", lambda c: c.code == 0 and re.fullmatch(
-        re.escape(f"{lane_room(kit, 9, 7)}\n{LANE_HEAD_START.format(host=host, source=lane_unset(kit))}\n")
+        re.escape(f"{lane_room(kit, 8, 7)}\n{LANE_HEAD_START.format(host=host, source=lane_unset(kit))}\n")
         + r"key=gh915 pane=w\S+ issue=915\n", c.out) is not None and ordered(c.out) and LANE_KEY not in c.out + c.err)
     host = start("head-start-beyond", "916", "0.95")
     made = [str(p) for p in (checkout.with_name("target-gh916"), w.state / "lanes" / "gh916.toml") if p.exists()]
