@@ -53,8 +53,8 @@
     "acceptance-target-agents-md": {
       "status": "built",
       "pr": 1742,
-      "record": "20261225T045801Z-662c1cee",
-      "commit": "93c926288e4cad066331694037387c75f7fd424d",
+      "record": "20261225T073125Z-4ca5f114",
+      "commit": "a3f8a986b9c4af224654ca9433e4bdb4eb21fc9f",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -93,8 +93,8 @@
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T053652Z-12ae836f",
-      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
+      "record": "20261225T074748Z-e93d6e31",
+      "commit": "a3f8a986b9c4af224654ca9433e4bdb4eb21fc9f",
       "tests": []
     },
     "acceptance-edge-rejects": {
