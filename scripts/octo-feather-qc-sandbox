@@ -2953,9 +2953,23 @@ def main(a: list[str]) -> None:
     if "QC_SESSION" not in os.environ and os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "qc":
         # By hand: this run again under a scratch root of its own, kind qc (octo-feather-scratch --help, run), removed
         # at its end whatever the exit. Started by qc or qa (QC_SESSION set), it stays in their root.
-        scratch = os.path.join(os.path.dirname(os.path.realpath(__file__)), "octo-feather-scratch")
+        scratch = scratch_copy()
         os.execv(scratch, [scratch, "run", "qc", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
     setup(a)
+
+
+def scratch_copy() -> str:
+    """The octo-feather-scratch copy a run by hand is rooted by: the one this kit's copy names (its --help, Installed,
+    copy; #1896), this kit's own if it cannot say. Stdlib only, as the rest of this script: the same few lines as
+    octo-feather-qc's, not shared, since tests/parity/lever.py, the fourth, runs as a lone copy."""
+    own = os.path.join(os.path.dirname(os.path.realpath(__file__)), "octo-feather-scratch")
+    p = subprocess.run(
+        [sys.executable, own, "copy", "--as", "octo-feather-qc-sandbox"],
+        stdout=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else own
 
 
 if __name__ == "__main__":

@@ -264,10 +264,13 @@ check-tests *args:
     # need of runs like it (#1624): octo-feather-gate --help, kind; just fast's, at the need of runs of its selection's
     # size, GATE_ITEMS (#1815: octo-feather-gate --help, select). GATE_OWN (octo-feather-integrate's): a run of its own
     # (octo-feather-scratch --help, run --own). Neither reaches what the run runs.
+    # Which copy runs it: on the factory's scratch folder the installed kit's, never this checkout's draft; no kit
+    # installed, this one in a folder made for the run (octo-feather-scratch --help, Installed, copy; #1896).
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
       kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
       [[ "$kind" == gate-fast ]] || GATE_ITEMS=""
-      exec python3 "$root/scripts/octo-feather-scratch" run ${GATE_OWN:+--own} ${GATE_ITEMS:+--items "$GATE_ITEMS"} "$kind" -- env -u GATE_ITEMS -u GATE_OWN GATE_ROOT_RUN="$$" "$0" "$@"
+      scratch="$(python3 "$root/scripts/octo-feather-scratch" copy --as check-tests)"
+      exec python3 "$scratch" run ${GATE_OWN:+--own} ${GATE_ITEMS:+--items "$GATE_ITEMS"} "$kind" -- env -u GATE_ITEMS -u GATE_OWN GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
     # The gate's Python: .python-version's release, owned by uv (owner ruling #422, #261), found as uv sync finds it
@@ -954,10 +957,13 @@ supervise issue cwd=invocation_directory():
 # Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion, and each built one the lane's own commits make stale (no id needed), its qc.toml declares a demo for is captured and decided by the demo's checks, a tagged test's from the gate's record; one with neither gets insufficient evidence (ADR 0035); passed ones become built. Never inside `just check`.
 # Arguments reach bash as "$@" and exported variables, never as interpolated source (#30, #61).
 # Under octo-feather-scratch run qc (its --help, Space): refused at once below a qc run's measured need; its scratch
-# in one root, its peak recorded (#694, #1513).
+# in one root, its peak recorded (#694, #1513). The copy that runs it: octo-feather-scratch --help, Installed (#1896).
 [no-cd]
 qc $status $pr *ids:
-    octo-feather-scratch run qc -- octo-feather-qc "$@"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scratch="$(python3 "$root/scripts/octo-feather-scratch" copy --as qc)"
+    exec python3 "$scratch" run qc -- octo-feather-qc "$@"
 
 # Factory QA: each eval case (evals/) runs its role headless in the qc sandbox; PASS/FAIL per case from transcript facts (octo-feather-qa --help). Never inside `just check`.
 qa *args:
