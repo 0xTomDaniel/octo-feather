@@ -11,8 +11,8 @@ Interface (__all__):
       Plan.parse its reverse
   watch(plan, cmd, *, where, out) -> int   the in-sandbox watcher and its stop rule: runs CMD in
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
-      (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
-      os.environ
+      (qa_fs, qa_branch, qa_anchors, qa_sent_file, qa_watch) written to OUT; never changes the
+      process cwd or os.environ
   role_launch(kit, role, model, *, withhold) -> Result   a role's launch defaults, the box's role
       overlay over them (or withheld), the model and thinking as launched, and how the sandboxed
       launch is given them
@@ -926,6 +926,68 @@ def message(program: str, want: list[str], got: list[str]) -> list[str]:
     return rest
 
 
+def flag_value(flag: str, got: list[str]) -> str | None:
+    """The value recorded argv GOT gives FLAG (`FLAG V`, its first), or None (rule: schema, Sent,
+    file)."""
+    return next((got[i + 1] for i, a in enumerate(got[:-1]) if a == flag), None)
+
+
+def sent_files(facts: list[Fact], record: list[Fact] | None, repo: str) -> list[Fact]:
+    """The watcher's qa_sent_file records at the run's end, in the sandbox while the run's own
+    /tmp and scratch dirs still stand (rule: schema, Sent, file): for each sent fact with a file
+    flag, each matching call's file, its text as the run left it (a relative path read against the
+    case repo REPO, the role's cwd), or None and why."""
+    out: list[Fact] = []
+    done: set[str] = set()
+    for f in facts:
+        if f.get("fact") != "sent" or "file" not in f or record is None:
+            continue
+        p, want, flag = str(f["program"]), [str(x) for x in f["args"]], str(f["file"])
+        if isinstance(option_table(p), str):
+            continue  # judge_sent refuses it, never read by a guess
+        for r in record:
+            if (
+                r.get("kind") != "run"
+                or r.get("program") != p
+                or not isinstance(r.get("argv"), list)
+            ):
+                continue
+            a = [str(x) for x in r["argv"]]
+            v = flag_value(flag, a) if args_match(want, a, None, p) else None
+            if v is None or v in done:
+                continue
+            done.add(v)
+            text: str | None
+            try:
+                text, why = (Path(repo) / v).read_text(encoding="utf-8"), ""
+            except (OSError, UnicodeDecodeError) as e:
+                text, why = None, f"{type(e).__name__}: {e}"[:200]
+            out.append({"type": "qa_sent_file", "path": v, "text": text, "why": why})
+    return out
+
+
+def file_message(flag: str, got: list[str], lines: Lines) -> tuple[list[str], str | None]:
+    """A sent call's message read from the file FLAG names in GOT, by the watcher's last
+    qa_sent_file record of it in LINES: ([its text], None), or ([], why not) (rule: schema, Sent,
+    file)."""
+    v = flag_value(flag, got)
+    if v is None:
+        return [], f"no {flag} value in argv"
+    ev = next(
+        (
+            e
+            for e in (safe_json(ln) for ln in reversed(lines))
+            if isinstance(e, dict) and e.get("type") == "qa_sent_file" and e.get("path") == v
+        ),
+        None,
+    )
+    if ev is None:
+        return [], f"no qa_sent_file record of {v} from the watcher"
+    if not isinstance(ev.get("text"), str):
+        return [], f"{v} unreadable at the run's end ({ev.get('why')})"
+    return [str(ev["text"])], None
+
+
 def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
     """sent PROGRAM ARGS over the sandbox's record (rule: schema, Sent)."""
     p, want, n = str(fact["program"]), [str(x) for x in fact["args"]], int(fact["count"])
@@ -953,13 +1015,24 @@ def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
         return "fail", f"{name}: {len(calls)} calls ({len(record)} entries in the record; " + (
             f"runs of {p}: {other})" if runs else f"no run of {p} recorded)"
         )
-    bad = [
-        x for k, (_, a) in enumerate(calls, 1) for x in sent_problems(fact, k, message(p, want, a))
-    ]
+    bad: list[str] = []
+    for k, (_, a) in enumerate(calls, 1):
+        if "file" in fact:  # rule: schema, Sent, file
+            msg, why = file_message(str(fact["file"]), a, seen.lines)
+            if why is not None:
+                bad.append(f"call {k}: file {fact['file']}: {why}")
+                continue
+        else:
+            msg = message(p, want, a)
+        bad.extend(sent_problems(fact, k, msg))
     if bad:
         return "fail", f"{name}: {'; '.join(bad)}: {shown}"
     labels = ", ".join(str(x) for x in fact["labels"])
-    return "pass", f"{name}: {n} call{'s' * (n > 1)}, each with {labels} and their cites: {shown}"
+    where = f" in the file {fact['file']} names" if "file" in fact else ""
+    return (
+        "pass",
+        f"{name}: {n} call{'s' * (n > 1)}, each with {labels} and their cites{where}: {shown}",
+    )
 
 
 def skill_loaded(fact: Fact, seen: Seen) -> tuple[int | None, str]:
@@ -1660,6 +1733,9 @@ class Watcher:
         )
         for f in sorted({str(f["path"]) for f in self.facts if f.get("fact") == "spec_anchors"}):
             self.emit_json(anchors_record(f, head0, repo))
+        attempts = attempt_record(self.where.env.get("OCTO_FEATHER_QC_ATTEMPTS", ""))
+        for rec in sent_files(self.facts, attempts, repo):
+            self.emit_json(rec)
         self.emit_json(
             {
                 "type": "qa_watch",
@@ -1754,8 +1830,9 @@ def watch(plan: Plan, cmd: list[str], *, where: Where, out: IO[bytes]) -> int:
     """Run CMD in the case repo with the environment WHERE gives, pass its stdout through to OUT,
     stop its process group once every fact is decided or at a bound (--help). After each
     tool_execution_end, snapshot the case repo and write a qa_fs event naming the targets that call
-    reached; at the end its qa_branch, qa_anchors (one per spec_anchors path) and qa_watch
-    records. Returns the watcher's exit: 0 when it stopped the run, else CMD's."""
+    reached; at the end its qa_branch, qa_anchors (one per spec_anchors path), qa_sent_file (one
+    per file a sent fact's file flag names: sent_files) and qa_watch records. Returns the
+    watcher's exit: 0 when it stopped the run, else CMD's."""
     return Watcher(plan, where, out).run(cmd)
 
 

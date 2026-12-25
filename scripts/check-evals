@@ -36,7 +36,7 @@ FACTS = {"skill_read": {"skill"}, "skill_not_read": {"skill"}, "skill_read_befor
          "sent": {"program", "args", "count", "labels"}}
 PROGRAM = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9._+-]*")   # a ran fact's program: a command name (schema.md, Facts)
 OPTIONAL = {"field_lines": {"none", "includes", "holding", "excludes", "every"}, "branch_paths": {"untouched", "touched"}, "ran": {"count", "exit"},
-            "spec_anchors": {"others"}, "sent": {"cites"}}
+            "spec_anchors": {"others"}, "sent": {"cites", "file"}}
 FIELD_KEYS = {"Check": {"path", "rule", "owner", "reads", "class"}, "Owner": {"path", "rule", "restated"},
               # the Finding line's mark and fields, as scripts/lane_review.py FINDING_KEYS reads them
               "Finding": {"mark", "class", "kind", "at", "breaks", "test", "from", "planted", "flow", "fix", "seen", "severe"}}   # schema.md, Field lines
@@ -1276,6 +1276,11 @@ def check_sent(fa: str, f: dict[str, object], errs: list[str]) -> None:
     labels = cast("list[object]", ls) if isinstance(ls, list) else []
     if "labels" in f and not (non_blank(labels) and len(set(map(str, labels))) == len(labels)):
         errs.append(f"{fa}: field labels: must be a non-empty list of unique non-blank strings")
+    if "file" in f:   # a flag of args whose value names the message's file (schema.md, Sent)
+        fl, xs = f["file"], [str(x) for x in cast("list[object]", a)] if isinstance(a, list) else []
+        at = xs.index(fl) if isinstance(fl, str) and fl in xs else -1
+        if not (isinstance(fl, str) and fl.startswith("-") and at >= 0 and (at + 1 == len(xs) or xs[at + 1].startswith("-"))):
+            errs.append(f"{fa}: field file: must be a flag element of args (starting with -), its value left out, got {fl!r}")
     if "cites" not in f:
         return
     cs = f["cites"]
