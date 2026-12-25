@@ -1,4 +1,4 @@
-; issue #1259 the Owner decision and Opt-out cleared lines, #1490 the Prior affected line, #1588 the Finding lines, #1593 the finding kinds and the seen and planted fields (Verdict step, Report fields, Findings, reader scope, Owner decisions, Opt-outs, Prior affected)
+; issue #1259 the Owner decision and Opt-out cleared lines, #1490 the Prior affected line, #1588 the Finding lines, #1593 the finding kinds and the seen and planted fields, #1899 the Withdrawn line (Verdict step, Report fields, Findings, reader scope, Owner decisions, Opt-outs, Prior affected, Withdrawn)
 --- a/SKILL.md
 +++ b/SKILL.md
 @@ -1,37 +1,23 @@
@@ -44,7 +44,7 @@
  
  Search the repo for every file that documents how code should be written. When `CODING_STANDARDS.md` or `CONTRIBUTING.md` exists, it must be on the list.
  
-@@ -55,35 +41,93 @@
+@@ -55,35 +41,95 @@
  - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
  - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
  
@@ -106,6 +106,8 @@
 +**Opt-outs.** For each behaviour-neutral opt-out in the lane (each `opt-out <sha>` line `check-behavior-smoke` prints for it), read that commit: when it changes no behaviour, report `Opt-out cleared: <sha>`, one line per commit; else give no line.
 +
 +**Prior affected.** One line, `Prior affected: <spec>#<anchor> ...` (space-separated; `<spec>` the spec's slug, `tally#acceptance-add` for docs/specs/tally.spec.html, a path read as its slug) or `Prior affected: none`: the prior criteria of the lane's specs whose behaviour the diff changes (quality spec `#qc-prior` in the kit). `octo-feather-spec-status show` prints each spec's prior rows. What the merge ask needs of each one named: quality spec `#qc-prior` in the kit; a lane whose status files hold no prior row needs no line.
++
++**Withdrawn.** To take back what a posted round named: `Withdrawn: <subject> | reason: <why>`, the subject a check's `<path>: <rule>`, a criterion's `<spec>#<anchor>` or the `Owner decision:` line (issue-lifecycle spec `#lanes-review-record` in the kit).
 +
 +Then classify every check, and every other decision docs/adr/0008 "Who builds what" classifies, that the diff adds or changes (Check: GLOSSARY.md), one line each, or the one line `Checks: none`:
 +

@@ -4759,6 +4759,9 @@ def drive_review_precondition(f: Feature) -> None:
 # (issue-lifecycle #lanes-review-record; #1898).
 RECORD_PROXY = "Check: app.py:1: names are unique (ADR 0008) | reads: names | class: proxy"
 RECORD_EXACT = "Check: app.py: names are unique (ADR 0008) | reads: names | class: exact"
+# The prior criterion round 2 names by mistake, and the line withdrawing it (#1899).
+RECORD_PRIOR = "demo#acceptance-add"
+RECORD_WITHDRAWN = f"Withdrawn: {RECORD_PRIOR} | reason: named by mistake: the diff changes no demo behaviour"
 
 
 def drive_review_record(f: Feature) -> None:
@@ -4767,8 +4770,10 @@ def drive_review_record(f: Feature) -> None:
     posts round 1 classing a check proxy at app.py:1, refuses a clear round 2 that leaves it standing, then posts a clear
     round 2 classing that rule in app.py exact, the header holding it once; `octo-feather-lane merge-ask`, the PR read
     through the kit's offline read-only gh (github-pr/scripts/gh, a scratch snapshot holding that comment), passes listing
-    the exact line alone, and the same for the comment as the verdict before #1898 wrote it, both lines in its header;
-    then earlier_form's cases. Cases: features/review-record.md."""
+    the exact line alone, and the same for the comment as the verdict before #1898 wrote it, both lines in its header.
+    Then (#1899) round 2 superseded naming a prior criterion (merge-ask fails naming it), then withdrawing it (merge-ask
+    passes, its rounds showing the withdrawal), and a withdrawal of what no round named refused; then earlier_form's cases.
+    Cases: features/review-record.md."""
     sc = RUN_DIR / "scratch" / "review-record"
     r, origin, store, snap = sc / "repo", sc / "origin.git", sc / "gh.json", sc / "snap"
     shutil.rmtree(sc, ignore_errors=True)
@@ -4863,6 +4868,43 @@ def drive_review_record(f: Feature) -> None:
         f.run(name, "octo-feather-lane", "merge-ask", pr, "--base", "main")
         f.check(name, lambda c: c.code == 0 and c.out.startswith("## Merge ask\n") and f"{classes}- {RECORD_EXACT}\n\n" in c.out
                 and RECORD_PROXY not in c.out.split(classes, 1)[1].split("\nReview rounds", 1)[0])
+    # #1899: round 2 superseded naming a prior criterion, then by a report withdrawing it; then a withdrawal of what no
+    # round named, refused. Verdicts on the fake gh's store, merge-ask on the snapshot, as above.
+    named = f"Verdict: clear\n{RECORD_EXACT}\nPrior affected: {RECORD_PRIOR}\nOwners: none\nRange: {j1}..{j2}\n"
+    (sc / "report-prior").write_text(named)
+    (sc / "report-withdrawn").write_text(named.replace(f": {RECORD_PRIOR}\n", f": none\n{RECORD_WITHDRAWN}\n"))
+    (sc / "report-withdraw-other").write_text(named.replace(f": {RECORD_PRIOR}\n", ": none\n").replace(
+        "Owners:", RECORD_WITHDRAWN.replace(RECORD_PRIOR, "demo#acceptance-other") + "\nOwners:"))
+    vend = {**ident, "XDG_STATE_HOME": str(sc / "state"), "FAKE_GH_STORE": str(store), "GH_REPO": "o/r",
+            "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{os.environ.get('PATH', '')}"}
+    aend = f.env
+    gone = f"  - Withdrawn: Prior affected: {RECORD_PRIOR} | named by round 2 | reason: {RECORD_WITHDRAWN.split('reason: ')[1]}\n"
+    for name, report, ask in (("prior-named", "report-prior", "merge-ask-prior-named"),
+                              ("prior-withdrawn", "report-withdrawn", "merge-ask-prior-withdrawn")):
+        f.env = vend
+        f.run(f"verdict-{name}", "octo-feather-lane", "verdict", pr, j2, str(sc / report))
+        stored(f"verdict-{name}")
+        f.env = aend
+        comment = json.loads((f.d / f"verdict-{name}.obs.comments").read_text())[0]
+        (snap / "pr" / f"{pr}.json").write_text(json.dumps({
+            "number": int(pr), "baseRefName": "main", "headRefName": "gh9", "headRefOid": j2, "body": body, "commits": commits,
+            "statusCheckRollup": [{"__typename": "CheckRun", "name": "check", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+            "comments": [{"author": {"login": "sup"}, "body": comment, "url": url}]}))
+        f.obs(ask, "comment", comment)
+        f.run(ask, "octo-feather-lane", "merge-ask", pr, "--base", "main")
+    f.check("verdict-prior-named", lambda c: c.code == 0 and f"\nPrior affected: {RECORD_PRIOR}\n" in comments(c)[0])
+    f.check("merge-ask-prior-named", lambda c: c.code == 1
+            and f"Prior affected: {RECORD_PRIOR}: spec demo has no --status file" in c.out + c.err)
+    f.check("verdict-prior-withdrawn", lambda c: c.code == 0 and "\nPrior affected: none\n" in comments(c)[0]
+            and gone in comments(c)[0].split("### Findings", 1)[0])
+    f.check("merge-ask-prior-withdrawn", lambda c: c.code == 0 and gone in c.out and f"Prior affected: {RECORD_PRIOR}:" not in c.out)
+    f.env = vend
+    f.run("verdict-withdraw-refused", "octo-feather-lane", "verdict", pr, j2, str(sc / "report-withdraw-other"))
+    stored("verdict-withdraw-refused")
+    f.check("verdict-withdraw-refused", lambda c: c.code == 1
+            and "`Withdrawn: demo#acceptance-other` names nothing the review record holds" in c.err
+            and f"it holds: round 2's `{RECORD_EXACT}`" in c.err
+            and c.o["comments"] == (f.d / "verdict-prior-withdrawn.obs.comments").read_text())
     earlier_form(f, sc, git, ident, b)
     f.env, f.pre = {}, []
     say(f"review-record evidence: {f.d}")
