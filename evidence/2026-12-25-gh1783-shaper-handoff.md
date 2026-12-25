@@ -57,3 +57,7 @@ The line printed only after herdr_handoff.py read both back in wE8:p5 (it return
 Pi renders the hand-off's Markdown (`# Hand-off` shows as `Hand-off`), which is why the read-back compares letters and digits only. The smoke tab was closed after: `herdr-close wE8:t5` -> `tab=wE8:t5 tab_close_rc=0 killed=0`.
 
 Owed eval: docs/owed-evals/1783.md.
+
+## Verify skill feature map
+
+Smoke: .agents/skills/verify-octo-feather/features/shape.md (its "How to get to it" names the director's start with --goal and --brief-file, pointing to herdr-comms "Start the shaper for the owner"), driven at 7e8c1bccd, 2026-12-25 02:00Z: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive shape`, `drive shape PASS`, exit 0, evidence record 20261225T020053Z-76701c0b (criterion roles#acceptance-shaper-launch). The director's tab start itself is driven by the live smoke above.
