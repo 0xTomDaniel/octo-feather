@@ -41,8 +41,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261225T180627Z-1994361e",
-      "commit": "029f61cd25691c984c9f7c1c16c6d932d4140803",
+      "record": "20261225T192848Z-1ebe8a44",
+      "commit": "9f7ce69d61e822fba8bf69fd0a4deac1de223321",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -171,8 +171,8 @@
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261225T180627Z-6961dfc6",
-      "commit": "029f61cd25691c984c9f7c1c16c6d932d4140803",
+      "record": "20261225T192848Z-6d88650e",
+      "commit": "9f7ce69d61e822fba8bf69fd0a4deac1de223321",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
