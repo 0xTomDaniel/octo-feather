@@ -109,7 +109,7 @@ def swept(s: Scratch, f: Path, kind: str, how: str) -> None:
         hour_ago = time.time() - 3600
         os.utime(r / ".octo-feather-scratch.json", (hour_ago, hour_ago))
     listed = s.run([SCRATCH, "list"]).out
-    rows = listed.splitlines()[1:]
+    rows = listed.split("\n\n")[0].splitlines()[1:]  # its roots' rows, before its totals
     assert len(rows) == 1, f"{how}: want one root listed: {listed}"
     assert rows[0].split()[0] == kind, f"{how}: want kind {kind}: {listed}"
     assert " stale " in rows[0], f"{how}: want it stale: {listed}"
