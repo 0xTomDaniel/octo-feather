@@ -46,8 +46,8 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261225T112721Z-0806d62b",
-      "commit": "44c2fd03da52bf1dd0b5096286afcd3290df3350",
+      "record": "20261225T123927Z-4ef66c98",
+      "commit": "f720ea8bb323cdf8e1acfb765ba795858aab7022",
       "tests": []
     },
     "acceptance-target-agents-md": {

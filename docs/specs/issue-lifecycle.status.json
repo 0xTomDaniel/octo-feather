@@ -278,8 +278,8 @@
     "acceptance-ci-status-only": {
       "status": "built",
       "pr": 608,
-      "record": "20261225T110928Z-35c32dde",
-      "commit": "44c2fd03da52bf1dd0b5096286afcd3290df3350",
+      "record": "20261225T122718Z-937684f6",
+      "commit": "f720ea8bb323cdf8e1acfb765ba795858aab7022",
       "tests": [
         "tests/gate/kit/lane_merge_ask.py",
         "tests/gate/kit/lane_resolved_qc.py"
