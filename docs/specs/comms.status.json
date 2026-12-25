@@ -220,6 +220,10 @@
         "tests/gate/kit/test_herdr_park_log.py"
       ]
     },
+    "acceptance-park-scratch": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-close-no-log": {
       "status": "built",
       "pr": 1160,
