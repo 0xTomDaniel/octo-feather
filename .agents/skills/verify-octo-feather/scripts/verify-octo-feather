@@ -60,13 +60,27 @@ CONTRACT = REPO / "qc.toml"
 SCRATCH = REPO / "scripts" / "octo-feather-scratch"
 
 
+@functools.cache
+def scratch_copy() -> Path:
+    """The copy of octo-feather-scratch this drive's own roots enter (checkout_root, own_root): on the factory's scratch
+    folder the installed kit's, never this checkout's draft; no kit installed, this one, its run in folders made for it
+    (octo-feather-scratch --help, Installed, copy; #1896). Said on stderr, one line. A drive's cases run this checkout's
+    copy, each in a folder of its own."""
+    r = subprocess.run([sys.executable, str(SCRATCH), "copy", "--as", ME], capture_output=True, text=True, check=False)
+    if r.returncode or not r.stdout.strip():
+        sys.exit(f"{ME}: no copy of octo-feather-scratch named: {SCRATCH} copy exited {r.returncode}: {r.stderr.strip()}")
+    sys.stderr.write(r.stderr)
+    return Path(r.stdout.strip())
+
+
 def checkout_root() -> Path:
     """This checkout's scratch root (the module docstring): made once, the same for every run in it. This run holds
     its lock, shared, for its whole life (the descriptor kept open and inherited, so the scratch run it goes again under
     holds it too): no sweep removes a root a run holds (octo-feather-scratch --help, Liveness)."""
-    r = subprocess.run([str(SCRATCH), "checkout", "verify", str(REPO)], capture_output=True, text=True, check=False)
+    scratch = scratch_copy()
+    r = subprocess.run([str(scratch), "checkout", "verify", str(REPO)], capture_output=True, text=True, check=False)
     if r.returncode or not r.stdout.strip():
-        sys.exit(f"{ME}: no scratch root for {REPO}: {SCRATCH} checkout exited {r.returncode}: {r.stderr.strip()}")
+        sys.exit(f"{ME}: no scratch root for {REPO}: {scratch} checkout exited {r.returncode}: {r.stderr.strip()}")
     root = Path(r.stdout.strip())
     try:
         fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
@@ -96,8 +110,9 @@ def own_root() -> None:
     back = [a for k in keys if k not in os.environ for a in ("-u", k)]
     back += [f"{k}={os.environ[k]}" for k in keys if k in os.environ]
     env = {k: v for k, v in os.environ.items() if k != "HERDR_SESSION"} | {"XDG_STATE_HOME": str(ADMISSION)}
-    cmd = [str(SCRATCH), "run", "verify", "--", "env", *back, sys.executable, *sys.orig_argv[1:]]
-    os.execve(SCRATCH, cmd, env)  # noqa: S606  this run again, as its caller ran it, no shell between
+    scratch = scratch_copy()
+    cmd = [str(scratch), "run", "verify", "--", "env", *back, sys.executable, *sys.orig_argv[1:]]
+    os.execve(scratch, cmd, env)  # noqa: S606  this run again, as its caller ran it, no shell between
 
 
 _SET = (os.environ.get("VERIFY_OCTO_FEATHER_RUN_DIR"), os.environ.get("VERIFY_OCTO_FEATHER_EVIDENCE_DIR"))
@@ -9496,9 +9511,13 @@ def drive_scratch_roots(f: Feature) -> None:
                 and "gate.unmarked" not in c.out)
         f.run("sweep", "octo-feather-scratch", "sweep")
         f.obs("sweep", "left", "".join(f"{e.name}\n" for e in sorted(fac.iterdir())))
+        log = sc / "state" / "octo-feather" / "scratch-memory.log"  # the scratch log (--help, Removal log)
+        f.obs("sweep", "log", log.read_text() if log.is_file() else "")
         f.check("sweep", lambda c: c.code == 0
                 and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(dead)} \([0-9.]+ [KMG]?B, gate; stale: .*\)\n", c.err)
-                and sorted(c.o["left"].split()) == sorted(["gate.unmarked", Path(mine).name]))
+                and sorted(c.o["left"].split()) == sorted(["gate.unmarked", Path(mine).name])
+                and re.search(rf"^\S+Z removal: octo-feather-scratch: removes {re.escape(dead)} \([0-9.]+ [KMG]?B, gate; owner "
+                              r".+ \(pid \d+\); stale: .*\) by /\S+/scripts/octo-feather-scratch$", c.o["log"], re.MULTILINE))
     finally:
         os.killpg(live.pid, signal.SIGTERM)
         live.wait()
@@ -9507,6 +9526,10 @@ def drive_scratch_roots(f: Feature) -> None:
                 break
             time.sleep(0.1)
     f.run("after", "octo-feather-scratch", "list")
+    copy = (Path(f.s.repo) / "scripts" / "octo-feather-scratch").resolve()  # a folder of its own: this checkout's
+    f.run("copy", "octo-feather-scratch", "copy")
+    f.check("copy", lambda c: c.code == 0 and c.out == f"{copy}\n"
+            and c.err == f"octo-feather-scratch: scratch by {copy} (a folder of its own) in {fac}\n")
     f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
     f.run("need", "octo-feather-scratch", "need", "gate")
     f.check("need", lambda c: c.code in (0, 75) and c.out.startswith("Filesystem ")
@@ -9669,7 +9692,8 @@ def drive_admission(f: Feature, sc: Path) -> None:
     finally:
         f.pre = []
     log = state / "scratch-memory.log"
-    f.obs("admit-refused", "log", log.read_text() if log.is_file() else "")
+    lines = log.read_text().splitlines(keepends=True) if log.is_file() else []  # its memory lines (--help, Removal log)
+    f.obs("admit-refused", "log", "".join(ln for ln in lines if " memory: " in ln))
     f.check("admit-refused", lambda c: c.code == 75
             and re.search(r"^octo-feather-scratch: a probe run in \S+ \(pid \d+\): waits for memory in arrival order "
                           r"\(gate-budget.toml memory_wait_seconds 2 s: past it, the director told, on while it could fit "
