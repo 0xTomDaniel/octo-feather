@@ -27,13 +27,22 @@ provider anthropic and model SERVED, and a fix.
 
 redone (roles#acceptance-reach-redone): proof's box, then the models file changed (SERVED given a
 name): the next launch exits 0, the provider saw one new request, and its stderr says the model
-proved again, naming the models file, with the provider and model the new record showed."""
+proved again, naming the models file, with the provider and model the new record showed.
+
+Each scenario runs on the scratch box alone (box_untouched): the caller's own Pi agent dir and
+octo-feather state dir (the real box's, when the gate runs there) keep their entries, no reach
+proof appears or changes in that Pi dir, and no director log line there names the scenario's
+scratch dir. Whole dirs are not compared: the box's live agents write in them meanwhile."""
 
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
+import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 from role_overlay import overlay
@@ -41,12 +50,49 @@ from tab_headless_same import PI_ENV, pi_first
 from testkit import HERE, ROOT, Scratch, main, tool_homes, unroute
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Callable
 
 SERVED = "claude-opus-7-7"
 UNSERVED = "claude-opus-9-9"
 FUZZY = "claude-opus"  # no id of its own: Pi matches SERVED
 ROLE = "implementer"
+
+
+def caller_box() -> tuple[Path, Path]:
+    """The caller's own Pi agent dir and octo-feather state dir, as Pi and pi-role find them from
+    this process's env (the scenario's commands get the scratch box's)."""
+    home = Path.home()
+    pi = Path(os.environ.get("PI_CODING_AGENT_DIR") or home / ".pi" / "agent")
+    state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local" / "state") / "octo-feather"
+    return pi, state
+
+
+def seen_box(root: Path) -> tuple[list[str], list[str], dict[str, str], list[str]]:
+    """What a scenario under ROOT could have written on the caller's box: the Pi dir's entries,
+    the state dir's entries, each file under the Pi dir's octo-feather/ by digest, and the
+    director log's lines naming ROOT."""
+    pi, state = caller_box()
+    ls = lambda d: sorted(x.name for x in d.iterdir()) if d.is_dir() else []  # noqa: E731
+    reach = pi / "octo-feather"
+    files = sorted(f for f in reach.rglob("*") if f.is_file()) if reach.is_dir() else []
+    sums = {str(f): hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    log = state / "director.handoffs.jsonl"
+    lines = log.read_text(errors="replace").splitlines() if log.is_file() else []
+    return ls(pi), ls(state), sums, [x for x in lines if str(root) in x]
+
+
+def box_untouched(scenario: Callable[[Scratch], None]) -> Callable[[Scratch], None]:
+    """SCENARIO, then the assertion that the caller's box holds what it held (seen_box)."""
+
+    @functools.wraps(scenario)
+    def run(s: Scratch) -> None:
+        before = seen_box(s.root)
+        scenario(s)
+        after = seen_box(s.root)
+        assert after == before, f"the caller's box changed: {before} -> {after}"
+        sys.stdout.write(f"caller's box untouched: {caller_box()}\n")
+
+    return run
 
 
 class Launch(NamedTuple):
@@ -132,6 +178,7 @@ def proved_first(b: Box) -> Launch:
     return got
 
 
+@box_untouched
 def proof(s: Scratch) -> None:
     b, p = box(s, SERVED)
     try:
@@ -141,6 +188,7 @@ def proof(s: Scratch) -> None:
         p.wait()
 
 
+@box_untouched
 def once(s: Scratch) -> None:
     b, p = box(s, SERVED)
     try:
@@ -164,6 +212,7 @@ def refused(got: Launch, mid: str, recorded: str) -> None:
     assert "; fix: " in got.err, got.err
 
 
+@box_untouched
 def unserved(s: Scratch) -> None:
     b, p = box(s, UNSERVED)
     try:
@@ -179,6 +228,7 @@ def unserved(s: Scratch) -> None:
     assert not proof_file(b, UNSERVED).exists()
 
 
+@box_untouched
 def other_model(s: Scratch) -> None:
     b, p = box(s, FUZZY)
     try:
@@ -190,6 +240,7 @@ def other_model(s: Scratch) -> None:
     assert f"not provider anthropic, model {FUZZY}" in got.err, got.err
 
 
+@box_untouched
 def redone(s: Scratch) -> None:
     b, p = box(s, SERVED)
     try:

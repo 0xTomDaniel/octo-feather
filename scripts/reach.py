@@ -10,7 +10,14 @@ launch, its line saying so.
 
 The probe: one `pi -p` run on the model, with no tools, skills, extensions, MCP, context files or
 project files, its session in a scratch dir. What it showed: its record's last assistant message,
-the provider, model, stopReason and errorMessage Pi recorded. Standard library only (AGENTS.md)."""
+the provider, model, stopReason and errorMessage Pi recorded. Standard library only (AGENTS.md).
+
+Edges (quality spec #acceptance-edge-validated): Pi's session record and the proof file are read
+by json, each field this module reads checked by hand for its type (answer(), current()), the rest
+ignored; a record of another shape is no answer, a proof of another shape no proof (made again).
+The reason: the kit's scripts stay standard library only (AGENTS.md), and the schema library,
+jsonschema, runs only in the kit's environment (scripts/box_config.py), a process every launch
+would start for a file this module itself wrote."""
 
 from __future__ import annotations
 
@@ -33,6 +40,28 @@ PROBE_TIMEOUT_S = 180  # a route holding the probe longer gave no answer
 ANSWERED = ("stop", "length", "toolUse")  # Pi's stopReason of a message the route answered
 SHOWN = ("provider", "model", "api", "stopReason", "errorMessage")
 Record = dict[str, object]
+
+
+def answer(m: Record) -> Record:
+    """Message M's SHOWN fields, each text or None (another type read as None)."""
+    return {k: v if isinstance(v := m.get(k), str) else None for k in SHOWN}
+
+
+def current(raw: object) -> Record | None:
+    """A proof file's parsed RAW, its fields this module reads checked (the header, Edges); None
+    when it is of another shape."""
+    if not isinstance(raw, dict):
+        return None
+    rec = cast("Record", raw)
+    over, record = rec.get("overlays"), rec.get("record")
+    fields = (
+        isinstance(rec.get("made"), str)
+        and isinstance(rec.get("models_digest"), (str, type(None)))
+        and isinstance(over, dict)
+        and all(isinstance(v, str) for v in cast("Record", over).values())
+        and isinstance(record, dict)
+    )
+    return {**rec, "record": answer(cast("Record", record))} if fields else None
 
 
 class Own(NamedTuple):
@@ -97,7 +126,7 @@ def last_answer(session: Path) -> Record | None:
             continue
         m = cast("Record", e).get("message") if isinstance(e, dict) else None
         if isinstance(m, dict) and cast("Record", m).get("role") == "assistant":
-            last = {k: cast("Record", m).get(k) for k in SHOWN}
+            last = answer(cast("Record", m))
     return last
 
 
@@ -151,14 +180,14 @@ def prove(model: str, source: str, own: Own, env: Mapping[str, str]) -> Proof | 
     if not vendor or not mid or "/" in mid or mid.startswith("."):
         return f"model {model!r} is no vendor/id; fix: name it as vendor/id in {source}"
     try:
-        old: object = json.loads(at.read_text(encoding="utf-8"))
+        old = current(json.loads(at.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         old = None
-    why = stale(cast("Record", old), models, own) if isinstance(old, dict) else "no proof"
-    if not why:
-        made = cast("Record", old).get("made")
+    why = stale(old, models, own) if old else "no proof"
+    if old and not why:
+        made = old.get("made")
         record = at.with_suffix(".jsonl")
-        said = f"its session record {record} showed {shown(cast('Record', old))}"
+        said = f"its session record {record} showed {shown(old)}"
         return Proof(at, f"model {model} proved by {at} (made {made}): {said}")
     last, ran, record = probe(model, env, at.with_suffix(".jsonl"))
     rec: Record = {
@@ -193,7 +222,7 @@ def prove(model: str, source: str, own: Own, env: Mapping[str, str]) -> Proof | 
     again = (
         ""
         if why == "no proof"
-        else f" again ({why} the proof of {cast('Record', old).get('made')})"
+        else f" again ({why} the proof of {old.get('made') if old else None})"
     )
     kept = f"{at}, {note}" if note else str(at)
     return Proof(at, f"model {model} proved now{again}: {seen}; proof {kept}")
