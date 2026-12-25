@@ -46,18 +46,21 @@ set -euo pipefail
 # gate log and every temp file it and what it runs make are there, removed at its end whatever the exit (#694, #1515).
 # Its kind is not integrate: those runs' recorded peaks held their gate, which now runs on its own (#1710, below).
 me="$(readlink -f "${BASH_SOURCE[0]}")"
-# Which copy of octo-feather-scratch runs each run here, as the kit justfile's check-tests picks it (quality
-# #recipes-installed-scratch, #1896): on the factory's scratch folder (OCTO_FEATHER_SCRATCH unset, or /tmp/of-UID)
-# the installed kit's, the one PATH names, never this copy's; no kit installed, this copy's in a scratch and a state
-# folder made for the run (exported: what this run runs works there too); on a folder of a test's own, this copy's.
-# Sets scratch; said on stderr, one line.
+# Which copy of octo-feather-scratch runs each run here (quality #recipes-installed-scratch, #1896), as the kit
+# justfile's scratch_copy picks it (its comment), this copy's kit the root: on the factory's scratch folder the installed
+# kit's, the first on the caller's PATH (less the scripts and herdr-comms assets dirs this kit's justfile puts first:
+# `just integrate`), never this copy's; no kit installed, this copy's in a scratch and a state folder made for the run
+# (exported: what this run runs works there too); on a folder of a test's own, this copy's. Sets scratch; said on
+# stderr, one line.
 scratch_copy() {
-  local factory="/tmp/of-$(id -u)" why="a folder of its own" made
+  local factory="/tmp/of-$(id -u)" why="a folder of its own" made p="$PATH" kit="${me%/scripts/*}"
+  local pre="$kit/scripts:$kit/.agents/skills/herdr-comms/assets:"
   scratch="${me%/*}/octo-feather-scratch"
   if [[ -z "${OCTO_FEATHER_SCRATCH:-}" || "$OCTO_FEATHER_SCRATCH" -ef "$factory" ]]; then
-    if scratch="$(command -v octo-feather-scratch)"; then why="the installed kit's"
+    while [[ "$p" == "$pre"* ]]; do p="${p#"$pre"}"; done
+    if made="$(PATH="$p" command -v octo-feather-scratch)"; then scratch="$made" why="the installed kit's"
     else
-      scratch="${me%/*}/octo-feather-scratch" why="no kit installed: folders made for this run"
+      why="no kit installed: folders made for this run"
       made="$(mktemp -d /tmp/ofXXXXXX)"; mkdir -m 700 "$made/f" "$made/s"
       export OCTO_FEATHER_SCRATCH="$made/f" XDG_STATE_HOME="$made/s"
     fi
@@ -177,7 +180,10 @@ if [[ -n "$review" || -n "$recipes" ]]; then
   [[ -z "$recipes" ]] || echo "hand-in: $* adds factory recipes to the justfile ($recipes); drop them and run the kit's command (octo-feather-integrate, octo-feather-qc; docs/adr/0017)" >&2
   exit 3
 fi
-if ! covers="$("$root/scripts/octo-feather-qc" --covers "$start" 2>&1)"; then
+# Its run of kind qc (octo-feather-qc's own) entered here, by the copy scratch_copy picks: octo-feather-qc then takes
+# that run as its own, so no copy of octo-feather-scratch but that one runs on the factory's folder (#1896).
+scratch_copy
+if ! covers="$(python3 "$scratch" run qc -- "$root/scripts/octo-feather-qc" --covers "$start" 2>&1)"; then
   rollback
   echo "hand-in: $* refused, after integrating:" >&2
   echo "$covers" >&2

@@ -84,6 +84,20 @@ def boxed(file: str, name: str, *args: str) -> None:
         raise SystemExit(p.returncode)
 
 
+def private_tmp(file: str, name: str, *args: str) -> None:
+    """Scenario NAME of FILE run as boxed() runs it, on a /tmp of its own: an empty tmpfs mounted
+    over /tmp in the box's mount namespace before the scenario starts (its world made there:
+    TMPDIR=/tmp), so the factory's scratch folder, /tmp/of-UID (scripts/octo-feather-scratch
+    --help, Files), is the scenario's own, empty at its start, and goes with the box. What it
+    stands for: the box's real factory folder, which no case may touch (#1896)."""
+    unshare = shutil.which("unshare", path="/usr/bin:/bin") or "unshare"
+    body = 'mount -t tmpfs -o mode=1777 tmpfs /tmp && TMPDIR=/tmp exec "$0" "$@"'
+    cmd = [unshare, *BOX, "sh", "-c", body, sys.executable, file, name, *args]
+    p = subprocess.run(cmd, check=False)
+    if p.returncode:
+        raise SystemExit(p.returncode)
+
+
 def seeing(kit: Path) -> None:
     """Kit copy KIT's octo-feather-scratch replaced by SEEING, its own script kept beside it (moved,
     never written: a copy's scripts may be hard links to the kit's); the stood-in facts under

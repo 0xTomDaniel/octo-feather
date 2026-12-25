@@ -253,6 +253,31 @@ check-templates:
 # selection, so integrate wraps it in no run (its header).
 gate_owns_run := "true"
 
+# The copy of octo-feather-scratch a run of a recipe here enters (quality #recipes-installed-scratch, #1896), as a bash
+# function each such recipe defines: scratch_copy ROOT WHO sets scratch and says it on stderr, one line, as WHO. On the
+# factory's scratch folder (OCTO_FEATHER_SCRATCH unset, or that folder, /tmp/of-UID) the installed kit's: the first on
+# the caller's PATH (this justfile's own PATH less what it puts first, ROOT's scripts and herdr-comms assets), never
+# this checkout's draft; no kit installed (CI, a maintainer's clone), this checkout's in a scratch and a state folder
+# made for the run (exported: the whole run works there); on a folder of a test's own, this checkout's.
+# scripts/octo-feather-integrate picks its own the same way (its scratch_copy).
+scratch_copy := '''
+scratch_copy() {
+  local factory="/tmp/of-$(id -u)" why="a folder of its own" made p="$PATH" pre="$1/scripts:$1/.agents/skills/herdr-comms/assets:"
+  scratch="$1/scripts/octo-feather-scratch"
+  if [[ -z "${OCTO_FEATHER_SCRATCH:-}" || "$OCTO_FEATHER_SCRATCH" -ef "$factory" ]]; then
+    while [[ "$p" == "$pre"* ]]; do p="${p#"$pre"}"; done
+    if made="$(PATH="$p" command -v octo-feather-scratch)"; then scratch="$made" why="the installed kit's"
+    else
+      why="no kit installed: folders made for this run"
+      made="$(mktemp -d /tmp/ofXXXXXX)"; mkdir -m 700 "$made/f" "$made/s"
+      export OCTO_FEATHER_SCRATCH="$made/f" XDG_STATE_HOME="$made/s"
+    fi
+  fi
+  echo "$2: scratch by $scratch ($why) in ${OCTO_FEATHER_SCRATCH:-$factory}" >&2
+}
+'''
+
+
 check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -264,23 +289,12 @@ check-tests *args:
     # need of runs like it (#1624): octo-feather-gate --help, kind; just fast's, at the need of runs of its selection's
     # size, GATE_ITEMS (#1815: octo-feather-gate --help, select). GATE_OWN (octo-feather-integrate's): a run of its own
     # (octo-feather-scratch --help, run --own). Neither reaches what the run runs.
-    # Which copy runs it (quality #recipes-installed-scratch, #1896): on the factory's scratch folder (OCTO_FEATHER_SCRATCH
-    # unset, or that folder, /tmp/of-UID) the installed kit's, the one PATH names, never this checkout's draft; no kit
-    # installed (CI, a maintainer's clone), this checkout's in a scratch and a state folder made for this run; on a
-    # folder of a test's own, this checkout's. Said on stderr, one line.
+    # Which copy runs it: scratch_copy (above).
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
       kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
       [[ "$kind" == gate-fast ]] || GATE_ITEMS=""
-      scratch="$root/scripts/octo-feather-scratch" factory="/tmp/of-$(id -u)" why="a folder of its own"
-      if [[ -z "${OCTO_FEATHER_SCRATCH:-}" || "$OCTO_FEATHER_SCRATCH" -ef "$factory" ]]; then
-        if scratch="$(command -v octo-feather-scratch)"; then why="the installed kit's"
-        else
-          scratch="$root/scripts/octo-feather-scratch" why="no kit installed: folders made for this run"
-          made="$(mktemp -d /tmp/ofXXXXXX)"; mkdir -m 700 "$made/f" "$made/s"
-          export OCTO_FEATHER_SCRATCH="$made/f" XDG_STATE_HOME="$made/s"
-        fi
-      fi
-      echo "check-tests: scratch by $scratch ($why) in ${OCTO_FEATHER_SCRATCH:-$factory}" >&2
+      {{scratch_copy}}
+      scratch_copy "$root" check-tests
       exec python3 "$scratch" run ${GATE_OWN:+--own} ${GATE_ITEMS:+--items "$GATE_ITEMS"} "$kind" -- env -u GATE_ITEMS -u GATE_OWN GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
@@ -968,10 +982,14 @@ supervise issue cwd=invocation_directory():
 # Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion, and each built one the lane's own commits make stale (no id needed), its qc.toml declares a demo for is captured and decided by the demo's checks, a tagged test's from the gate's record; one with neither gets insufficient evidence (ADR 0035); passed ones become built. Never inside `just check`.
 # Arguments reach bash as "$@" and exported variables, never as interpolated source (#30, #61).
 # Under octo-feather-scratch run qc (its --help, Space): refused at once below a qc run's measured need; its scratch
-# in one root, its peak recorded (#694, #1513).
+# in one root, its peak recorded (#694, #1513). The copy that runs it: scratch_copy (#1896).
 [no-cd]
 qc $status $pr *ids:
-    octo-feather-scratch run qc -- octo-feather-qc "$@"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{scratch_copy}}
+    scratch_copy "$root" qc
+    exec python3 "$scratch" run qc -- octo-feather-qc "$@"
 
 # Factory QA: each eval case (evals/) runs its role headless in the qc sandbox; PASS/FAIL per case from transcript facts (octo-feather-qa --help). Never inside `just check`.
 qa *args:
