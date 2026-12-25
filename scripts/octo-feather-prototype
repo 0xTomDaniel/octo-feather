@@ -33,22 +33,26 @@ freeze  Run from any checkout of the target. Refuses (exit 2), naming each, whil
         its set (the spools <spec>.review/ and <mockup>.review/ beside them in the shaper's
         checkout), read by Spec Chat's own reader (assets/spool.py, read_events and fold_threads, in
         the Spec Chat clone review-host uses). A note is settled when the owner resolved its thread
-        (the owner's own `status` event, resolved); draft, pending and acknowledged settle nothing
-        (prototyping #states-settled). It also refuses while the shaper's or the prototyper's
-        checkout has uncommitted changes (a candidate holds only commits), or when a merge it makes
-        conflicts, naming the files. A refusal makes no commit and leaves spec/SLUG where it was.
+        (the owner's own `status` event, resolved); pending, acknowledged and done (the agent's
+        reply statuses) settle nothing (prototyping #states-settled). It also refuses while the
+        shaper's or the prototyper's checkout has uncommitted changes (a candidate holds only
+        commits), or when a merge it makes conflicts, naming the files. A refusal makes no commit
+        and leaves spec/SLUG where it was.
         Otherwise it makes the candidate (below); checks it out clean, a detached worktree
         <main worktree>-frozen-SLUG made anew on each freeze; serves the prototype from there with
         the target's prototype command (below); moves spec/SLUG to the candidate (a fast-forward of
-        the shaper's checkout); points the session's Spec Chat row at the served prototype
-        (`review-host register ... --prototype <address>`: the row keeps its review and its spools);
-        and prints:
+        the shaper's checkout); points the session's Spec Chat row at the served prototype and the
+        checkout it runs from (`review-host register ... --prototype <address> --prototype-root
+        <the frozen checkout>`: the row keeps its review and its spools); and prints:
             candidate: <commit>
             review: <the spec page's review link>
             screen: <each prototype mockup page's review link; the page frames the screen>
         The row's checkout is then at the candidate, so each page of the row names it in its
-        answer's X-Spec-Chat-Commit header, and Accept spec names it as each prototype mockup's
-        version (Spec Chat's hand-off, with no round video). An earlier freeze's served
+        answer's X-Spec-Chat-Commit header; each prototype mockup page's top line names the
+        frozen checkout's head, the candidate, as Prototype at <its 7-character id> (Spec Chat's
+        mockups #prototype-commit), whatever spec/SLUG moves to after; Accept spec names it as
+        each prototype mockup's version (Spec Chat's hand-off, with no round video) and waits on
+        that checkout holding no uncommitted change. An earlier freeze's served
         prototype is stopped first. A prototype that does not answer is stopped, its checkout
         removed, and freeze exits 1 with spec/SLUG unmoved.
 
@@ -58,10 +62,12 @@ restart Run from any checkout of the target. Stops the live prototype restart st
         kept, a value the owner saved, ends with it, and the screen answers from the target's
         fixtures again (prototyping #safety-fixtures, #safety-target); a first restart starts it.
         It keeps its address while the port is free, else takes another; while no candidate
-        stands it points the session's Spec Chat row at it (`review-host register ... --prototype
-        <address>`). Prints `prototype: <address> from <checkout>`. The kit only stops and starts
-        the target's command; the prototyper writes the prototype and asks for a restart
-        (prototyping #who, #boundary-target).
+        stands it points the session's Spec Chat row at it and the checkout it runs from
+        (`review-host register ... --prototype <address> --prototype-root <the prototyper's
+        checkout>`), so the screen's page names that checkout's commit, and Accept spec waits on
+        it holding no uncommitted change. Prints `prototype: <address> from <checkout>`. The kit
+        only stops and starts the target's command; the prototyper writes the prototype and asks
+        for a restart (prototyping #who, #boundary-target).
 
 stop    Stops the prototypes the kit serves for the session, freeze's and restart's, if they run.
 
@@ -75,8 +81,8 @@ state   Run from any checkout of the target. Prints the session's state (prototy
             withdrawn: <commit>
             note: <page>: <id> on #<anchor>: <its text>   one line per such note
         A note sent while frozen: an owner's note event (a `comment`, `reply` or `edit` in the
-        owner's side of the spool, Spec Chat's event schema) that a hand-off covers (not a draft,
-        Spec Chat's draft_ids), whose file was not in that spool when the candidate's freeze
+        owner's side of the spool, Spec Chat's event schema; the page sends each as written, with
+        its own hand-off), whose file was not in that spool when the candidate's freeze
         read it (freeze records each spool's note files before its settled check). Files are
         immutable and never removed, so the rule needs no clock: a browser's skewed time in a
         file name changes nothing. Its candidate is then withdrawn; the next freeze makes a new
@@ -312,10 +318,14 @@ class Session:
         tmp.replace(self.path)
 
 
-def register(slug: str, owner: str, spec: Path, prototype: str | None) -> str:
-    """`review-host register` of the session's row; the spec page's review link it prints."""
+def register(
+    slug: str, owner: str, spec: Path, prototype: str | None, root: Path | None = None
+) -> str:
+    """`review-host register` of the session's row, with --prototype-root ROOT when the prototype
+    runs from that checkout; the spec page's review link it prints."""
     cmd = [str(REVIEW_HOST), "register", "--slug", slug, "--owner", owner, str(spec)]
-    done = run([*cmd, *(["--prototype", prototype] if prototype else [])])
+    cmd += ["--prototype", prototype] if prototype else []
+    done = run([*cmd, *(["--prototype-root", str(root)] if root else [])])
     out = done.stdout + done.stderr
     if done.returncode != 0:
         msg = f"review-host register failed: {out.strip()}"
@@ -448,7 +458,6 @@ class Note:
     id: str
     anchor: str
     text: str
-    sent: bool  # a hand-off covers it (not in Spec Chat's draft_ids)
 
 
 def owner_notes(spec: Path) -> list[Note]:
@@ -456,9 +465,7 @@ def owner_notes(spec: Path) -> list[Note]:
     spool = spool_reader()
     notes: list[Note] = []
     for page in [spec, *mockups(spool, spec)]:
-        events = spool.read_events(str(page) + ".review")
-        drafts = spool.draft_ids(events)
-        for e in events:
+        for e in spool.read_events(str(page) + ".review"):
             body = e["body"]
             if e["actor"] == AGENT_SIDE or body.get("event") not in NOTE_EVENTS:
                 continue
@@ -469,7 +476,6 @@ def owner_notes(spec: Path) -> list[Note]:
                     id=str(body.get("id")),
                     anchor=str(body.get("anchorId") or ""),
                     text=" ".join(str(body.get("text") or "").split()),
-                    sent=body.get("id") not in drafts,
                 )
             )
     return sorted(notes, key=lambda n: (n.page, n.file))
@@ -484,8 +490,8 @@ def note_files(spec: Path) -> dict[str, list[str]]:
 
 
 def sent_while_frozen(spec: Path, seen: dict[str, list[str]]) -> list[Note]:
-    """The notes sent while frozen (module docstring, state): sent, and no file NOTE_FILES saw."""
-    return [n for n in owner_notes(spec) if n.sent and n.file not in seen.get(n.page, [])]
+    """The notes sent while frozen (module docstring, state): no file NOTE_FILES saw."""
+    return [n for n in owner_notes(spec) if n.file not in seen.get(n.page, [])]
 
 
 def dirty(checkout: Path) -> list[str]:
@@ -870,7 +876,7 @@ def freeze(args: argparse.Namespace) -> list[str]:
         except FailedError:
             stop_frozen(shaper, session, remove=True)
             raise
-        link = register(args.slug, record["owner"], spec, address)
+        link = register(args.slug, record["owner"], spec, address, clean)
     folder = link.rsplit("/", 1)[0]
     screens = [
         f"screen: {folder}/{page.relative_to(spec.parent).as_posix()}"
@@ -928,7 +934,8 @@ def restart(args: argparse.Namespace) -> list[str]:
         session.save()
         has_row = record.get("kind") not in DISPOSABLE  # a disposable session has no review row
         if address != before and not record.get("frozen") and has_row:
-            register(args.slug, record["owner"], Path(record["shaper"]) / record["spec"], address)
+            spec = Path(record["shaper"]) / record["spec"]
+            register(args.slug, record["owner"], spec, address, checkout)
     return [f"prototype: {address} from {checkout}"]
 
 
