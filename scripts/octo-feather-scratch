@@ -90,7 +90,9 @@ removes one there (the stated limit).
       it held, each entry dropped with its size, and what it keeps (its size, at most SHOWN, 10,
       of its entries by name). A root at or under the bound is kept whole; one a process still
       uses (or a blind scan, or a mount under it) is kept whole, named with why; an entry not
-      removed is named with why. Whatever the trim did, the root stays parked and the exit is 0:
+      removed is named with why. Each entry's drop is first its line in the scratch log (Removal
+      log; its rule park --trim of the root); one whose line cannot be written is not dropped,
+      nor any after it, named. Whatever the trim did, the root stays parked and the exit is 0:
       a trim that fails is still a park.
       Every sweep (the sweep command's, and the one each run and agent spawn starts with)
       removes a parked root whose SESSION an archived lane's hand-off log of the sweep's own
@@ -105,7 +107,8 @@ removes one there (the stated limit).
       named. Each root removed is named with its lane. Nothing else proves a lane closed: not a
       working directory gone, nor an age. Another Herdr session's parked root is left to that
       session (or PARKED_MAX); a hand-off log unread removes none on this ground, named; a
-      blind sweep leaves it (Blind).
+      blind sweep leaves it (Blind). Its line in the scratch log names the closed-lane rule and
+      the lane.
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr, once no process uses it
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
@@ -911,8 +914,9 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # no
                 if r.checkout is not None
                 else f"parked {age(r.start)} ago, never resumed (bound {PARKED_MAX // 86400} days)"
                 if expired
-                else f"parked, its lane {lane} closed: session {r.session} in its archived"
-                " hand-off log, in no open lane's or the director's"
+                else f"closed lane {lane} (the closed-lane rule, --help park): parked, session"
+                f" {r.session} in lane {lane}'s archived hand-off log, in no open lane's or the"
+                " director's, no teardown of it to come"
                 if lane
                 else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
             )
@@ -2652,16 +2656,26 @@ def bounded(d: Path) -> str:
     entries = [e for e in d.iterdir() if not e.name.startswith(MARKER)]
     sized = sorted(((entry_size(e), e) for e in entries), key=lambda x: (-x[0], x[1].name))
     left, dropped, failed = held, list[str](), list[str]()
+    r = marker(d)
+    rule = f"park --trim of parked root {d} (session {r.session if r else '?'}): its largest"
+    rule += f" entries dropped to {bound}"
     for n, e in sized:
         if left <= PARK_BOUND:
             break
         try:
             if e.is_dir() and not e.is_symlink():
-                remove(e)
+                why = remove(e, n, rule)  # its line in the scratch log first
+            elif why := removal_logged(e, n, rule):
+                why = f"left: {why}"
             else:
                 e.unlink()
         except OSError as err:
             failed.append(f"{e.name} ({err.strerror or err})")
+            continue
+        if why:
+            failed.append(f"{e.name} ({why.removeprefix('left: ')})")
+            if "scratch log" in why:
+                break  # unlogged: nothing more is dropped
             continue
         dropped.append(f"{e.name} ({readable(n)})")
         left -= n

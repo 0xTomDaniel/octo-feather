@@ -258,8 +258,10 @@ def swept_on_run(s: Scratch) -> None:
     logged = removals(s)
     for session in SWEPT:
         lane = ROOTS[session][1]
-        got = [x for x in logged if f" (closed lane {lane}" in x or f"closed lane {lane}:" in x]
-        assert got, f"want {session}'s removal logged with the closed-lane rule, lane {lane}: {logged}"
+        got = [x for x in logged if f"; closed lane {lane} (the closed-lane rule" in x]
+        assert got, (
+            f"want {session}'s removal logged with the closed-lane rule, lane {lane}: {logged}"
+        )
 
 
 def swept_blind(s: Scratch) -> None:
