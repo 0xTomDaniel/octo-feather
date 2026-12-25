@@ -56,11 +56,13 @@ Whether that pane is live is herdr-say's.
 
 report reads a worker's report on stdin, for its `herdr-say --parent` (comms spec #notify-done):
 for a worker role (OCTO_FEATHER_ROLE implementer, code-reviewer, corrector or general-worker)
-whose spawn line `parent` finds, it appends the report (a `## AT NAME (ROLE)` heading, UTC, then
-the report whole) to its result file beside that log, `<log stem>.results/<session>.md`
-(lanes/<lane>.results/ or director.results/), and prints the one-line notice herdr-say sends
-instead: the file and the report's first line. Prints nothing (herdr-say sends the report whole)
-for any other role or with no such line; a write that fails is named on stderr, exit 1.
+whose spawn line `parent` finds, it appends the report (a `## AT NAME (ROLE)` heading, UTC, the
+line `<!-- octo-feather report form: F -->` naming the review report's form it is kept under, the
+last of lane_review.REPORT_FORMS, then the report whole) to its result file beside that log,
+`<log stem>.results/<session>.md` (lanes/<lane>.results/ or director.results/), and prints the
+one-line notice herdr-say sends instead: the file and the report's first line. Prints nothing
+(herdr-say sends the report whole) for any other role or with no such line; a write that fails is
+named on stderr, exit 1.
 
 results lists the caller's outstanding workers, read-only: each spawn or worker-spawn line in the
 log HERDR_PANE_ID owns (as spawn --caller finds it) whose session no later attempt line names, the
@@ -110,7 +112,7 @@ from pathlib import Path
 from typing import cast
 
 import tomllib
-from handoff_log import encode, lane_log, read_log
+from handoff_log import encode, entry, lane_log, read_log, results_dir
 
 SPAWN_KINDS = ("spawn", "worker-spawn")
 DIRECTOR_LOG = "director.handoffs.jsonl"
@@ -225,9 +227,12 @@ def parked_parent(line: dict[str, object]) -> str:
     return resolve(session, role, str(line.get("parent") or ""), held_in)
 
 
-def results_dir(log: Path) -> Path:
-    """The result files' dir beside hand-off LOG: `<its stem>.results`."""
-    return log.with_name(log.name.removesuffix(".handoffs.jsonl") + ".results")
+def current_form() -> str:
+    """The review report's form now: the last of lane_review.REPORT_FORMS (issue-lifecycle
+    #lanes-review-record)."""
+    from lane_review import REPORT_FORMS  # noqa: PLC0415 (only a report reads it)
+
+    return list(REPORT_FORMS)[-1]
 
 
 def report(_: argparse.Namespace) -> int:
@@ -243,7 +248,7 @@ def report(_: argparse.Namespace) -> int:
     try:
         path.parent.mkdir(exist_ok=True)
         with path.open("a", encoding="utf-8") as f:
-            f.write(f"## {now()} {name} ({role})\n\n{text.rstrip()}\n\n")
+            f.write(entry(f"## {now()} {name} ({role})", current_form(), text))
     except OSError as e:
         sys.stderr.write(f"octo-feather-handoff: result file {path} not written ({e})\n")
         return 1

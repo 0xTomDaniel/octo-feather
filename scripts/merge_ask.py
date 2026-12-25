@@ -3346,7 +3346,7 @@ def decision_lines(text: str) -> tuple[list[str], list[str], list[str]]:
 # lane, ending at its Head (#1218 design, term 1).
 ROUNDS = "### Rounds"
 ROUND_LINE = re.compile(
-    r"^- Round \d+: (\S+)\.\.([0-9a-f]{7,40}), (full|delta|legacy)(?: \([^()]*\))?, "
+    r"^- Round \d+: (\S+)\.\.([0-9a-f]{7,40}), (full|delta|legacy)(?: \(([^()]*)\))?, "
     r"verdict (clear|blocking)$"
 )
 ROUND_CHECK = re.compile(r"^  - (Checks?: .*)$")
@@ -3355,6 +3355,8 @@ ROUND_CHECK = re.compile(r"^  - (Checks?: .*)$")
 # parts them, as no class holds `|` (a Finding line's field separator).
 ROUND_ROBUST = re.compile(r"^  - Robustness blocks: (.+)$")
 Kind = Literal["full", "delta", "legacy"]
+# A round's label: its report kept under an earlier form of the report (#lanes-review-record).
+EARLIER = "earlier form"
 
 
 @dataclass(frozen=True)
@@ -3362,7 +3364,8 @@ class Round:
     """One posted review round: START..END the range its reviewer diffed (START '' for a legacy
     round, the whole lane), KIND full (START on the base), delta (START the previous round's END)
     or legacy, its VERDICT, its CHECKS (normalized check lines, `Checks: none` alone) and the
-    ROBUST classes its blocking report's robustness blocks name."""
+    ROBUST classes its blocking report's robustness blocks name; EARLIER when its report was kept
+    under an earlier form of the report (issue-lifecycle #lanes-review-record)."""
 
     start: str
     end: str
@@ -3370,10 +3373,12 @@ class Round:
     verdict: str
     checks: tuple[str, ...]
     robust: tuple[str, ...] = ()
+    earlier: bool = False
 
     def line(self, n: int) -> list[str]:
         """Its lines in the comment, as round N."""
         kind = "legacy (posted before rounds)" if self.kind == "legacy" else self.kind
+        kind += f" ({EARLIER})" if self.earlier else ""
         head = f"- Round {n}: {self.start or 'lane'}..{self.end}, {kind}, verdict {self.verdict}"
         robust = [f"  - Robustness blocks: {' | '.join(self.robust)}"] if self.robust else []
         return [head, *(f"  - {c}" for c in self.checks), *robust]
@@ -3404,7 +3409,8 @@ def posted_rounds(body: str) -> tuple[list[Round], list[str]]:
         if m := ROUND_LINE.match(ln):
             start = "" if m.group(3) == "legacy" else m.group(1).lower()
             kind = cast("Kind", m.group(3))
-            rounds.append(Round(start, m.group(2).lower(), kind, m.group(4), ()))
+            earlier = m.group(4) == EARLIER
+            rounds.append(Round(start, m.group(2).lower(), kind, m.group(5), (), (), earlier))
         elif (c := ROUND_CHECK.match(ln)) and rounds:
             r = rounds[-1]
             rounds[-1] = dataclasses.replace(r, checks=(*r.checks, c.group(1)))

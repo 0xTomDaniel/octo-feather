@@ -4,11 +4,13 @@ Criteria:
 
 - [issue-lifecycle#acceptance-verdict-check-replaced](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-verdict-check-replaced)
 - [issue-lifecycle#acceptance-verdict-proxy-standing](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-verdict-proxy-standing)
+- [issue-lifecycle#acceptance-verdict-earlier-form](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-verdict-earlier-form)
 
 Drive criterion: `issue-lifecycle#acceptance-verdict-check-replaced`
 Drive criterion: `issue-lifecycle#acceptance-verdict-proxy-standing`
+Drive criterion: `issue-lifecycle#acceptance-verdict-earlier-form`
 
-Owners: the rule, [issue-lifecycle#lanes-review-record](../../../../docs/specs/issue-lifecycle.spec.html#lanes-review-record); the Check line's form, the code-review skill (Verdict step, Report fields); what verdict refuses and writes, and what merge-ask reads, `octo-feather-lane --help` (verdict, Review rounds; merge-ask).
+Owners: the rule, [issue-lifecycle#lanes-review-record](../../../../docs/specs/issue-lifecycle.spec.html#lanes-review-record); the Check line's form, the code-review skill (Verdict step, Report fields); what verdict refuses and writes, and what merge-ask reads, `octo-feather-lane --help` (verdict, Review rounds, Earlier forms; merge-ask); how a result file keeps a report and its form, `octo-feather-handoff --help` (report).
 
 ## Sub-features
 
@@ -19,10 +21,13 @@ Each case's expected output is what `octo-feather-lane --help` (verdict, merge-a
 - **clear round classing it again**: `verdict-round-2`, the report in `report-round-2` (clear, `Check: app.py: ... | class: exact`): the comment's header holds the check once, exact; its rounds keep each line as written.
 - **merge-ask reads the record**: `merge-ask`, the posted comment in the PR snapshot (`obs.comment`): passes, `Review check classes` the exact line alone.
 - **a comment posted before the rule**: `merge-ask-posted-before`, the same comment with both lines in its header, as the verdict before #1898 wrote it (`obs.comment`): the same.
+- **a report of the earlier form**: lane gh10's second PR (`pr-create-earlier`); `verdict-earlier-form`, the result file `state/octo-feather/lanes/gh10.results/S-review-1.md` passed whole, kept as the kit before #1900 kept a report (no form recorded): blocking, `Checks: none`, no `Finding:` line; verdict's stderr names the earlier form and the comment (`obs.comment`) holds round 1 as `full (earlier form)`.
+- **the fix's review after it**: `verdict-earlier-fix`, the report in `report-fix` (clear, a delta from round 1's head): the comment holds both rounds.
+- **the same text of the current form**: `reviewer-spawn` and `reviewer-report` keep the same blocking text through `octo-feather-handoff spawn --caller w9:p1` and `report` (as the reviewer's session S-review-2); `verdict-current-form`, its result file passed: refused for its missing `Finding: block` line, the comment unchanged.
 
 ## How to get to it (user POV)
 
-- A supervisor posts each code review report with `octo-feather-lane verdict PR HEAD REPORT` from its lane worktree, then runs `octo-feather-lane merge-ask PR` (agents/supervisor.md).
+- A supervisor posts each code review report with `octo-feather-lane verdict PR HEAD REPORT` from its lane worktree, then runs `octo-feather-lane merge-ask PR` (agents/supervisor.md); REPORT is its reviewer's result file, or the report cut from it.
 
 ## Driving it with verify-octo-feather
 
@@ -31,7 +36,7 @@ Preconditions: `verify-octo-feather launch` printed `ready`; `verify-octo-feathe
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive review-record`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/review-record/`.
 
 - **Scratch target.** `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/review-record/repo`: `main` (app.py, a justfile whose `check` is its own gate) and lane branch `gh9` two commits on, both pushed to a bare `origin.git` beside it; `report-round-1` ranges main..the first, the round 2 reports the first..the second. The full gate pass on the lane head is recorded with `octo-feather-gate record` before the merge-ask cases.
-- **GitHub.** Verdict cases: the kit's offline fake gh (`tests/fixtures/tracker-gh`, first on PATH, its store `scratch/review-record/gh.json`, repo `o/r`): `pr-create` opens the draft PR, verdict posts and edits its comment there (`obs.comments`). Merge-ask cases: the kit's offline read-only gh (`.agents/skills/github-pr/scripts/gh`, first on PATH), its snapshot `scratch/review-record/snap` holding the PR with that comment. State: `scratch/review-record/state`.
+- **GitHub.** Verdict cases: the kit's offline fake gh (`tests/fixtures/tracker-gh`, first on PATH, its store `scratch/review-record/gh.json`, repo `o/r`): `pr-create` opens the draft PR, verdict posts and edits its comment there (`obs.comments`). Merge-ask cases: the kit's offline read-only gh (`.agents/skills/github-pr/scripts/gh`, first on PATH), its snapshot `scratch/review-record/snap` holding the PR with that comment. State: `scratch/review-record/state`, lane gh10's record naming `w9:p1` (the earlier-form cases' HERDR_PANE_ID) its supervisor.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged; the scratch target, origin, fake store, snapshot and state go with cleanup.
 
 ## Gotchas
