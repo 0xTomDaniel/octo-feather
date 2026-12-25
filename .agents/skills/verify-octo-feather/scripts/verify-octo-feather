@@ -4767,8 +4767,8 @@ def drive_review_record(f: Feature) -> None:
     posts round 1 classing a check proxy at app.py:1, refuses a clear round 2 that leaves it standing, then posts a clear
     round 2 classing that rule in app.py exact, the header holding it once; `octo-feather-lane merge-ask`, the PR read
     through the kit's offline read-only gh (github-pr/scripts/gh, a scratch snapshot holding that comment), passes listing
-    the exact line alone, and the same for the comment as the verdict before #1898 wrote it, both lines in its header.
-    Cases: features/review-record.md."""
+    the exact line alone, and the same for the comment as the verdict before #1898 wrote it, both lines in its header;
+    then earlier_form's cases. Cases: features/review-record.md."""
     sc = RUN_DIR / "scratch" / "review-record"
     r, origin, store, snap = sc / "repo", sc / "origin.git", sc / "gh.json", sc / "snap"
     shutil.rmtree(sc, ignore_errors=True)
@@ -4863,8 +4863,73 @@ def drive_review_record(f: Feature) -> None:
         f.run(name, "octo-feather-lane", "merge-ask", pr, "--base", "main")
         f.check(name, lambda c: c.code == 0 and c.out.startswith("## Merge ask\n") and f"{classes}- {RECORD_EXACT}\n\n" in c.out
                 and RECORD_PROXY not in c.out.split(classes, 1)[1].split("\nReview rounds", 1)[0])
+    earlier_form(f, sc, git, ident, b)
     f.env, f.pre = {}, []
     say(f"review-record evidence: {f.d}")
+
+
+def earlier_form(f: Feature, sc: Path, git: Callable[..., str], ident: dict[str, str], b: str) -> None:
+    """review-record's earlier-form cases (issue-lifecycle #lanes-review-record; #1900): lane gh10, two commits on main
+    B, its supervisor's pane w9:p1 in lane record gh10, a second PR in the offline gh's store. Round 1's blocking report
+    with no `Finding:` line, kept in its result file as the kit before #1900 kept one (no form recorded), posts as a round
+    of the earlier form; the fix's review posts after it; the same text reported through `octo-feather-handoff report`,
+    kept under the current form, is refused."""
+    r, store, lanes = sc / "repo", sc / "gh.json", sc / "state" / "octo-feather" / "lanes"
+    git("checkout", "-q", "-b", "gh10", b)
+    heads: list[str] = []
+    for line in ("ten", "eleven"):
+        with (r / "app.py").open("a") as out:
+            out.write(f"{line}\n")
+        git("commit", "-q", "-am", f"feat: {line}")
+        heads.append(git("rev-parse", "HEAD"))
+    git("push", "-q", "-u", "origin", "gh10")
+    git("fetch", "-q", "origin")
+    k1, k2 = heads
+    blocking = f"Verdict: blocking\nChecks: none\nOwners: none\nRange: {b}..{k1}\n"
+    (lanes / "gh10.results").mkdir(parents=True)
+    (lanes / "gh10.toml").write_text('issue = "10"\nsupervisor = "w9:p1"\n')
+    before = lanes / "gh10.results" / "S-review-1.md"   # as the kit before #1900 kept a report
+    before.write_text(f"## 2026-12-24T09:00:00Z code-reviewer-10 (code-reviewer)\n\n{blocking}\n")
+    (sc / "report-fix").write_text(f"Verdict: clear\nChecks: none\nOwners: none\nRange: {k1}..{k2}\n")
+    (sc / "report-blocking").write_text(blocking)
+    (sc / "spawn").write_text(f"name=code-reviewer-10 role=code-reviewer tab=w9:2 pane=w9:p2 cwd={r} contract=c "
+                              "provider_session_id=S-review-2\n")
+    (sc / "body10").write_text("Closes #10\n")
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "FAKE_GH_STORE": str(store), "GH_REPO": "o/r",
+             "HERDR_PANE_ID": "w9:p1", "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{os.environ.get('PATH', '')}"}
+    f.pre = ["env", "-C", str(r)]
+    f.run("pr-create-earlier", "gh", "pr", "create", "--draft", "--base", "main", "--head", "gh10", "--title", "gh10",
+          "--body-file", str(sc / "body10"))
+    f.check("pr-create-earlier", lambda c: c.code == 0 and c.out.endswith("\n"))
+    pr = (f.d / "pr-create-earlier.stdout").read_text().strip().rsplit("/", 1)[-1]
+
+    def stored(name: str) -> None:
+        db = json.loads(store.read_text())
+        f.obs(name, "comment", next(c["body"] for p in db["prs"] if str(p["number"]) == pr for c in p["comments"]))
+
+    one = f"- Round 1: {b}..{k1}, full (earlier form), verdict blocking\n  - Checks: none\n"
+    two = f"- Round 2: {k1}..{k2}, delta, verdict clear\n  - Checks: none\n"
+    f.run("verdict-earlier-form", "octo-feather-lane", "verdict", pr, k1, str(before))
+    stored("verdict-earlier-form")
+    f.check("verdict-earlier-form", lambda c: c.code == 0 and "an earlier form" in c.err
+            and f"\nVerdict: blocking\nChecks: none\n\n### Rounds\n\n{one}\n### Findings\n" in c.o["comment"])
+    f.run("verdict-earlier-fix", "octo-feather-lane", "verdict", pr, k2, str(sc / "report-fix"))
+    stored("verdict-earlier-fix")
+    f.check("verdict-earlier-fix", lambda c: c.code == 0
+            and f"\nVerdict: clear\nChecks: none\n\n### Rounds\n\n{one}{two}\n### Findings\n" in c.o["comment"])
+    f.run("reviewer-spawn", "sh", "-c", 'octo-feather-handoff spawn --caller w9:p1 < "$1"', "sh", str(sc / "spawn"))
+    f.check("reviewer-spawn", lambda c: c.code == 0)
+    f.env |= {"OCTO_FEATHER_ROLE": "code-reviewer", "OCTO_FEATHER_SESSION_ID": "S-review-2"}
+    f.run("reviewer-report", "sh", "-c", 'octo-feather-handoff report < "$1"', "sh", str(sc / "report-blocking"))
+    kept = lanes / "gh10.results" / "S-review-2.md"
+    f.check("reviewer-report", lambda c: c.code == 0 and f"read {kept}." in c.out)
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_SESSION_ID"):
+        f.env.pop(k)
+    f.run("verdict-current-form", "octo-feather-lane", "verdict", pr, k1, str(kept))
+    stored("verdict-current-form")
+    f.check("verdict-current-form", lambda c: c.code == 1
+            and "report says `Verdict: blocking` with no `Finding: block` line" in c.err
+            and c.o["comment"] == (f.d / "verdict-earlier-fix.obs.comment").read_text())
 
 
 # The review-escape drive's robustness block (issue-lifecycle #lanes-review-findings; #1591): `{state}` as each case asks.
