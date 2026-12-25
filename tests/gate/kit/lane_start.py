@@ -278,6 +278,16 @@ pace line, the week shown as one bar:
            the time's mark, then the end of the use, then the line's mark (HEAD_START). Then 95%
            used, over 1 less the reserve: refused, the reset the wait (BEYOND).
   refused_off_ended  carries #acceptance-lane-start-usage-off-no-time (MALFORMED), as built.
+
+Seam (ticket #1903, recorded on it before any test): issue-lifecycle
+#acceptance-lane-start-settings-head-start, `octo-feather-lane start`, the #1690 seams' stand-ins:
+
+  settings_head_start  a box file usage_head_start 0.2: the start says the change (0.1 -> 0.2,
+           logged) and starts, its usage line the line drawn from it (HEAD_SET), the head start
+           from the box file. Then head starts 1.0 and "0.2" (no share), 0.95 (with the reserve
+           0.1, under 1 no more) and 0.5 beside a reserve 0.5: each refused in one line naming both
+           values, each source and the fix, nothing logged. Then 0.2 again: the start (refused as
+           existing) says no change; the director log holds one setting line, usage_head_start.
 """
 
 from __future__ import annotations
@@ -340,7 +350,8 @@ BAR_CLEAR = "=========......|.^" + "." * 32
 WEEK = "reset 2026-12-03T03:00:00Z"
 CLEAR = (
     f"usage: 7d [{BAR_CLEAR}] {LEGEND} 19% used, 30.6% of the week elapsed, pace line 34.4%"
-    " (head start 10%, reserve 10%, usage_reserve from {source}), 15.4 points of room under it,"
+    " (head start 10%, reserve 10%, usage_head_start from {source}, usage_reserve from {source}),"
+    " 15.4 points of room under it,"
     f" {WEEK}, read at 2026-11-28T06:19:36Z ({{host}})"
 )
 NOT_READ = "usage: not read ({why}); no reading this week: the brake did not stop this start"
@@ -348,6 +359,7 @@ NOT_READ = "usage: not read ({why}); no reading this week: the brake did not sto
 # points over it; the line reaches 19% at (0.19 - 0.1) / 0.2 = 0.45 of the week, 75.6 h after
 # 2026-11-26T03:00Z. The bar: the line's mark in cell 8, among the 9 filled.
 RESERVE_HIGH = "usage_reserve = 0.7\n"
+HEAD_UNSET = "usage_head_start from kit default (#lanes-start; none in {budget})"  # the spec's 0.1
 BAR_OVER = "========^......|" + "." * 34
 OVER = (
     "the pace line reaches the use at {reach}; no lane started, nothing made: wait until then, or"
@@ -355,7 +367,8 @@ OVER = (
 )
 FIGURES = (
     f"7d [{BAR_OVER}] {LEGEND} 19% used, 30.6% of the week elapsed, pace line 16.1% (head start"
-    f" 10%, reserve 70%, usage_reserve from kit default {{budget}}), 2.9 points over it, {WEEK},"
+    f" 10%, reserve 70%, {HEAD_UNSET}, usage_reserve from kit default {{budget}}), 2.9 points over"
+    f" it, {WEEK},"
     " read at 2026-11-28T06:19:36Z ({host})"
 )
 USAGE = "refused (usage): " + FIGURES + "; " + OVER.replace("{reach}", "2026-11-29T06:36:00Z")
@@ -369,7 +382,8 @@ THEN = (
 )
 CARRIED_FIGURES = (
     f"{THEN}: 7d [{BAR_OVER}] {LEGEND} 19.4% used, 31.1% of the week elapsed, pace line 16.2%"
-    " (head start 10%, reserve 70%, usage_reserve from kit default {budget}), 3.1 points over it,"
+    f" (head start 10%, reserve 70%, {HEAD_UNSET}, usage_reserve from kit default {{budget}}), 3.1"
+    " points over it,"
     f" {WEEK}"
 )
 CARRIED = (
@@ -1408,7 +1422,8 @@ def usage_off_forms(s: Scratch, checkout: Path, cmd: list[str]) -> None:
         s, checkout, cmd, "2026-12-10 03:00 UTC", {"OCTO_FEATHER_NOW": NOW}, limit=unread
     )
     want = (
-        f"pace line 34.9% (head start 10%, reserve 10%, usage_reserve from {unread}), 15.5 points"
+        f"pace line 34.9% (head start 10%, reserve 10%, usage_head_start from {unread},"
+        f" usage_reserve from {unread}), 15.5 points"
     )
     assert f"{want} of room under it, {WEEK}: the brake did not stop" in usage, usage
     assert f"; {kit_budget(s)} unreadable (" in usage, usage
@@ -1438,8 +1453,9 @@ def past_brake(  # noqa: PLR0913 (the start, the key's value, its env and the li
 # mark and the time's both in cell 15, set side by side in their order (time 30.6% first).
 SETTINGS_USAGE = (
     "usage: 7d [=========......|^" + "." * 33 + f"] {LEGEND} 19% used, 30.6% of the week elapsed,"
-    " pace line 31.4% (head start 10%, reserve 20%, usage_reserve from {source}), 12.4 points of"
-    f" room under it, {WEEK}, read at 2026-11-28T06:19:36Z ({{host}})"
+    " pace line 31.4% (head start 10%, reserve 20%, usage_head_start from {head}, usage_reserve"
+    f" from {{source}}), 12.4 points of room under it, {WEEK}, read at 2026-11-28T06:19:36Z"
+    " ({host})"
 )
 
 
@@ -1497,7 +1513,7 @@ def settings_file(s: Scratch) -> None:
         f"setting changed: lane_limit 10 -> 12 ({mine}), logged in {log}",
     ], out
     assert out[2] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from {mine})", out
-    usage = SETTINGS_USAGE.format(host="{host}", source=mine)
+    usage = SETTINGS_USAGE.format(host="{host}", head=unset(s), source=mine)
     assert out[3] == usage, out
     assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[4]), out
     show(f"the room line 0 of 12, the usage line's pace line 31.4% (reserve 20%), each from {mine}")
@@ -1587,9 +1603,9 @@ def settings_bad(s: Scratch) -> None:
         (
             "usage_reserve = 0.9\n",
             (
-                f"refused (settings): usage_reserve 0.9 from box file {f} with the head start 0.1"
-                " leaves no pace line, the two together under 1; nothing made: set it under 0.9 in"
-                f" {f}, {keys}"
+                f"refused (settings): usage_head_start 0.1 from {unset(s)} and usage_reserve 0.9"
+                f" from box file {f} leave no pace line, the two together under 1; nothing made:"
+                f" set usage_head_start under 0.1 or usage_reserve under 0.9 in {f}, {keys}"
             ),
         ),
         ('usage_brake_off_until = "Sunday"\n', f"{f}: usage_brake_off_until 'Sunday' is no time"),
@@ -1597,8 +1613,8 @@ def settings_bad(s: Scratch) -> None:
             "lane_limt = 12\n",
             (
                 f"refused (settings): {f}: unknown setting 'lane_limt'; nothing made: remove it or"
-                " correct its name (usage_reserve, lane_limit, usage_brake_off_until,"
-                f" compaction_points), {keys}"
+                " correct its name (usage_reserve, usage_head_start, lane_limit,"
+                f" usage_brake_off_until, compaction_points), {keys}"
             ),
         ),
         ("lane_limit = \n", f"refused (settings): {f} is no TOML settings file (TOMLDecodeError: "),
@@ -1621,6 +1637,72 @@ def settings_bad(s: Scratch) -> None:
     show("each: nothing made, no supervisor, no ticket read, the route asked nothing, none logged")
 
 
+# The box's head start 0.2 against the recording's reading (CLEAR's): the line 0.2 + 0.7 x 0.306 =
+# 41.4%, 22.4 points over the 19% used; the bar's 9 cells filled, the time's mark in cell 15, the
+# line's in 20 (0.414 x 50 = 20.7).
+HEAD_SET = (
+    f"usage: 7d [=========......|....^{'.' * 29}] {LEGEND} 19% used, 30.6% of the week elapsed,"
+    " pace line 41.4% (head start 20%, reserve 10%, usage_head_start from {mine}, usage_reserve"
+    f" from {{unset}}), 22.4 points of room under it, {WEEK}, read at 2026-11-28T06:19:36Z"
+    " ({host})"
+)
+
+
+def settings_head_start(s: Scratch) -> None:
+    d, checkout = taped_world(s, reads=2)
+    f = box(s)
+    f.parent.mkdir(parents=True)
+    f.write_text("usage_head_start = 0.2\n")
+    log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
+    mine, kit_ = f"box file {f}", unset(s)
+    out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE))
+    assert out[:3] == [
+        f"setting changed: usage_head_start 0.1 -> 0.2 ({mine}), logged in {log}",
+        room_line(s, 0),
+        HEAD_SET.format(host="{host}", mine=mine, unset=kit_),
+    ], out
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[3]), out
+    show(f"supervisor gh{TAPE_ISSUE} at {supervised(d, f'gh{TAPE_ISSUE}')}")
+
+    template = s.root / "kit-install" / "box.template.toml"
+    keys = f"then rerun (the settings, their defaults and meanings: {template})"
+    share = "is no share (a number from 0 to below 1); nothing made: set it as usage_head_start ="
+    no_line = "leave no pace line, the two together under 1; nothing made: set usage_head_start"
+    cases = (
+        ("usage_head_start = 1.0\n", f"{f}: usage_head_start '1.0' {share} 0.1, or remove it"),
+        ('usage_head_start = "0.2"\n', f"{f}: usage_head_start '0.2' {share} 0.1, or remove it"),
+        (
+            "usage_head_start = 0.95\n",
+            (
+                f"refused (settings): usage_head_start 0.95 from {mine} and usage_reserve 0.1 from"
+                f" {kit_} {no_line} under 0.9 or usage_reserve under 0.05 in {f}, {keys}"
+            ),
+        ),
+        (
+            "usage_head_start = 0.5\nusage_reserve = 0.5\n",
+            (
+                f"refused (settings): usage_head_start 0.5 from {mine} and usage_reserve 0.5 from"
+                f" {mine} {no_line} under 0.5 or usage_reserve under 0.5 in {f}, {keys}"
+            ),
+        ),
+    )
+    for text, want in cases:
+        f.write_text(text)
+        r = s.run(lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR, want=1)
+        assert want in r.err, r.err
+        assert "\n" not in r.err.strip(), r.err
+        assert r.out == "", r.out
+        show(f"box file {text.strip()!r}: exit 1, {r.err.strip()}")
+
+    f.write_text("usage_head_start = 0.2\n")
+    again = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE), want=1)
+    assert not [x for x in again if x.startswith("setting changed")], again
+    got = settings_lines(s)
+    want_ = {"kind": "setting", "key": "usage_head_start", "value": 0.2, "previous": 0.1}
+    assert got == [want_ | {"file": str(f)}], got
+    show(f"the director log holds one setting line: {got}")
+
+
 # Early in the week (issue-lifecycle #acceptance-lane-start-head-start): the recording's answer with
 # its 7d reset 1796391096 (2026-12-04T13:31:36Z), 151.2 h after its Date, so 16.8 h of 168, 10% of
 # the week, elapsed, and 15% used: the spec's reading A (#lanes-start-pace-examples), the line
@@ -1630,14 +1712,16 @@ EARLY = "anthropic-ratelimit-unified-7d-reset=1796391096"
 USED = "anthropic-ratelimit-unified-7d-utilization"
 HEAD_START = (
     f"usage: 7d [=====|=..^{'.' * 40}] {LEGEND} 15% used, 10% of the week elapsed, pace line 18%"
-    " (head start 10%, reserve 10%, usage_reserve from {source}), 3 points of room under it, reset"
+    " (head start 10%, reserve 10%, usage_head_start from {source}, usage_reserve from {source}), 3"
+    " points of room under it, reset"
     " 2026-12-04T13:31:36Z, read at 2026-11-28T06:19:36Z ({host})"
 )
 # The same week, 95% used: over 1 less the reserve, 90%, which no line reaches before the reset, so
 # the reset is the wait; 77 points over the line, the bar filled to cell 46.
 BEYOND = (
     f"refused (usage): 7d [=====|===^{'=' * 37}...] {LEGEND} 95% used, 10% of the week elapsed,"
-    " pace line 18% (head start 10%, reserve 10%, usage_reserve from {source}), 77 points over it,"
+    " pace line 18% (head start 10%, reserve 10%, usage_head_start from {source}, usage_reserve"
+    " from {source}), 77 points over it,"
     " reset 2026-12-04T13:31:36Z, read at 2026-11-28T06:19:36Z ({host}); the use is over 90% (1"
     " less the reserve), which no pace line reaches before the reset; no lane started, nothing"
     " made: wait for the reset at 2026-12-04T13:31:36Z, or change usage_reserve in {box}"
@@ -1691,7 +1775,7 @@ def help_(s: Scratch) -> None:
         "its Date header is now",
         "${XDG_STATE_HOME:-~/.local/state}/octo-feather/usage-readings.jsonl",
         "no less than its first 6 hours",
-        "usage_reserve (the box's settings, above; 0.1 when unset)",
+        "usage_reserve (the box's settings, above; each 0.1 when unset)",
         "route to another provider",
         "head start + (1 - usage_reserve - head start) x the share of the week elapsed",
         "The window with the least room under its line decides; the rate of use takes no part.",
@@ -1930,6 +2014,7 @@ def linear_started(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         settings_file,
+        settings_head_start,
         head_start,
         settings_logged,
         settings_template,
