@@ -16,6 +16,10 @@
 # 1 with the head start).
 # usage_reserve = 0.1
 
+# usage_head_start: the share of the Claude account's weekly limit the lane start allows at once at the weekly reset,
+# where the pace line begins (a number from 0 to below 1, under 1 with the reserve).
+# usage_head_start = 0.1
+
 # lane_limit: the box's working lanes at most; at it a new lane start is refused, a parked lane taking no place (a
 # whole number, 0 or more).
 # lane_limit = 10
