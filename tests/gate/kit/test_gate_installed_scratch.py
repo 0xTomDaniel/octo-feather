@@ -6,7 +6,16 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from gate_installed_scratch import asked, drive, fast, in_private_tmp, integrate, nokit, nokit_red
+from gate_installed_scratch import (
+    asked,
+    drive,
+    fast,
+    in_private_tmp,
+    integrate,
+    item,
+    nokit,
+    nokit_red,
+)
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/gate_installed_scratch.py"
@@ -36,6 +45,11 @@ def test_drive_installed_scratch(case: Case) -> None:
 @pytest.mark.parametrize("what", ["sweep", "close", "park", "run"])
 def test_asked_refused(case: Case, what: str) -> None:
     case(in_private_tmp, asked.__name__, what)
+
+
+@own_tmp
+def test_item_refused(case: Case) -> None:
+    case(in_private_tmp, item.__name__)
 
 
 @own_tmp

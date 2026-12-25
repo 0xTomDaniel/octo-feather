@@ -105,9 +105,10 @@ root may refuse its path as too long.
 Installed (quality #recipes-installed-scratch, #1896): only the installed kit's copy changes the
 factory's scratch folder, /tmp/of-UID (OCTO_FEATHER_SCRATCH unset, or naming that folder): a
 worktree's copy may be a draft nobody has reviewed. The installed copy is the first on the
-caller's PATH past its leading entries that are the scripts or herdr-comms assets dir of the kit
-of PATH's first copy (what a kit's justfile, or a drive's entry, puts first), the same whichever
-copy asks. This is the one statement of that rule:
+caller's PATH past its leading entries that are in the kit of PATH's first copy (what a kit's
+justfile, or a drive's entry, puts first: its scripts and herdr-comms assets dirs; `uv run` in it:
+its .venv/bin, so a gate's test items see the same) or are the active virtualenv's bin
+(VIRTUAL_ENV), the same whichever copy asks. This is the one statement of that rule:
 the kit's gate (justfile check-tests), qc (justfile qc), octo-feather-integrate and the verify
 drive ask `copy` which copy to run (plain python3, no environment needed). Another copy asked
 there to sweep, run, agent, park, close or keep refuses, whoever asked: exit 77, naming the
@@ -453,15 +454,18 @@ CHANGES = ("sweep", "run", "agent", "park", "close", "keep")  # each changes the
 
 def installed() -> Path | None:
     """The installed kit's copy: the first on the caller's PATH past its leading entries that are
-    the scripts or herdr-comms assets dir of the kit of PATH's first copy (what a kit's justfile or
-    a drive's entry puts first), the same whichever copy asks; None if none (docstring,
-    Installed)."""
+    in the kit of PATH's first copy (what a kit's justfile or a drive's entry puts first: its
+    scripts and herdr-comms assets dirs; uv's run in it: its .venv/bin) or the active virtualenv's
+    bin (VIRTUAL_ENV, as `uv run` puts it first), the same whichever copy asks; None if none
+    (docstring, Installed)."""
     dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
     first = shutil.which(ME, path=os.pathsep.join(dirs))
     if first:
-        kit = Path(first).resolve().parents[1]
-        own = (kit / "scripts", kit / ".agents" / "skills" / "herdr-comms" / "assets")
-        while dirs and Path(dirs[0]).resolve() in own:
+        real = Path(first).resolve()
+        kit = real.parents[1] if real.parent.name == "scripts" else None  # a lone copy: no kit
+        venv = os.environ.get("VIRTUAL_ENV")
+        venv_bin = Path(venv, "bin").resolve() if venv else None
+        while dirs and ((d := Path(dirs[0]).resolve()) == venv_bin or (kit and kit in d.parents)):
             dirs.pop(0)
     found = shutil.which(ME, path=os.pathsep.join(dirs))
     return Path(found).resolve() if found else None

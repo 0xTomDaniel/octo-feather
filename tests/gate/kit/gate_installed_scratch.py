@@ -29,6 +29,9 @@ asked (sweep, close, park, run): a worktree's copy of octo-feather-scratch, this
 (no draft), asked directly to sweep, close s-parked, park s-live, or run a command, on the
 factory's folder: exit 77 naming the installed copy, the command never run, both roots and their
 markers as they were.
+item: the same copy asked to run a command with the PATH a gate's test item has (`uv run` in the
+worktree: its .venv/bin first, then its scripts dir, then the installed kit's): the same refusal,
+and its `copy` names the installed copy.
 """
 
 from __future__ import annotations
@@ -317,6 +320,25 @@ def asked(s: Scratch, what: str) -> None:
     w.held(f"scratch by {INSTALLED} (the installed kit's) in {w.factory}")
 
 
+def item(s: Scratch) -> None:
+    w = World(s)
+    wt = s.root / "worktree"
+    (wt / "scripts").mkdir(parents=True)
+    (wt / ".venv" / "bin").mkdir(parents=True)
+    copy = wt / "scripts" / "octo-feather-scratch"
+    copy.write_bytes(INSTALLED.read_bytes())
+    copy.chmod(0o755)
+    path = os.pathsep.join([str(wt / ".venv" / "bin"), str(wt / "scripts"), s.env["PATH"]])
+    env = s.env | {"PATH": path}
+    asked = s.run([str(copy), "copy", "--as", "item"], env=env)
+    assert f"item: scratch by {INSTALLED} (the installed kit's) in {w.factory}" in asked.err, asked
+    ran = s.run([str(copy), "run", "gate", "--", "touch", str(s.root / "ran")], env=env, want=77)
+    sys.stdout.write(asked.err + ran.err + "\n")
+    assert f"does what that folder needs: {INSTALLED} (the one PATH names)" in ran.err, ran.err
+    assert not (s.root / "ran").exists(), "the refused run ran its command"
+    w.held(f"scratch by {INSTALLED} (the installed kit's) in {w.factory}")
+
+
 def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
     """Scenario NAME in a box of its own on a /tmp of its own (testkit.own_box private_tmp)."""
     del s
@@ -324,4 +346,4 @@ def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
 
 
 if __name__ == "__main__":
-    main(fast, integrate, drive, nokit, nokit_red, asked, in_private_tmp)
+    main(fast, integrate, drive, nokit, nokit_red, asked, item, in_private_tmp)
