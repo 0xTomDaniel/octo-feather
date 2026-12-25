@@ -459,6 +459,8 @@ def cmd_verdict(args: list[str]) -> int:
     why += pwhy
     findings, fwhy = finding_lines(report)
     why += fwhy
+    withdrawn, wwhy = merge_ask.withdrawn_lines(report)
+    why += wwhy
     if verdict == "blocking" and not fwhy and not any(f["mark"] == "block" for f in findings):
         why.append(f"report says `Verdict: blocking` with no `Finding: block` line: name each finding on its own line {FINDING_FORM}")
     why += [f"finding `{f['class']}` at {f['at']} is severe ({f['severe']}) and not shown reachable ({unreachable(f)}) "
@@ -511,21 +513,25 @@ def cmd_verdict(args: list[str]) -> int:
     posted = mine[0]["body"] if len(mine) == 1 else ""
     robust = tuple(dict.fromkeys(cast("str", f["class"]) for f in findings if f["mark"] == "block"
                                  and f["kind"] == "robustness")) if verdict == "blocking" else ()
-    rounds = review_rounds(report, judged, base, posted, verdict, tuple(cls), robust)
+    rounds, k = review_rounds(report, judged, base, posted, verdict, tuple(cls), robust,
+                              None if prior is None else tuple(prior), tuple(decided))
+    rounds[k] = answered(merge_ask.posted_rounds(posted)[0], rounds, k, withdrawn)
     standing = [(n, c) for n, c in merge_ask.recorded_checks(rounds) if c.endswith("| class: proxy")]
-    if verdict == "clear" and standing:   # issue-lifecycle #lanes-review-record
+    if rounds[-1].verdict == "clear" and standing:   # issue-lifecycle #lanes-review-record
         raise Refuse("report says `Verdict: clear` while the review record holds a proxy check: " + "; ".join(
             f"round {n}'s `{c}`" for n, c in standing) + " (a proxy check blocks, docs/adr/0008; issue-lifecycle "
             "#lanes-review-record); class it again in this report under that file and rule (its path, a line or none, "
-            "and the same rule, `class: exact` or `class: declaration`), or post `Verdict: blocking`; nothing posted")
+            "and the same rule, `class: exact` or `class: declaration`), withdraw it where that rule allows ("
+            + "; ".join(f"`Withdrawn: {merge_ask.subject_text(c)} | reason: <why>`" for _, c in standing)
+            + "), or post `Verdict: blocking`; nothing posted")
     lines = [ln for n, r in enumerate(rounds, 1) for ln in r.line(n)]
-    was = merge_ask.decision_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])   # kept: only the check lowers a tier
-    carried = [*dict.fromkeys([*was[0], *decided])] + [f"Opt-out cleared: {c}" for c in dict.fromkeys([*was[1], *cleared])]
-    kept = merge_ask.prior_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])[0]   # kept: a later round only adds
-    if prior is not None or kept is not None:
-        carried.append(f"Prior affected: {' '.join(dict.fromkeys([*(kept or []), *(prior or [])])) or 'none'}")
+    was = merge_ask.decision_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])   # kept: not withdrawable
+    rec = merge_ask.record(rounds)   # the prior criteria and owner decisions held (issue-lifecycle #lanes-review-record)
+    carried = [x for _, x in rec.of("decision")] + [f"Opt-out cleared: {c}" for c in dict.fromkeys([*was[1], *cleared])]
+    if rec.prior is not None:
+        carried.append(f"Prior affected: {' '.join(rec.prior) or 'none'}")
     carried += kept_severe(posted_severe(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0]), severe_lines(findings))
-    body = (f"{MARKER}\n## Code review verdict\n\nHead: {judged}\nPR head: {head}\nVerdict: {verdict}\n"
+    body = (f"{MARKER}\n## Code review verdict\n\nHead: {rounds[-1].end}\nPR head: {head}\nVerdict: {rounds[-1].verdict}\n"
             + "".join(f"{c}\n" for c in [*merge_ask.check_set(rounds), *carried]) + "".join(f"Ruling covers: {u}\n" for u in covers) + shadow
             + f"\n{merge_ask.ROUNDS}\n\n" + "".join(f"{x}\n" for x in lines)
             + f"\n### Findings\n\n{report.strip()}\n")
@@ -706,10 +712,11 @@ RANGE = re.compile(r"`?([0-9a-fA-F]{7,40})\.\.([0-9a-fA-F]{7,40})`?")
 
 
 def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str, checks: tuple[str, ...],
-                  robust: tuple[str, ...] = ()) -> list[merge_ask.Round]:
-    """The rounds of POSTED (the PR's verdict comment, '' for none) with the review REPORT of JUDGED (its VERDICT,
-    CHECKS and ROBUST block classes) added, its Range checked against git and BASE, the PR's base branch (#1220; the rules: --help, verdict,
-    Review rounds)."""
+                  robust: tuple[str, ...] = (), prior: tuple[str, ...] | None = None,
+                  decisions: tuple[str, ...] = ()) -> tuple[list[merge_ask.Round], int]:
+    """(the rounds of POSTED (the PR's verdict comment, '' for none) with the review REPORT of JUDGED (its VERDICT,
+    CHECKS, ROBUST block classes, PRIOR criteria and owner DECISIONS) added, its Range checked against git
+    and BASE, the PR's base branch, the new round's index) (#1220; the rules: --help, verdict, Review rounds)."""
     said = [m.group(1) for l in outside(report) if (m := RANGE_LINE.match(l))]
     form = "`Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step))"
     if not said:
@@ -739,9 +746,12 @@ def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str
             rounds[k] = dataclasses.replace(r, end=sha.strip() if not rc else r.end)
     last = rounds[-1] if rounds else None
     kind: merge_ask.Kind
-    if last and (last.start, last.end) == (start, end):   # a rerun of the last round's review
-        kind, rounds = last.kind, rounds[:-1]
-    elif last and start == last.end:
+    same = [k for k, r in enumerate(rounds) if (r.start, r.end) == (start, end)]
+    if same:   # the report superseding a posted round, replaced in place (issue-lifecycle #lanes-review-record)
+        k = same[-1]
+        new = merge_ask.Round(start, end, rounds[k].kind, verdict, checks, robust, prior, decisions)
+        return [*rounds[:k], new, *rounds[k + 1:]], k
+    if last and start == last.end:
         kind = "delta"
     elif not git("merge-base", "--is-ancestor", start, base, ok=(0, 1, 128))[0]:
         kind = "full"
@@ -751,7 +761,50 @@ def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str
         raise Refuse(f"Range {said[0]} starts neither on {base} (a full round: the lane from main) nor {at} (a delta "
                      f"round): post the round that reviewed up to {start[:12]} first, or review the lane from "
                      f"{fork} ({base}) and post that report")
-    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks, robust)]
+    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks, robust, prior, decisions)], len(rounds)
+
+
+def answered(old: list[merge_ask.Round], rounds: list[merge_ask.Round], k: int,
+             withdrawn: list[tuple[tuple[str, ...], str, str]]) -> merge_ask.Round:
+    """Round K of ROUNDS, the report's (OLD the rounds posted before it), with its WITHDRAWN lines recorded, by the
+    review record's rule (issue-lifecycle #lanes-review-record); refused, nothing posted, as --help (verdict, Review
+    rounds) says."""
+    new, sup = rounds[k], old[k] if len(old) == len(rounds) else None
+    held = merge_ask.record(old).held
+    if sup:
+        held |= {key: (k + 1, x) for x in sup.entries() if (key := merge_ask.entry_subject(x))}
+    mine = {merge_ask.entry_subject(x) for x in new.entries()}
+
+    def way(x: str) -> str:
+        return f"`Withdrawn: {merge_ask.subject_text(x)} | reason: <why>`"
+
+    files: set[str] | None = None
+    gone: list[merge_ask.Withdrawal] = []
+    for key, text, reason in withdrawn:
+        if key in mine:
+            raise Refuse(f"`Withdrawn: {text}` withdraws what this report names: keep one of them; nothing posted")
+        if key not in held:
+            holds = "; ".join(f"round {n}'s `{x}` ({way(x)})" for n, x in held.values()) or "nothing"
+            raise Refuse(f"`Withdrawn: {text}` names nothing the review record holds (issue-lifecycle "
+                         f"#lanes-review-record); it holds: {holds}; nothing posted")
+        n, x = held[key]
+        if key[0] == "check" and files is None and n != k + 1 and new.kind != "full":
+            files = set(git("diff", "--name-only", new.start, new.end)[1].split())
+        if n != k + 1 and new.kind != "full" and not (key[0] == "check" and key[1] in (files or set())):
+            r = rounds[n - 1]
+            raise Refuse(f"`Withdrawn: {text}`: round {n}'s `{x}` is withdrawn only by the report superseding round {n} "
+                         f"(`Range: {r.start[:12]}..{r.end[:12]}`), a review of the whole lane"
+                         + (f", or a round whose range changes {key[1]}" if key[0] == "check" else "")
+                         + " (issue-lifecycle #lanes-review-record); nothing posted")
+        gone.append(merge_ask.Withdrawal(x, n, reason))
+    said = {key for key, _, _ in withdrawn}
+    if left := [x for x in (sup.entries() if sup else []) if (key := merge_ask.entry_subject(x)) not in mine | said]:
+        raise Refuse(f"this report supersedes round {k + 1} (`Range: {new.start[:12]}..{new.end[:12]}`) and leaves "
+                     "unanswered: " + "; ".join(f"round {k + 1}'s `{x}`" for x in left) + " (issue-lifecycle "
+                     "#lanes-review-record); name each again in this report, or withdraw it: "
+                     + "; ".join(way(x) for x in left) + "; nothing posted")
+    kept = [w for w in (sup.withdrawn if sup else ()) if merge_ask.entry_subject(w.entry) not in mine | said]
+    return dataclasses.replace(new, withdrawn=(*kept, *gone))
 
 
 def merge_resolution(merge: str) -> tuple[str, list[str]]:
@@ -953,13 +1006,13 @@ docs/adr/0008, Who builds what. Refused: no
 verdict, neither check form, both, a malformed Check line, a class other than exact, proxy or declaration, and
 a `class: proxy` line with `Verdict: clear` (a proxy check blocks; the declaration class: docs/adr/0008 rung 2), and a
 `Verdict: clear` report the review record refuses (below), naming each proxy check it leaves standing as the record
-holds it, its round and the way out; nothing posted. The comment's header carries
+holds it, its round and the ways out, the `Withdrawn:` line among them; nothing posted. The comment's header carries
 the lines; merge-ask prints them under the section for the owner. It also carries the report's owner decision
 lines and `Opt-out cleared: <commit sha>` lines (form: Report fields, above; refused: an owner decision line with
-nothing after its colon, a cleared value that is no sha), with those of the comment it replaces kept: only
-merge-ask's tier reads them (merge-ask, Reasons). It carries the report's `Prior affected:` line too, as one
-line naming the criteria of both it and the comment it replaces (`none` when neither names one; refused: a line
-in another form): merge-ask reads it (merge-ask, Prior affected). The header carries the report's `Ruling covers:
+nothing after its colon, a cleared value that is no sha), the owner decisions as the review record holds them
+(below), the cleared lines of the comment it replaces kept: only merge-ask's tier reads them (merge-ask, Reasons).
+It carries a `Prior affected:` line too, the criteria the review record holds (`none` when no round names one;
+refused: a line in another form): merge-ask reads it (merge-ask, Prior affected). The header carries the report's `Ruling covers:
 <url>` lines too, each the URL a spec call links as its ruling (scripts/octo-feather-spec-status, call log; refused
 in another form, as is any other field line in scope whose name holds the word ruling or rulings, as
 `Rulings: ... covered by #1458's ...`, naming that field and this form): the reviewer's word that the
@@ -1008,9 +1061,15 @@ Review rounds (rule: issue-lifecycle #lanes-one-head, #acceptance-verdict-covers
 line (its form: Report fields, above). Refused: no Range, `to` not HEAD, `from` not an ancestor of `to`, and a
 `from` that is neither a commit of the PR's base branch (a full round) nor exactly the head the last posted round
 ended on (a delta round), naming that head and the two ways out. The comment keeps every posted round under
-`### Rounds` (`- Round N: <from>..<to>, full|delta, verdict V`, its check lines under it), a report of the last
-round's range replacing that round; its header's `Check:` lines are the lane's check set: the latest full round's,
-then each later delta's, by the review record's rule (issue-lifecycle #lanes-review-record). A comment posted before
+`### Rounds` (`- Round N: <from>..<to>, full|delta, verdict V`, under it its check lines, its `Prior affected:`
+and owner decision lines, and one `Withdrawn: <the entry as the record held it> | named by round N | reason: <why>`
+line per entry its report withdrew), a report of a posted round's range replacing that round in place, the rounds
+after it kept, and the header's `Head:` and `Verdict:` the last round's. The review record (issue-lifecycle
+#lanes-review-record) is what its rounds make: its header's `Check:` lines are its checks, the latest full round's,
+then each later delta's; its `Prior affected:` line and owner decision lines too. A report that rule refuses
+(`Withdrawn:` form: Report fields, above) is refused naming each entry as the record holds it and the `Withdrawn:`
+line to write; nothing posted. A comment posted before #1899 held its prior criteria and owner
+decisions in its header only: those count as named by its last round. A comment posted before
 rounds counts as one round, the whole lane ending at its Head (`legacy`), so the next round may be a delta from
 it. --resolution comments take no Range.
 With --resolution, HEAD is such a merge, the review covering what `resolution` prints for it alone: the PR's one
