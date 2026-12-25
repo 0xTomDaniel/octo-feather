@@ -43,8 +43,8 @@
     "acceptance-map-after-merge": {
       "status": "built",
       "pr": 1449,
-      "record": "20261224T223127Z-aecb3d2c",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045751Z-e85df684",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_fast_map.py",
         "tests/gate/kit/test_lane_post_merge_map.py"
@@ -53,8 +53,8 @@
     "acceptance-map-full-daily": {
       "status": "built",
       "pr": 1246,
-      "record": "20261224T223128Z-0494dc0f",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045752Z-4337edf5",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_map.py"
       ]
@@ -62,8 +62,8 @@
     "acceptance-map-full-owed": {
       "status": "built",
       "pr": 1512,
-      "record": "20261224T223128Z-549176f0",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045752Z-906cce21",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_map.py"
       ]
@@ -71,8 +71,8 @@
     "acceptance-map-build-failed": {
       "status": "built",
       "pr": 1246,
-      "record": "20261224T223128Z-a09caa77",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045752Z-de22f833",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_map.py"
       ]
@@ -126,8 +126,8 @@
     "acceptance-gate-slot-any-runner": {
       "status": "built",
       "pr": 1556,
-      "record": "20261225T002215Z-590e9f3c",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T045753Z-3852b72c",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_gate_any_runner.py"
       ]
@@ -135,8 +135,8 @@
     "acceptance-gate-time-any-runner": {
       "status": "built",
       "pr": 1556,
-      "record": "20261225T002215Z-a59f7e01",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T045753Z-89232fb1",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_gate_any_runner.py"
       ]
@@ -233,8 +233,8 @@
     "acceptance-qa-isolated": {
       "status": "built",
       "pr": 1575,
-      "record": "20261225T002216Z-9b7fbd96",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T045753Z-dac3145f",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/qa-isolation.sh"
       ]
@@ -699,8 +699,8 @@
     "acceptance-parity-pass-due": {
       "status": "built",
       "pr": 1400,
-      "record": "20261224T223137Z-639ef10f",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045754Z-3241d7e6",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py"
       ]
@@ -708,8 +708,8 @@
     "acceptance-parity-pass-capped": {
       "status": "built",
       "pr": 1366,
-      "record": "20261224T223137Z-b08cdcbf",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045754Z-845f659a",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py"
       ]
@@ -717,8 +717,8 @@
     "acceptance-parity-pass-told": {
       "status": "built",
       "pr": 1366,
-      "record": "20261224T223138Z-0974adb8",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045754Z-d3f32602",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py",
         "tests/gate/kit/test_parity_lever.py"
@@ -727,8 +727,8 @@
     "acceptance-parity-network-free": {
       "status": "built",
       "pr": 1366,
-      "record": "20261224T223138Z-56784929",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T045755Z-2e2560c4",
+      "commit": "93c926288e4cad066331694037387c75f7fd424d",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py",
         "tests/gate/kit/test_parity_lever.py"
