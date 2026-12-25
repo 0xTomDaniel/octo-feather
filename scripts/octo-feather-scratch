@@ -82,7 +82,8 @@ removes one there (the stated limit).
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr, once no process uses it
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
-      named with its users, for a later sweep. No root: nothing done.
+      named with its users, for a later sweep. No root: nothing done. For its caller, one JSON
+      line per root on stdout: {"session", "root", "removed": BYTES} or {..., "left": WHY}.
 
 Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/of-UID (made 0700, and refused unless a
 dir of this user's: /tmp is shared). Every root, of any kind (run, nested run, kept, checkout,
@@ -656,10 +657,10 @@ def remove(d: Path) -> str | None:
     return None
 
 
-def discard(d: Path, wait: float = 0) -> int | None:
+def discard(d: Path, wait: float = 0) -> int | str:
     """D removed only under its lock, taken exclusive, with no process using it (docstring,
-    Liveness), waiting up to WAIT seconds for its users to end; its size when removed, else None,
-    D left and named in use (a later sweep removes it once unused) or held by a mount."""
+    Liveness), waiting up to WAIT seconds for its users to end; its size when removed, else why
+    D is left, named: in use (a later sweep removes it once unused) or held by a mount."""
     end = time.monotonic() + wait
     while True:
         with locked(d) as free:
@@ -668,11 +669,11 @@ def discard(d: Path, wait: float = 0) -> int | None:
                 n = size(d)
                 if left := remove(d):
                     say(f"{d} {left}")
-                    return None
+                    return left.removeprefix("left: ")
                 return n
         if time.monotonic() >= end:
             say(f"{d} left: in use ({'; '.join(who)}); a later sweep removes it once unused")
-            return None
+            return f"in use ({', '.join(who)})"
         time.sleep(0.5)
 
 
@@ -2382,8 +2383,12 @@ def close(f: Path, sessions: list[str]) -> int:
     for r in (r for s in sessions for r in agent_roots(f, s)):
         if why:
             say(f"{r.path} left: the /proc scan is blind, {why}; a sweep that sees removes it")
-        elif (n := discard(r.path, CLOSE_WAIT)) is not None:
-            say(f"removed {r.path} ({readable(n)}, {r.kind}; its agent {r.pane} closed)")
+        got = f"the /proc scan is blind, {why}" if why else discard(r.path, CLOSE_WAIT)
+        if isinstance(got, int):
+            say(f"removed {r.path} ({readable(got)}, {r.kind}; its agent {r.pane} closed)")
+        done = {"removed": got} if isinstance(got, int) else {"left": got}
+        sys.stdout.write(json.dumps({"session": r.session, "root": str(r.path), **done}) + "\n")
+        sys.stdout.flush()
     return 0
 
 

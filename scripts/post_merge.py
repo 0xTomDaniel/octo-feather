@@ -117,7 +117,7 @@ import slot_queue
 import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
 import tracker_calls
 from correction_lanes import DIRECTOR_LOG
-from handoff_log import encode, read_log
+from handoff_log import MalformedLineError, encode, read_log, sessions
 from kit_env import ENV_CHECK, env_check
 from lane_cli import KIT as LANE_KIT
 from lane_cli import (
@@ -2719,13 +2719,54 @@ def _users(path: str, seen: list[Seen] | str, gone: tuple[str, str] | None) -> s
     return f"kept: worktree {path}: {', '.join(panes)} work{'s' * (len(panes) == 1)} in it"
 
 
+def _scratch(lanes: Path, lane: str, kept: str | None) -> list[str]:
+    """Step 8's scratch roots of LANE's agents (--help, step 8), KEPT the kept supervisor's pane or
+    None: its items, never a stop."""
+    what = f"scratch roots of lane {lane}'s agents"
+    try:
+        log = lanes / "archive" / f"{lane}.handoffs.jsonl"
+        mine = sessions(log) - (sessions(log, kept) if kept else set())
+        for other in sorted(lanes.glob("*.handoffs.jsonl")):
+            mine -= sessions(other)
+    except (OSError, MalformedLineError) as e:
+        return [f"kept: {what}: a hand-off log unread ({e}), none removed"]
+    if not mine:
+        return []
+    p = subprocess.run(
+        [str(KIT / "scripts" / "octo-feather-scratch"), "close", *sorted(mine)],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+    try:
+        got = [cast("dict[str, object]", json.loads(x)) for x in p.stdout.splitlines()]
+    except ValueError:
+        got = []
+    gone = [n for x in got if isinstance(n := x.get("removed"), int)]
+    items = [
+        f"kept: scratch root {x.get('root')} (session {x.get('session')}): "
+        + str(x.get("left")).replace("; ", ", ")
+        for x in got
+        if "left" in x
+    ]
+    if p.returncode:
+        out = _last(p)
+        why = out[-1][:200] if out else f"exit {p.returncode}"
+        items.append(f"kept: {what}: octo-feather-scratch close failed ({why})")
+    if gone:
+        size = _load("octo_feather_scratch", KIT / "scripts" / "octo-feather-scratch").readable
+        return [f"{what}: {len(gone)} removed ({size(sum(gone))})", *items]
+    return items or [f"{what} already removed"]
+
+
 def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one pass, in order)
     """Step 8: once the lane's record is archived for this PR (its archive starts this step),
     close its own space (or only its supervisor tab in a shared one; neither while another open
     lane or the director names that pane), remove its worktree (kept, its local branch with it,
     while a live agent outside what was closed works in it: _users), retarget PRs based on its
     branch, delete the branch locally (merged only) and on origin. Any refusal stops the step,
-    what ran before named."""
+    what ran before named. Its agents' scratch roots go after the close (_scratch)."""
     lanes = pm.lanes
     if spec := SpecPrs(lanes.parent, Refused).named(pm.lane, pm.pr):
         return _spec_teardown(spec)
@@ -2786,6 +2827,7 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
         else:
             done.append(_close(sup if shared else space, space, shared=shared))
             gone = ("tab", tab or "") if shared else ("space", space)
+        done += _scratch(lanes, pm.lane, sup if gone is None else None)
         users = _users(at[1], seen, gone) if at else None
         done.append(users or _worktree(branch))
         out = _gh(
@@ -4529,7 +4571,16 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    a live agent outside the space or tab closed works in it or under it (an AgentInfo `cwd` or
                    `foreground_cwd` of `herdr agent list`, read before the close): `kept: worktree <path>: <pane>
                    works in it`; that list not read, `kept: worktree <path>: who works in it unknown (<why>)`,
-                   never removed blind (comms #transport-close-space). Each open PR
+                   never removed blind (comms #transport-close-space). After the close (or the
+                   supervisor kept), the scratch root of each agent the lane's archived hand-off log
+                   names by Pi session id on a spawn, parked or close line, parked ones included, is
+                   removed with `octo-feather-scratch close` (a root picked by that session, never by
+                   its pane: pane ids repeat across Herdr sessions); never one an open lane's log
+                   names, nor the kept supervisor's (its pane's lines there): `scratch roots of lane <lane>'s agents: <n>
+                   removed (<size>)`, `... already removed` with none left, nothing said when the
+                   log names no such agent. A root it cannot remove (a live process uses it, a
+                   mount, a blind /proc scan) stays, `kept: scratch root <path> (session <id>):
+                   <why>`, among what is left on disk on purpose, and never stops the step. Each open PR
                    based on the branch retargeted to the merged PR's base (`gh pr edit N --base`); the local branch
                    deleted only when it is an ancestor of the merge commit; then `git push origin --delete <branch>`
                    when origin has it. Gone already prints `already`; review rows, spools and records stay

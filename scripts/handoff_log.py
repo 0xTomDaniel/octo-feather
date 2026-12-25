@@ -44,6 +44,25 @@ def lane_logs(state: Path) -> list[Path]:
     return [*sorted(lanes.glob("*.handoffs.jsonl")), *archived]
 
 
+# The lines that name an agent of the log's lane by its Pi session id (octo-feather-handoff spawn,
+# herdr-close's parked and close lines).
+AGENT_KINDS = ("spawn", "worker-spawn", "parked", "close")
+
+
+def sessions(path: Path, pane: str | None = None) -> set[str]:
+    """The Pi session ids the hand-off log at PATH names on its AGENT_KINDS lines (only those of
+    PANE's lines, when given); none when it is absent. MalformedLineError as read_log; OSError on
+    a log not read."""
+    if not path.exists():
+        return set()
+    return {
+        s
+        for x in read_log(path)[0]
+        if x.get("kind") in AGENT_KINDS and (pane is None or x.get("pane") == pane)
+        if isinstance(s := x.get("session"), str) and s
+    }
+
+
 def supervisor(record: Path) -> object:
     """The lane RECORD's `supervisor`, or None when it is unreadable."""
     try:
