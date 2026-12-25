@@ -46,15 +46,15 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261225T033321Z-1aed43f6",
-      "commit": "0999560be4553c0fd8bd0d40fa696db089f5a0dc",
+      "record": "20261225T075459Z-affd5802",
+      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
       "tests": []
     },
     "acceptance-target-agents-md": {
       "status": "built",
       "pr": 1742,
-      "record": "20261225T002235Z-23b60038",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T074712Z-08808f58",
+      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -72,29 +72,29 @@
     "acceptance-fresh-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T033322Z-9816f55e",
-      "commit": "0999560be4553c0fd8bd0d40fa696db089f5a0dc",
+      "record": "20261225T075501Z-99fceb56",
+      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T033324Z-1d624ab9",
-      "commit": "0999560be4553c0fd8bd0d40fa696db089f5a0dc",
+      "record": "20261225T075503Z-500b4df6",
+      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T033325Z-9bd5f069",
-      "commit": "0999560be4553c0fd8bd0d40fa696db089f5a0dc",
+      "record": "20261225T075504Z-e2e89783",
+      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T033327Z-1f4f01bf",
-      "commit": "0999560be4553c0fd8bd0d40fa696db089f5a0dc",
+      "record": "20261225T075506Z-bd014d29",
+      "commit": "0e58dca2c20eaf18c23f7fa27eb2de78fd617b76",
       "tests": []
     },
     "acceptance-edge-rejects": {
