@@ -15,8 +15,7 @@ the provider, model, stopReason and errorMessage Pi recorded. Standard library o
 The window: a proof also keeps the context window Pi uses for the model (spec #launch-reach),
 asked of Pi itself once the probe answered: `pi --list-models ID` under the probe's flags (no
 extension adds a model), its row of the model's provider and id, the `context` cell Pi prints
-rounded (128K, 1.5M) read back in tokens; no such row or cell: no window (None). A proof made
-before proofs kept the window holds none at all: not current, made again once.
+rounded (128K, 1.5M) read back in tokens; no such row or cell: no window (None).
 
 Edges (quality spec #acceptance-edge-validated): Pi's session record and the proof file are read
 by json, each field this module reads checked by hand for its type (answer(), current()), the rest
@@ -62,6 +61,7 @@ def current(raw: object) -> Record | None:
     fields = (
         isinstance(rec.get("made"), str)
         and isinstance(rec.get("models_digest"), (str, type(None)))
+        and "window" in rec
         and isinstance(rec.get("window"), (int, type(None)))
         and isinstance(over, dict)
         and all(isinstance(v, str) for v in cast("Record", over).values())
@@ -105,8 +105,6 @@ def digest(f: Path) -> str | None:
 def stale(rec: Record, models: Path, own: Own) -> str:
     """Why proof REC is not current (when it is: roles spec #launch-reach), '' when it is; MODELS
     the box's Pi models file, OWN the launching role's overlay."""
-    if "window" not in rec:
-        return "no context window recorded in"
     if rec.get("models_digest") != digest(models):
         return f"the box's Pi models file {models} changed since"
     then = cast("dict[str, str]", rec.get("overlays") or {})

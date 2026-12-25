@@ -4,7 +4,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 from collections.abc import Callable
 
 import pytest
-from launch_reach import once, other_model, proof, redone, unserved, window, window_unrecorded
+from launch_reach import once, other_model, proof, redone, unserved, window
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/launch_reach.py"
@@ -44,9 +44,3 @@ def test_reach_redone(case: Case) -> None:
 @pytest.mark.criterion("roles#acceptance-reach-window", source=SOURCE)
 def test_reach_window(case: Case) -> None:
     case(window)
-
-
-@pytest.mark.e2e
-@pytest.mark.criterion("roles#acceptance-reach-window", source=SOURCE)
-def test_reach_window_unrecorded(case: Case) -> None:
-    case(window_unrecorded)

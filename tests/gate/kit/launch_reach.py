@@ -36,10 +36,6 @@ above that window, naming both; then the models file declares contextWindow 367,
 point): the next launch proves again, its args the first's, its proof naming that window, and
 says nothing of a point above it.
 
-window_unrecorded (roles#acceptance-reach-window): proof's box, its proof file then stripped of
-its window (a proof made before proofs kept one): the next launch proves again, once (one
-request), saying why; the launch after it uses that proof (no request).
-
 Each scenario runs on the scratch box alone (box_untouched): the caller's own Pi agent dir and
 octo-feather state dir (the real box's, when the gate runs there): no reach proof of the
 scenario's models appears or changes in that Pi dir, and no director log line there names the
@@ -285,7 +281,7 @@ def window(s: Scratch) -> None:
         p.kill()
         p.wait()
     above = ABOVE.format(SERVED)
-    assert f"{above}, 128,000 tokens" in first.err, first.err
+    assert f"{above} for it, 128,000 tokens" in first.err, first.err
     assert at.rc == 0, at.err
     assert at.args == first.args, f"args changed: {first.args} -> {at.args}"
     assert at.requests == 1, f"{at.requests} requests: want one new probe"
@@ -293,28 +289,5 @@ def window(s: Scratch) -> None:
     assert above not in at.err, at.err
 
 
-@box_untouched
-def window_unrecorded(s: Scratch) -> None:
-    b, p = box(s, SERVED)
-    try:
-        proved_first(b)
-        f = proof_file(b, SERVED)
-        old = json.loads(f.read_text())
-        del old["window"]
-        f.write_text(json.dumps(old))
-        again = launch(b)
-        then = launch(b)
-    finally:
-        p.kill()
-        p.wait()
-    assert again.rc == 0, again.err
-    assert again.requests == 1, f"{again.requests} requests: want one new probe"
-    said = f"proved now again (no context window recorded in the proof of {old['made']})"
-    assert said in again.err, again.err
-    assert f"{ABOVE.format(SERVED)}, 128,000 tokens" in again.err, again.err
-    assert then.rc == 0, then.err
-    assert then.requests == 0, f"{then.requests} requests: the proof was made again twice"
-
-
 if __name__ == "__main__":
-    main(proof, once, unserved, other_model, redone, window, window_unrecorded)
+    main(proof, once, unserved, other_model, redone, window)
