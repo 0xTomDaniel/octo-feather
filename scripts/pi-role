@@ -102,7 +102,9 @@ role's model's point and its source (the kit's list or that file), or that it ha
 Reach proof (spec roles#launch-reach: what a proof is, when it is current, what a launch says or refuses, and what
 a proof cannot show): a --json or headless launch's, after the lines above, for the model it starts on (the last
 --model of its args, yours given after AGENT_FILE included); --args, --launch-set, --record, --print-env and --show
-never probe. Where proofs are kept, the probe's command and what it reads: scripts/reach.py.
+never probe. Where proofs are kept, the probe's command and what it reads: scripts/reach.py. A proof keeps the context
+window Pi uses for the model (`pi --list-models`); a launch whose model's compaction point is above it says so after
+the proof's line, naming both, and starts.
   --args           print --json's output, from the same launch, with no proof, no overlay value said and nothing
                    logged: for a reader of a launch's args that starts nothing (scripts/check-roles, check-skills,
                    tests, `just install-check`'s model check)
@@ -398,12 +400,8 @@ def compaction_points(kit: str, name: str, model: str, *, say: bool) -> list[str
     """The compaction point extension's args: the points by vendor or vendor/id, the kit's list with the box settings
     file's table over it (pi-role --help, Compaction point); with SAY, MODEL's point and its source on stderr, or that it has none.
     A table the launch cannot use refuses it, naming the file, what is wrong and the fix."""
-    f, table, why = scripts_module("box_config").box_setting(os.environ, COMPACTION_KEY)
-    if why:
-        sys.exit(f"pi-role: {name} not started: box settings file {f} {why}")
-    box = cast("dict[str, int]", table or {})
+    f, box, key = compaction_point(name, model)
     vendor = model.partition("/")[0]
-    key = next((k for k in (model, vendor) if k and (k in box or k in COMPACTION_POINTS)), "")
     whose = "" if key == model else f", its vendor {vendor}'s"
     if say and key in box:
         print(f"pi-role: {name}: compaction point {box[key]:,} tokens for {model} from box settings file {f}{whose}",
@@ -416,6 +414,17 @@ def compaction_points(kit: str, name: str, model: str, *, say: bool) -> list[str
               f"neither the kit's list nor {f}): it compacts where Pi does on its own, at its window", file=sys.stderr)
     points = json.dumps(COMPACTION_POINTS | box)
     return ["--extension", os.path.join(kit, "extensions", COMPACTION_EXTENSION), COMPACTION_FLAG, points]
+
+
+def compaction_point(name: str, model: str) -> tuple[Path, dict[str, int], str]:
+    """The box settings file, its compaction points table (none: empty) and the key of MODEL's point in it or the kit's
+    list, '' when it has none (pi-role --help, Compaction point); a table the launch cannot use refuses it."""
+    f, table, why = scripts_module("box_config").box_setting(os.environ, COMPACTION_KEY)
+    if why:
+        sys.exit(f"pi-role: {name} not started: box settings file {f} {why}")
+    box = cast("dict[str, int]", table or {})
+    vendor = model.partition("/")[0]
+    return f, box, next((k for k in (model, vendor) if k and (k in box or k in COMPACTION_POINTS)), "")
 
 
 def overlay_read(path: str) -> tuple[Path, dict[str, str], str]:
@@ -469,6 +478,13 @@ def reached(path: str, args: list[str], pi_path: str) -> None:
     if isinstance(got, str):
         sys.exit(f"pi-role: {name} not started: {got}")
     print(f"pi-role: {name}: {got.said}", file=sys.stderr)
+    f, box, key = compaction_point(name, model)
+    point = box[key] if key in box else COMPACTION_POINTS.get(key)
+    if point and got.window and point > got.window:
+        print(f"pi-role: {name}: compaction point {point:,} tokens for {model} is above the context window Pi uses for "
+              f"it, {got.window:,} tokens ({got.file}): Pi compacts at its window first; fix: if the model's window is "
+              f"larger, declare contextWindow for it in {reach.agent_dir(os.environ) / 'models.json'}, else lower its "
+              f"point in {f}", file=sys.stderr)
 
 
 def show(role: str) -> str:
