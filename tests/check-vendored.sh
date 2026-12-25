@@ -51,10 +51,10 @@ run 0 ${ns[@]+"${ns[@]}"}; has "vendored: ok"; has "carried: ok (5 carried copie
 fix='run `scripts/check-vendored --update spec-chat`, then `just check`'
 printf x >>"$r/docs/specs/.style/spec.css"; rm "$r/templates/python/docs/specs/.style/spec.css"
 rm "$r/docs/specs/.viz/vendor/echarts-5.5.1/LICENSE"; echo x >"$r/docs/specs/.viz/EXTRA.js"
-run 1; has "check-vendored: spec-chat: docs/specs/.style/spec.css differs from 0xTomDaniel/spec-chat@09d5286 skill/shape-spec/assets/style/spec.css; $fix"
-has "check-vendored: spec-chat: templates/python/docs/specs/.style/spec.css is missing; it is a carried copy of 0xTomDaniel/spec-chat@09d5286 skill/shape-spec/assets/style/spec.css; $fix"
+run 1; has "check-vendored: spec-chat: docs/specs/.style/spec.css differs from 0xTomDaniel/spec-chat@f5e5b91 skill/shape-spec/assets/style/spec.css; $fix"
+has "check-vendored: spec-chat: templates/python/docs/specs/.style/spec.css is missing; it is a carried copy of 0xTomDaniel/spec-chat@f5e5b91 skill/shape-spec/assets/style/spec.css; $fix"
 has "check-vendored: spec-chat: docs/specs/.viz/vendor/echarts-5.5.1/LICENSE is missing"
-has "check-vendored: spec-chat: docs/specs/.viz/EXTRA.js is not in 0xTomDaniel/spec-chat@09d5286 skill/review-spec/assets/viz; $fix"
+has "check-vendored: spec-chat: docs/specs/.viz/EXTRA.js is not in 0xTomDaniel/spec-chat@f5e5b91 skill/review-spec/assets/viz; $fix"
 has "4 carried copy finding(s)"
 set +e; out="$(${ns[@]+"${ns[@]}"} "$r/scripts/check-vendored" --update spec-chat 2>&1)"; rc=$?; set -e
 [[ $rc == 0 ]] || { echo "check-vendored test: --update spec-chat: rc=$rc $out" >&2; exit 1; }
@@ -64,8 +64,8 @@ out="$("$r/scripts/check-vendored" --update spec-chat 2>&1)"; has "(0 file(s) ch
 run 0; has "carried: ok"
 # The two Spec Chat fetch-only lines on different shas.
 cp "$r/Skillfile" "$t/keep"
-edit "$r/Skillfile" 's.replace("spec-chat-installer  0xTomDaniel/spec-chat@09d5286", "spec-chat-installer  0xTomDaniel/spec-chat@1111111", 1)'
-run 1; has "check-vendored: Skillfile fetch-only lines of 0xTomDaniel/spec-chat name different shas (spec-chat at 09d5286, spec-chat-installer at 1111111)"
+edit "$r/Skillfile" 's.replace("spec-chat-installer  0xTomDaniel/spec-chat@f5e5b91", "spec-chat-installer  0xTomDaniel/spec-chat@1111111", 1)'
+run 1; has "check-vendored: Skillfile fetch-only lines of 0xTomDaniel/spec-chat name different shas (spec-chat at f5e5b91, spec-chat-installer at 1111111)"
 set +e; out="$("$r/scripts/check-vendored" --update spec-chat 2>&1)"; rc=$?; set -e
 [[ $rc == 1 ]] || { echo "check-vendored test: --update on disagreeing pins: want exit 1, got $rc: $out" >&2; exit 1; }
 has "nothing written"
