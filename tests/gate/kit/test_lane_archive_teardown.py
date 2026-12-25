@@ -16,6 +16,7 @@ from lane_archive_teardown import (
     shared_supervisor_kept,
     teardown_scratch,
     teardown_scratch_blind,
+    teardown_scratch_damaged,
     teardown_scratch_rerun,
     unit_fails,
     unit_killed,
@@ -98,3 +99,9 @@ def test_lane_archive_teardown_unit_killed(case: Case) -> None:
 
 def test_lane_archive_teardown_unit_start_fails(case: Case) -> None:
     case(unit_start_fails)
+
+
+@own_box
+@pytest.mark.criterion("comms#acceptance-teardown-scratch", source=SOURCE)
+def test_lane_archive_teardown_scratch_damaged(case: Case) -> None:
+    case(in_own_box, teardown_scratch_damaged.__name__)

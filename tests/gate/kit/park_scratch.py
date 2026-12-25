@@ -22,6 +22,10 @@ post-merge record, each named with its lane; keeps one whose lane's teardown is 
 or whose record is unreadable (named), one an open lane's or the director's log names too, a
 shared supervisor's whose pane an open lane's record names, one only another Herdr session's log
 names, and one whose working directory is gone that no archived log names.
+swept_damaged (open, director, archived): a line of an open lane's log or of the director's that
+is no JSON object (the line naming OPEN or DIRECTOR, cut short) leaves every parked root on the
+closed-lane ground, that log named, `list` naming it unread; one in an archived lane's log only
+names fewer, the closed lanes' roots removed as without it.
 swept_blind: the same world swept in a box where the scan is blind (testkit.own_box, no seeing
 stand-in): every root kept, the blind reason named."""
 
@@ -289,6 +293,36 @@ def swept_open_unread(s: Scratch, what: str) -> None:
         assert f"{rec}" in err, f"want gh8's unread record named: {err}"
 
 
+def swept_damaged(s: Scratch, which: str) -> None:
+    """world(s) with one hand-off log's line cut short (no JSON object): WHICH `open` (gh6's line
+    naming OPEN), `director` (the director's naming DIRECTOR) or `archived` (gh5's, a line more)."""
+    roots = world(s)
+    top = s.root / "state" / "octo-feather"
+    log = {
+        "open": top / "lanes" / "gh6.handoffs.jsonl",
+        "director": top / "director.handoffs.jsonl",
+        "archived": top / "lanes" / "archive" / "gh5.handoffs.jsonl",
+    }[which]
+    if which == "archived":
+        with log.open("a") as f:
+            f.write(line("NOBODY", "w1:p11")[:-10] + "\n")
+    else:
+        log.write_text(log.read_text()[:-10] + "\n")
+    err = s.run([SCRATCH, "run", "gate", "--", "true"]).err
+    show(f"{log.name} damaged; octo-feather-scratch run gate -- true:\n{err}")
+    gone = SWEPT if which == "archived" else ()
+    for session, root in roots.items():
+        if session in gone:
+            assert not root.exists(), f"{session}'s root {root} kept: {err}"
+        else:
+            assert (root / "notes.md").is_file(), f"{session}'s root {root} swept: {err}"
+    if which != "archived":
+        assert f"a hand-off log unread ({log} line 1: " in err, f"want {log} named: {err}"
+    listed = s.run([SCRATCH, "list"])
+    show(f"octo-feather-scratch list:\n{listed.out}\n{listed.err}")
+    assert f"unread: {log} line " in listed.out + listed.err, f"want {log} named unread: {listed}"
+
+
 def swept_blind(s: Scratch) -> None:
     roots = world(s)
     err = s.run([SCRATCH, "sweep"]).err
@@ -311,6 +345,7 @@ if __name__ == "__main__":
         trim_unlogged,
         swept_on_run,
         swept_open_unread,
+        swept_damaged,
         swept_blind,
         in_own_box,
     )

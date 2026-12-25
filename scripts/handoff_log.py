@@ -23,6 +23,18 @@ class MalformedLineError(ValueError):
         )
 
 
+class UnreadLineError(MalformedLineError):
+    """A hand-off log line that is no JSON object, met where the log must be read whole (a log that
+    protects what it names): names the file and its line numbers."""
+
+    def __init__(self, path: Path, lines: list[int]) -> None:
+        ValueError.__init__(  # its own message, not its base's
+            self,
+            f"{path} line {', '.join(map(str, lines))}: not a JSON object, so whatever it names is"
+            " unseen: fix or remove that line, then rerun",
+        )
+
+
 def encode(record: dict[str, object]) -> str:
     """Encode every field without imposing a handoff schema."""
     return json.dumps(record, ensure_ascii=False)
@@ -49,22 +61,26 @@ def lane_logs(state: Path) -> list[Path]:
 AGENT_KINDS = ("spawn", "worker-spawn", "parked", "close")
 
 
-def agent_lines(path: Path) -> list[dict[str, object]]:
+def agent_lines(path: Path, *, whole: bool = False) -> list[dict[str, object]]:
     """The hand-off log at PATH's AGENT_KINDS lines that name a Pi session id (`session`, a
-    non-empty string); none when it is absent. MalformedLineError as read_log; OSError on a log
-    not read."""
+    non-empty string); none when it is absent. MalformedLineError as read_log; WHOLE (a log that
+    protects what it names: an open lane's, the director's): UnreadLineError on any line that is
+    no JSON object, else such a line is passed over (it only names fewer); OSError on a log not
+    read."""
     if not path.exists():
         return []
-    return [x for x in read_log(path)[0] if x.get("kind") in AGENT_KINDS and x.get("session")]
+    lines, bad = read_log(path)
+    if whole and bad:
+        raise UnreadLineError(path, bad)
+    return [x for x in lines if x.get("kind") in AGENT_KINDS and x.get("session")]
 
 
-def sessions(path: Path, pane: str | None = None) -> set[str]:
+def sessions(path: Path, pane: str | None = None, *, whole: bool = False) -> set[str]:
     """The Pi session ids the hand-off log at PATH names on its AGENT_KINDS lines (only those of
-    PANE's lines, when given); none when it is absent. MalformedLineError as read_log; OSError on
-    a log not read."""
+    PANE's lines, when given); none when it is absent. Errors and WHOLE as agent_lines."""
     return {
         cast("str", x["session"])
-        for x in agent_lines(path)
+        for x in agent_lines(path, whole=whole)
         if pane is None or x.get("pane") == pane
     }
 

@@ -19,6 +19,8 @@ from gate_installed_scratch import (
     qa,
     qc,
     sandbox,
+    shapes,
+    unlocked,
 )
 
 Case = Callable[..., None]
@@ -60,6 +62,18 @@ def test_own_path_runs(case: Case, run: str) -> None:
 @own_tmp
 def test_item_refused(case: Case) -> None:
     case(in_private_tmp, item.__name__)
+
+
+@own_tmp
+@pytest.mark.parametrize(
+    "who", ["install clone lane lone", "detached rebase edited module"], ids=["main", "drafts"]
+)
+def test_path_shapes(case: Case, who: str) -> None:
+    case(in_private_tmp, shapes.__name__, *who.split())
+
+
+def test_copy_leaves_index(case: Case) -> None:
+    case(unlocked)
 
 
 @own_tmp
