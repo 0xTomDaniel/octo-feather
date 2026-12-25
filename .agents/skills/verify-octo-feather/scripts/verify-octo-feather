@@ -5438,7 +5438,7 @@ COMMS_REPORT = "DONE commit abc123: implementer-gh7's report\nevidence: just fas
 class CommsWorld:
     """A lane's agents in a testkit Herdr world (tests/gate/kit/testkit/herdr.py, FAKE_HERDR), the box's systemd
     user manager stood in (tests/gate/kit/testkit/systemd.py as busctl and systemctl, calls in FAKE_SYSTEMD_LOG) and
-    its scratch octo-feather state: director w0:p1, lane gh7's supervisor w1:p1, its implementer-gh7 at w1:p2 (spawn line in the
+    its scratch octo-feather state and factory dir: director w0:p1, lane gh7's supervisor w1:p1, its implementer-gh7 at w1:p2 (spawn line in the
     lane log, session S-impl-gh7). Cases: features/parent-resumed.md, result-file.md, result-missing.md."""
 
     sc: Path
@@ -5497,8 +5497,9 @@ def comms_world(f: Feature, feature: str) -> CommsWorld:
     (state / "lanes" / "gh7.handoffs.jsonl").write_text(json.dumps(spawn) + "\n")
     # A reflection just ran: an octo-feather-start runs none in the background (scripts/octo-feather-start).
     (state / "director.handoffs.jsonl").write_text(json.dumps({"at": now(), "kind": "reflection"}) + "\n")
+    # Its agents' scratch roots in a factory dir of its own, never the box's (octo-feather-scratch --help, Installed).
     base = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HOME": str(sc / "home"),
-            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
+            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd"), "OCTO_FEATHER_SCRATCH": str(sc / "factory")}
     w = CommsWorld(sc=sc, world=world, state=state, base=base)
     w.put({"w0:p1": comms_agent("w0:p1", "director"), "w1:p1": comms_agent("w1:p1", "gh7"),
            "w1:p2": comms_agent("w1:p2", "implementer-gh7")})
@@ -8830,7 +8831,9 @@ def drive_director_relaunch(f: Feature) -> None:
     kit = Path(f.s.repo)
     base = {"XDG_CONFIG_HOME": str(xdg), "XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": session,
             "HERDR_SOCKET_PATH": str(sock), "PI_CODING_AGENT_DIR": str(sc / "pi-agent"), "PI_OFFLINE": "1",
-            "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0", "TMPDIR": str(sc / "tmp")}
+            "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0", "TMPDIR": str(sc / "tmp"),
+            # its agents' scratch roots in a factory dir of its own (octo-feather-scratch --help, Installed)
+            "OCTO_FEATHER_SCRATCH": str(sc / "factory")}
     env = case_env(base)
     scope = herdr_scope()  # its calls run in this process's environment: the scratch one while the drive runs
     saved = dict(os.environ)
@@ -9126,8 +9129,8 @@ class ProtoWorld:
 def shaper_herdr(f: Feature, sc: Path, env: dict[str, str]) -> tuple[dict[str, str], Path]:
     """The shaper's Herdr pane w1:p1 a session's start runs in, in a testkit Herdr world under SC (tests/gate/kit/testkit/
     herdr.py, FAKE_HERDR; the box's systemd user manager stood in by testkit/systemd.py, herdr-spawn's scope not this
-    drive's), Pi's agent dir scratch and the factory commit identity set in the state ENV names: ENV with it, and the
-    world's dir (agents.json: the spawned prototyper; prompts: its brief)."""
+    drive's), Pi's agent dir scratch, a factory dir of its own and the factory commit identity set in the state ENV
+    names: ENV with it, and the world's dir (agents.json: the spawned prototyper; prompts: its brief)."""
     (sc / "bin").mkdir(exist_ok=True)
     testkit = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit"
     (sc / "bin" / "herdr").symlink_to(testkit / "herdr.py")
@@ -9137,7 +9140,9 @@ def shaper_herdr(f: Feature, sc: Path, env: dict[str, str]) -> tuple[dict[str, s
     world.mkdir()
     (world / "agents.json").write_text(json.dumps({"w1:p1": comms_agent("w1:p1", "shaper")}))
     env = env | {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HERDR_PANE_ID": "w1:p1",
-                 "HERDR_WORKSPACE_ID": "w1", "PI_CODING_AGENT_DIR": str(sc / "pi"), "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
+                 "HERDR_WORKSPACE_ID": "w1", "PI_CODING_AGENT_DIR": str(sc / "pi"), "FAKE_SYSTEMD_LOG": str(sc / "systemd"),
+                 # its agents' scratch roots in a factory dir of its own (octo-feather-scratch --help, Installed)
+                 "OCTO_FEATHER_SCRATCH": str(sc / "factory")}
     subprocess.run([f.s.kit, "pi-role", "--set-identity", "t", "t@t"], env=case_env(env), check=True, capture_output=True)
     return env, world
 
