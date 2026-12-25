@@ -4,7 +4,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 from collections.abc import Callable
 
 import pytest
-from scratch_roots import checkout, exits, kept, killed, orphan, outlived, short
+from scratch_roots import checkout, exits, kept, killed, lanes, orphan, outlived, short
 
 Case = Callable[..., None]
 
@@ -37,3 +37,8 @@ def test_checkout(case: Case) -> None:
 
 def test_short(case: Case) -> None:
     case(short)
+
+
+@pytest.mark.criterion("comms#acceptance-scratch-by-lane", source="tests/gate/kit/scratch_roots.py")
+def test_lanes(case: Case) -> None:
+    case(lanes)

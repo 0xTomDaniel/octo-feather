@@ -9451,6 +9451,56 @@ def drive_prototype_call(f: Feature) -> None:
 
 
 
+def drive_scratch_lanes(f: Feature, sc: Path, env: dict[str, str]) -> None:
+    """#1892: the scratch of each lane of each Herdr session. In the drive's state dir (SC/state), lane gh1's parked worker
+    (2 MiB) in the default session and a lane gh1 of session other, its parked worker (1 MiB) on the same pane id; an
+    agent root no log names (1 MiB). `list` (`list-lanes`) totals each lane apart, the unattributed apart, and the box;
+    then the same roots in a factory dir under /dev/shm, a tmpfs, `memory` (`memory-held`) names the scratch held in
+    memory, its total and each lane's share. Each root closed after, the /dev/shm dir removed: it is memory."""
+    top = sc / "state" / "octo-feather"
+    shm = Path(tempfile.mkdtemp(prefix="of-verify-", dir="/dev/shm"))  # noqa: S108  a real tmpfs: memory-held
+    logs = (top / "lanes" / "gh1.handoffs.jsonl", top / "sessions" / "other" / "lanes" / "gh1.handoffs.jsonl")
+    agents = (("v1", logs[0], 2), ("v2", logs[1], 1), ("v3", None, 1))
+    for sid, log, _ in agents:
+        if log is not None:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            line = {"at": "2026-12-25T00:00:00Z", "kind": "parked", "name": f"implementer-{sid}", "role": "implementer",
+                    "pane": "w1:p2", "session": sid}
+            log.write_text(json.dumps(line) + "\n")
+
+    def totals(c: Case) -> list[list[str]]:
+        return [re.split(r" {2,}", x) for x in (c.out.split("\n\n") + ["", ""])[1].splitlines()]
+
+    try:
+        for fac in (Path(f.env["OCTO_FEATHER_SCRATCH"]), shm):
+            e = env | {"OCTO_FEATHER_SCRATCH": str(fac)}
+            for sid, _, mib in agents:
+                root = output([f.s.kit, "octo-feather-scratch", "agent", sid, "--pane", "w1:p2"], env=e)[1].strip()
+                (Path(root) / "copy").write_bytes(b"\1" * mib * (1 << 20))
+                output([f.s.kit, "octo-feather-scratch", "park", sid], env=e)
+        f.run("list-lanes", "octo-feather-scratch", "list")
+        f.check("list-lanes", lambda c: c.code == 0 and totals(c)[:4] == [
+            ["SESSION", "LANE", "ROOTS", "SIZE", "PARKED"], ["default", "gh1", "1", "2.0 MB", "2.0 MB"],
+            ["other", "gh1", "1", "1.0 MB", "1.0 MB"], ["-", "(unattributed)", "1", "1.0 MB", "1.0 MB"]]
+            and re.fullmatch(r"box: 3 roots, 4\.0 MB, 4\.0 MB of it parked agents'; factory dir \S+ on \S+ \((disk|memory)\)",
+                             totals(c)[4][0]) is not None)
+        f.env = f.env | {"OCTO_FEATHER_SCRATCH": str(shm)}
+        f.run("memory-held", "octo-feather-scratch", "memory")
+        f.check("memory-held", lambda c: c.code in (0, 74) and any(x.startswith(
+            f"scratch held in memory: 4.0 MB in 3 roots, 4.0 MB of it parked agents' (factory dir {shm} on tmpfs; ")
+            for x in c.out.splitlines())
+            and "     2.0 MB  session default lane gh1: 1 root, 2.0 MB parked" in c.out.splitlines()
+            and "     1.0 MB  session other lane gh1: 1 root, 1.0 MB parked" in c.out.splitlines()
+            and "     1.0 MB  (unattributed): no hand-off log names them: 1 root, 1.0 MB parked" in c.out.splitlines())
+    finally:
+        f.env = f.env | {"OCTO_FEATHER_SCRATCH": str(sc / "factory")}
+        for fac in (sc / "factory", shm):
+            output([f.s.kit, "octo-feather-scratch", "close", "v1", "v2", "v3"], env=env | {"OCTO_FEATHER_SCRATCH": str(fac)})
+        shutil.rmtree(shm, ignore_errors=True)
+        for log in logs:
+            log.unlink(missing_ok=True)
+
+
 def drive_scratch_roots(f: Feature) -> None:
     """The factory's scratch roots (#1511): a run SIGKILLed with its group leaves a stale root; `list` shows it beside a
     live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size. A run's
@@ -9508,6 +9558,7 @@ def drive_scratch_roots(f: Feature) -> None:
             time.sleep(0.1)
     f.run("after", "octo-feather-scratch", "list")
     f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
+    drive_scratch_lanes(f, sc, env)
     f.run("need", "octo-feather-scratch", "need", "gate")
     f.check("need", lambda c: c.code in (0, 75) and c.out.startswith("Filesystem ")
             and re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", c.out, re.MULTILINE)

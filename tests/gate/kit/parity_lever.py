@@ -187,8 +187,8 @@ def _roots(s: Scratch, f: Path) -> list[tuple[str, str]]:
         [str(ROOT / "scripts" / "octo-feather-scratch"), "list"],
         env={"OCTO_FEATHER_SCRATCH": str(f)},
     )
-    # its header first; on each row PATH last, STATE before it
-    rows = [ln.split() for ln in listed.out.splitlines()[1:]]
+    # its header first; on each row PATH last, STATE before it; a blank line, then its totals
+    rows = [ln.split() for ln in listed.out.split("\n\n")[0].splitlines()[1:]]
     return sorted((r[0], r[-2]) for r in rows)
 
 
