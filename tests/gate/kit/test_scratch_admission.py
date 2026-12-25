@@ -161,7 +161,6 @@ def test_noticed(case: Case) -> None:
 
 
 @pytest.mark.e2e
-@scoped_box
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo, /dev/shm")
 @pytest.mark.criterion("comms#acceptance-report-scratch", source=SOURCE)
 def test_noticed_scratch(case: Case) -> None:

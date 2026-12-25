@@ -106,6 +106,7 @@ import re
 import secrets
 import selectors
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1013,10 +1014,41 @@ def noticed(s: Scratch) -> None:
     )
 
 
-SHORTAGE = (  # a shortage notice as said on stderr: its lane, its text, whether told
-    r"^octo-feather-scratch: lane (\S+), MemAvailable under the need: (.*)"
+SHORTAGE = (  # a shortage notice as MEMORY_LOG logs it: its lane, its text, whether told
+    r"^\S+Z memory: octo-feather-scratch: lane (\S+), MemAvailable under the need: (.*)"
     r" \(((?:not )?told[^()]*)\)$"
 )
+
+
+def text(p: Path) -> str:
+    return p.read_text() if p.exists() else ""
+
+
+def waited(s: Scratch, cmd: list[str], space: str) -> tuple[str, str]:
+    """A run of over-need kind huge (CMD), of lane SPACE, waiting: its shortage notice's text as
+    MEMORY_LOG logs it, told the director, then `memory` while it waits; then SIGTERM ends it."""
+    log = state(s) / "scratch-memory.log"
+    s.env["HERDR_WORKSPACE_ID"] = space  # a lane of its own: each notice told
+    out = s.root / f"{space}.err"
+    with out.open("w") as err:
+        p = subprocess.Popen([*cmd, "run", "huge", "--", "true"], env=s.env, cwd=s.root, stderr=err)
+    try:
+        got: list[re.Match[str]] = []
+        for _ in range(600):
+            got = [m for x in text(log).splitlines() if (m := re.match(SHORTAGE, x))]
+            if got and got[-1][1] == space:
+                break
+            assert p.poll() is None, f"run ended, not waiting: {text(out)}"
+            time.sleep(0.05)
+        assert [m[1] for m in got[-1:]] == [space], f"no notice of lane {space}: {text(log)}"
+        listed = s.run([*cmd, "memory"]).out
+        p.terminate()  # SIGTERM: its wait ends, logged
+        assert p.wait() == 128 + signal.SIGTERM, text(out)
+    finally:
+        p.kill()
+        p.wait()
+    assert got[-1][3] == "told w1:p9", got[-1][0]
+    return got[-1][2], listed
 
 
 def noticed_scratch(s: Scratch) -> None:
@@ -1025,27 +1057,10 @@ def noticed_scratch(s: Scratch) -> None:
     told = director(s)
     memory_line(s, "huge", 800 * MIB)  # its need 1000 MiB, over the MemAvailable of 800 MiB
     pre = kernel(s, 800)
-    log = state(s) / "scratch-memory.log"
-
-    def waited(name: str, space: str) -> tuple[str, str]:
-        """Run NAME of lane SPACE waiting: its notice's text, then `memory` while it waits."""
-        s.env["HERDR_WORKSPACE_ID"] = space  # a lane of its own: each notice told
-        runs = Starts(s, cmd, pre)
-        try:
-            runs.start(name, "huge")
-            line = runs.until(name, "err", SHORTAGE)
-            listed = s.run([*pre, cmd, "memory"]).out
-            runs.procs[name].terminate()  # SIGTERM: its wait ends, logged
-            runs.procs[name].wait()
-        finally:
-            runs.stop()
-        m = re.match(SHORTAGE, line)
-        assert m, line
-        assert (m[1], m[3]) == (space, "told w1:p9"), line
-        return m[2], listed
+    pre[1] += "C"  # a cgroup namespace of its own too: inside no run, with no systemd scope
 
     s.env["OCTO_FEATHER_SCRATCH"] = str(s.root / "no-root")
-    before, _ = waited("a", "w7")
+    before, _ = waited(s, [*pre, cmd], "w7")
     assert before.endswith("; largest holders: no kit scope"), before
     f = Path(tempfile.mkdtemp(prefix="of-notice-", dir="/dev/shm"))  # a real tmpfs
     try:
@@ -1055,7 +1070,7 @@ def noticed_scratch(s: Scratch) -> None:
         agent_root(s, state(s) / "lanes" / "gh2.handoffs.jsonl", "b1", "w2:p2", 1)
         nobody = Path(s.run([cmd, "agent", "zz", "--pane", "w9:p9"]).out)
         (nobody / "copy").write_bytes(b"\1" * MIB)
-        held, listed = waited("b", "w8")
+        held, listed = waited(s, [*pre, cmd], "w8")
     finally:
         shutil.rmtree(f)
     show(f"notice, no root: {before}\nnotice, in memory: {held}")
@@ -1072,6 +1087,7 @@ def noticed_scratch(s: Scratch) -> None:
     assert re.search(waiting, listed, re.MULTILINE), listed
     after = s.run([*pre, cmd, "memory"]).out
     assert re.search(r"^waiting for memory: none ", after, re.MULTILINE), after
+    log = state(s) / "scratch-memory.log"
     ends = [x for x in log.read_text().splitlines() if " ended its wait: stopped by signal 15" in x]
     assert len(ends) == 2, log.read_text()  # a's and b's
 
