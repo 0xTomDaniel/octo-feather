@@ -30,11 +30,12 @@ asked (sweep, close, park, run): a worktree's copy of octo-feather-scratch, this
 (no draft), asked directly to sweep, close s-parked, park s-live, or run a command, on the
 factory's folder: exit 77 naming the installed copy, the command never run, both roots and their
 markers as they were.
-parity, qa, qc: a run that enters octo-feather-scratch by its own checkout's path, from the
+parity, qa, qc, sandbox: a run that enters octo-feather-scratch by its own checkout's path, from the
 worktree: the parity lever's case `needs` (on parity_lever.py's scratch kit, the draft beside its
 lever) holds; `octo-feather-qa --verdict nosuch` runs to its usage refusal (exit 64; qa has no
 cheaper run that judges nothing); `octo-feather-qc --covers HEAD HEAD` on integrate_covers.py's
-target passes (exit 0). Each run's root made by the installed copy, named: the same.
+target passes (exit 0); `octo-feather-qc-sandbox -- true` by hand (no QC_SESSION) runs true in its
+sandbox (exit 0). Each run's root made by the installed copy, named: the same.
 item: the same copy asked to run a command with the PATH a gate's test item has (`uv run` in the
 worktree: its .venv/bin first, then its scripts dir, then the installed kit's): the same refusal,
 and its `copy` names the installed copy.
@@ -389,6 +390,20 @@ def qc(s: Scratch) -> None:
     w.held(direct(w, cmd, repo, 0))
 
 
+def sandbox(s: Scratch) -> None:
+    w = World(s)
+    # its srt as the kit pins and installs it (the copy's package.json stripped: kit_copy)
+    shutil.copy2(ROOT / "package.json", w.kit / "package.json")
+    (w.kit / "node_modules").symlink_to(ROOT / "node_modules")
+    with (w.kit / ".git" / "info" / "exclude").open("a") as out:  # a link: no `node_modules/` match
+        out.write("/node_modules\n")
+    s.git(w.kit, "add", "-A")  # the sandbox's worktree clean: the pins and the draft committed
+    s.git(w.kit, "commit", "-qm", "the kit's package pins; the draft")
+    box = [sys.executable, str(w.kit / "scripts" / "octo-feather-qc-sandbox"), "--", "true"]
+    # the box's capabilities dropped, as the lever's (parity): bwrap refuses a caller holding any
+    w.held(direct(w, ["setpriv", "--inh-caps=-all", "--ambient-caps=-all", *box], w.kit, 0))
+
+
 def item(s: Scratch) -> None:
     w = World(s)
     wt = s.root / "worktree"
@@ -415,4 +430,5 @@ def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
 
 
 if __name__ == "__main__":
-    main(fast, integrate, drive, nokit, nokit_red, asked, item, parity, qa, qc, in_private_tmp)
+    scenarios = (fast, integrate, drive, nokit, nokit_red, asked, item, parity, qa, qc, sandbox)
+    main(*scenarios, in_private_tmp)

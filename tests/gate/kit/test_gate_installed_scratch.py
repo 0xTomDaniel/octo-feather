@@ -18,6 +18,7 @@ from gate_installed_scratch import (
     parity,
     qa,
     qc,
+    sandbox,
 )
 
 Case = Callable[..., None]
@@ -51,7 +52,7 @@ def test_asked_refused(case: Case, what: str) -> None:
 
 
 @own_tmp
-@pytest.mark.parametrize("run", [parity.__name__, qa.__name__, qc.__name__])
+@pytest.mark.parametrize("run", [parity.__name__, qa.__name__, qc.__name__, sandbox.__name__])
 def test_own_path_runs(case: Case, run: str) -> None:
     case(in_private_tmp, run)
 
