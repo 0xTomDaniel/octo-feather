@@ -848,7 +848,9 @@ def fstype(d: Path) -> str | None:
         )
     except OSError:
         return None
-    return (p.stdout.strip() or None) if p.returncode == 0 else None
+    # the last line: the mount on top where several are stacked there (findmnt lists them all)
+    types = p.stdout.split()
+    return types[-1] if p.returncode == 0 and types else None
 
 
 def namers() -> tuple[dict[str, set[Lane]], dict[str, set[Lane]], list[str]]:

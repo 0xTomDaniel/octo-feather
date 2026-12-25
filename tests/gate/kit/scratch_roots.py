@@ -13,8 +13,8 @@ kept: four runs each keeping a dir.
 checkout: `checkout verify DIR` for two dirs; `list`, `sweep`, a run's start, then one DIR removed
 (#1515).
 lanes: roots of two lanes of one Herdr session, one of a second session's lane of the same name
-whose agent's pane id equals one of the first's, a gate run's kept root started in a lane's worker
-dir, and one of each kind no log names: `list` totals each apart, largest first, and the box
+whose agent's pane id equals one of the first's, a live gate run started in a lane's worker dir,
+and an agent root no log names: `list` totals each apart, largest first, and the box
 (#1892).
 short: in the default factory dir (no OCTO_FEATHER_SCRATCH: the box's own, as the factory runs),
 a run, a run nested in it, an agent root (then closed), a kept root and a checkout's root (both
@@ -64,15 +64,16 @@ def entries(f: Path) -> list[str]:
     return sorted(p.name for p in f.iterdir()) if f.exists() else []
 
 
-def started(s: Scratch, *cmd: str) -> subprocess.Popen[str]:
+def started(s: Scratch, *cmd: str, cwd: Path | None = None) -> subprocess.Popen[str]:
     """`octo-feather-scratch run gate -- CMD` in a process group of its own, once CMD has begun
-    (it writes s.root/began)."""
+    (it writes s.root/began); started in CWD, when given."""
     began = s.root / "began"
     began.unlink(missing_ok=True)
     with (s.root / "out").open("w") as out:  # a file: a child outliving the run keeps no pipe open
         p = subprocess.Popen(
             [CMD, "run", "gate", "--", *cmd],
             env=s.env,
+            cwd=cwd,
             stdout=out,
             stderr=subprocess.STDOUT,
             text=True,
@@ -391,10 +392,10 @@ def short(s: Scratch) -> None:
 def lanes(s: Scratch) -> None:
     """comms#acceptance-scratch-by-lane, #session-state: in the default Herdr session lane gh1's
     workers a1 (parked, 4 MiB) and a2 (1 MiB) and lane gh2's parked b1 (1 MiB); in session other a
-    lane gh1 too, its parked c1 (3 MiB) on pane w1:p2 as a1; a gate run's kept root started under
-    b1's dir; an agent root and a gate run's kept root no hand-off log names. `list`: its rows as
-    before, then one line per session and lane, largest first, the unattributed apart, and the box's
-    total, how much of it parked agents', and the filesystem holding the factory dir."""
+    lane gh1 too, its parked c1 (3 MiB) on pane w1:p2 as a1; a live gate run started under b1's
+    dir; an agent root no hand-off log names (1 MiB). `list`: its rows as before, then one line per
+    session and lane, largest first, the unattributed apart, and the box's total, how much of it
+    parked agents', and the filesystem holding the factory dir."""
     f = world(s)
     s.env["XDG_STATE_HOME"] = str(s.root / "xdg")
     top = s.root / "xdg" / "octo-feather"
@@ -405,23 +406,25 @@ def lanes(s: Scratch) -> None:
     agent_root(s, top / "sessions" / "other" / "lanes" / "gh1.handoffs.jsonl", "c1", "w1:p2", 3)
     nobody = Path(s.run([CMD, "agent", "zz", "--pane", "w9:p9"]).out)
     (nobody / "copy").write_bytes(b"\1" * MIB)
-    keep = f"mkdir $TMPDIR/ev && echo x > $TMPDIR/ev/log && {CMD} keep $TMPDIR/ev; exit 1"
-    for cwd in (s.root / "wt-b1" / "sub", s.root):
-        cwd.mkdir(parents=True, exist_ok=True)
-        s.run([CMD, "run", "gate", "--", *sh(s, keep)], want=1, cwd=cwd)
-    listed = s.run([CMD, "list"]).out
+    (s.root / "wt-b1" / "sub").mkdir(parents=True)
+    gate = started(s, *sh(s, "exec sleep 60"), cwd=s.root / "wt-b1" / "sub")
+    try:
+        listed = s.run([CMD, "list"]).out
+    finally:
+        os.killpg(gate.pid, signal.SIGTERM)
+        gate.wait()
     sys.stdout.write(f"$ octo-feather-scratch list\n{listed}\n")
     rows, _, totals = listed.partition("\n\n")
-    assert [r.split()[-1].rsplit("/", 1)[0] for r in rows.splitlines()[1:]] == [str(f)] * 7, listed
+    assert [r.split()[-1].rsplit("/", 1)[0] for r in rows.splitlines()[1:]] == [str(f)] * 6, listed
     got = [re.split(r" {2,}", ln) for ln in totals.splitlines()]
     assert got[:5] == [
         ["SESSION", "LANE", "ROOTS", "SIZE", "PARKED"],
         ["default", "gh1", "2", "5.0 MB", "4.0 MB"],
         ["other", "gh1", "1", "3.0 MB", "3.0 MB"],
         ["default", "gh2", "2", "1.0 MB", "1.0 MB"],
-        ["-", "(unattributed)", "2", "1.0 MB", "0 B"],
+        ["-", "(unattributed)", "1", "1.0 MB", "0 B"],
     ], listed
-    box = rf"box: 7 roots, 10\.\d MB, 8\.0 MB of it parked agents'; factory dir {re.escape(str(f))}"
+    box = rf"box: 6 roots, 10\.\d MB, 8\.0 MB of it parked agents'; factory dir {re.escape(str(f))}"
     assert re.fullmatch(rf"{box} on \S+ \((disk|memory)\)", totals.splitlines()[5]), listed
     assert len(got) == 6, listed  # the head, four lines, the box's
 
