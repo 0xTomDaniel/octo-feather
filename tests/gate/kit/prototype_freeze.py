@@ -19,6 +19,12 @@ changes, deletes and renames files; after each, the candidate's revert and a fre
 search for the newest candidate hold as `octo-feather-prototype --help` says, the revert checked
 against a spec-only tree built independently on a side branch; stop leaves Spec Chat answering
 Prototype not running.
+The screen's page as a browser renders it (index_links.py's: the pinned headless shell driven by
+agent-browser, its state in the scratch): its top line is Spec Chat's prototype commit line
+(mockups#prototype-commit), `Prototype at <7-character id>` with the full id its title, naming
+the candidate after each freeze, and the first candidate still once the shaper commits past it on
+spec/screen (the screen still served from that candidate). A runner with no pinned shell or no
+agent-browser runs every other check, then exits 77 saying the line went unread.
 """
 
 from __future__ import annotations
@@ -28,14 +34,18 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
+from index_links import AB, STEP_S, shell
 from testkit import FIXTURES, Scratch, kit, main, shaper_pane
+from testkit.edge import valid
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -177,6 +187,70 @@ class Target:
         return [line.split()[0] for line in out.splitlines() if len(line.split()) > 1]
 
 
+# The rendered page's prototype commit line (Spec Chat's #hx-proto-commit): text, its id's title.
+COMMIT_LINE = (
+    'JSON.stringify((p => [p.textContent, p.querySelector(".hx-range-id").title])'
+    '(document.getElementById("hx-proto-commit")))'
+)
+LINED = {
+    "type": "array",
+    "minItems": 2,
+    "prefixItems": [{"type": "string"}, {"type": "string"}],
+    "items": False,
+}
+
+
+class Browser:
+    """The pinned headless shell by agent-browser (index_links.py), its state in the scratch; WHY
+    names what this runner lacks when there is none."""
+
+    def __init__(self, s: Scratch) -> None:
+        exe = shell()
+        self.why = exe if isinstance(exe, str) else ""
+        if not self.why and not shutil.which(AB):
+            self.why = "no agent-browser on PATH (just install-check names its pin)"
+        run = s.root / "run"
+        run.mkdir(mode=0o700, exist_ok=True)
+        self.env = s.env | {
+            "XDG_RUNTIME_DIR": str(run),
+            "AGENT_BROWSER_EXECUTABLE_PATH": str(exe),
+            "AGENT_BROWSER_SESSION": f"prototype-freeze-{os.getpid()}",
+        }
+
+    def ab(self, *a: str) -> str:
+        p = subprocess.run(
+            [AB, *a], env=self.env, capture_output=True, text=True, timeout=STEP_S, check=False
+        )
+        assert p.returncode == 0, (
+            f"agent-browser {' '.join(a)}: exit {p.returncode}\n{p.stdout}\n{p.stderr}"
+        )
+        return p.stdout.strip()
+
+    def commit_line(self, url: str) -> tuple[str, str]:
+        """URL's page opened, once its commit line is drawn: (its text, the id's title)."""
+        self.ab("open", url)
+        self.ab("wait", "--fn", 'document.getElementById("hx-proto-commit") !== null')
+        printed = cast("str", valid(self.ab("eval", COMMIT_LINE), {"type": "string"}, "the line"))
+        text, title = cast("list[str]", valid(printed, LINED, "the commit line"))
+        return " ".join(text.split()), title
+
+    def close(self) -> None:
+        if not self.why:
+            subprocess.run(
+                [AB, "close"], env=self.env, capture_output=True, timeout=STEP_S, check=False
+            )
+
+
+def names(b: Browser, t: Target, candidate: str) -> None:
+    """The screen's page, rendered, names CANDIDATE on its top line (mockups#prototype-commit)."""
+    if b.why:
+        return
+    got = b.commit_line(t.service + MOCKUP)
+    assert got == (f"Prototype at {candidate[:7]}", candidate), (
+        f"the screen's page top line {got}, not the candidate {candidate}"
+    )
+
+
 @contextmanager
 def target(s: Scratch) -> Generator[Target]:
     t = None
@@ -284,6 +358,22 @@ def reverts_to(t: Target, candidate: str, spec_only: str) -> None:
 
 
 def settled(s: Scratch) -> None:
+    b = Browser(s)
+    try:
+        frozen_twice(s, b)
+    finally:
+        b.close()
+    if b.why:
+        sys.stdout.write(
+            f"settled: the page's prototype commit line went unread, {b.why}: "
+            "prototyping#acceptance-freeze is proved only on a runner holding the qc.toml "
+            "[browser] pin\n"
+        )
+        sys.exit(77)
+
+
+def frozen_twice(s: Scratch, b: Browser) -> None:
+    """settled's freezes (this file's docstring)."""
     with target(s) as t:
         help_text = s.run([P, "--help"]).out
         for words in (
@@ -299,6 +389,7 @@ def settled(s: Scratch) -> None:
         acknowledged_note(t)
         t.post({"id": "s1", "event": "status", "respondsTo": "u1", "status": "resolved"})
         c1 = frozen(t, "Candidate one").candidate
+        names(b, t, c1)
         app = t.proto / "app.py"  # the prototyper's checkout moving on changes nothing served
         app.write_text(app.read_text().replace('"Candidate one"', '"Live edit"'))
         assert "<h1>Candidate one</h1>" in t.screen().body, "served from the live checkout"
@@ -308,12 +399,14 @@ def settled(s: Scratch) -> None:
         # Round two: the shaper changes the spec on spec/screen; the spec-only state rebuilt on a
         # side branch from the first one; the prototype changes, deletes and renames.
         t.edit_spec(t.shape, "Saved value, shaped again")
+        names(b, t, c1)  # served from the frozen candidate, whatever spec/screen moved to
         side = s.root / "expect"
         t.s.git(t.shape, "worktree", "add", "-q", "-b", "expect2", str(side), t.expect)
         t.edit_spec(side, "Saved value, shaped again")
         t.prototype("Candidate two", delete="legacy.txt", rename=("style.css", "screen.css"))
         c2 = frozen(t, "Candidate two").candidate
         assert c2 != c1
+        names(b, t, c2)
         withdrawn = t.s.git(
             t.shape,
             "log",
