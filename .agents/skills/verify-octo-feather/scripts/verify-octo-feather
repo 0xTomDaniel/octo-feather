@@ -109,9 +109,9 @@ STATE = RUN_DIR / "state"
 # run's peak line and any notice of its wait land there after the run dir is gone.
 ADMISSION = EVIDENCE_DIR / "admission-state"
 CREATED = RUN_DIR / "created"
-# The driving agent's own Herdr, session and state variables, never a drive's: with them a case would resolve the
-# driver's real parent, spawn line or result file and write there (#1193).
-DRIVER_LEAKS = ("HERDR_", "OCTO_FEATHER_", "XDG_STATE_HOME", "XDG_CACHE_HOME")
+# The driving agent's own Herdr, session, state and Pi agent dir variables, never a drive's: with them a case would
+# resolve the driver's real parent, spawn line or result file, or keep a launch's reach proof, and write there (#1193).
+DRIVER_LEAKS = ("HERDR_", "OCTO_FEATHER_", "XDG_STATE_HOME", "XDG_CACHE_HOME", "PI_CODING_AGENT_DIR")
 # Kept although it starts OCTO_FEATHER_: inside a qc sandbox (`just qc` running a drive) it names the real herdr past the
 # sandbox's shim, which a nested qc sandbox needs; dropped, the nested sandbox wraps the outer shim, whose record socket
 # it cannot reach, and its proof fails (octo-feather-qc-sandbox --help, OCTO_FEATHER_QC_HERDR).
@@ -5529,6 +5529,7 @@ def comms_world(f: Feature, feature: str) -> CommsWorld:
     # A reflection just ran: an octo-feather-start runs none in the background (scripts/octo-feather-start).
     (state / "director.handoffs.jsonl").write_text(json.dumps({"at": now(), "kind": "reflection"}) + "\n")
     base = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HOME": str(sc / "home"),
+            "PI_CODING_AGENT_DIR": str(sc / "home" / ".pi" / "agent"),  # its reach proofs too, never the caller's
             "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
     w = CommsWorld(sc=sc, world=world, state=state, base=base)
     w.put({"w0:p1": comms_agent("w0:p1", "director"), "w1:p1": comms_agent("w1:p1", "gh7"),
