@@ -4,7 +4,7 @@ box's room for one more lane, then the Claude account's weekly use, read from th
 stored, and set against the pace line (#lanes-start-pace). What it reads, stores and prints:
 `octo-feather-lane --help`, start. `brake` is the lane start's one call (scripts/start_lane.py);
 its result is a Verdict: Refused one line, the others their lines to print before the start goes
-on.
+on. `reported` is the factory report's (scripts/lane_reporting.py, comms #report-usage).
 
   lane_brake.py record DIR   one read from the box's route through `read` below, each answer
                              written to DIR as tests/gate/kit/fixtures/lane-brake/ holds it (each
@@ -43,9 +43,10 @@ from post_merge import kit_install
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-# The interface: brake and its Verdict (the lane start's one call); `record` its command. All else
+# The interface: brake and its Verdict (the lane start's one call), reported (the report's);
+# `record` its command. All else
 # is the brake's own, free to change behind it (#1347 and #1348 add results, not calls).
-__all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main"]
+__all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main", "reported"]
 
 BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merge.kit_install)
 # The box's settings file over them (#lanes-start), and its template at the kit install's root.
@@ -837,11 +838,7 @@ def unread(why: str, past: Past, now: dt.datetime, s: Settings, *, off: bool) ->
     its last reading at the burn measured then (burn over PAST before it), against the line at
     NOW (#lanes-start-carried): Refused, unless the refusal is OFF, or Unread
     (`octo-feather-lane --help`, start)."""
-    last: dict[tuple[str, dt.datetime], tuple[dt.datetime, float]] = {}
-    for at, ws in past:
-        for k, used in ws.items():
-            if k[1] > now and (k not in last or at >= last[k][0]):
-                last[k] = (at, used)
+    last = latest(past, now)
     if not last:
         return Unread(
             f"usage: not read ({why}); no reading this week: the brake did not stop this start"
@@ -864,6 +861,36 @@ def unread(why: str, past: Past, now: dt.datetime, s: Settings, *, off: bool) ->
         return Refused(f"refused (usage, carried): {why_now}; {figures}; {end}")
     go = "the brake did not stop this start"
     return Unread(f"usage: not read ({why}); {figures}: {go}")
+
+
+# Each window of a week, (name, reset), to its last reading: its time and the share used (latest).
+Last = dict[tuple[str, dt.datetime], tuple[dt.datetime, float]]
+
+
+def latest(past: Past, now: dt.datetime) -> Last:
+    """PAST's windows of this week (reset after NOW), each (name, reset) to its last reading: its
+    time and the share used."""
+    last: Last = {}
+    for at, ws in past:
+        for k, used in ws.items():
+            if k[1] > now and (k not in last or at >= last[k][0]):
+                last[k] = (at, used)
+    return last
+
+
+def last_read(why: str, past: Past, now: dt.datetime, s: Settings) -> Unread:
+    """WHY no reading now, and the week's bar at NOW (comms #report-usage): each window filled to
+    its last reading in PAST this week, not carried, against the line at NOW (the time's mark, the
+    share elapsed, the room) on S's head start and reserve (pace_settings), the one with the least
+    room said (Pace.said) with its reading's time; no reading this week, no bar."""
+    last = latest(past, now)
+    if not last:
+        return Unread(f"usage: not read now ({why}); no reading this week")
+    head, keep, source = pace_settings(s)
+    paces = [(Pace(Window(n, u, r), now, u, head, keep), at) for (n, r), (at, u) in last.items()]
+    p, at = min(paces, key=lambda x: x[0].room)
+    then = f"last reading at {stamp(at)}, its use not carried, against the line now"
+    return Unread(f"usage: not read now ({why}); {then}: {p.said(source)}")
 
 
 NOW = "OCTO_FEATHER_NOW"  # its rule: `octo-feather-lane --help`, start
@@ -976,8 +1003,24 @@ def usage(env: Mapping[str, str], s: Settings) -> Verdict:
         )
 
 
-def judged(env: Mapping[str, str], s: Settings) -> Verdict:
-    """usage's verdict, its failures left to usage."""
+def reported(env: Mapping[str, str]) -> Read | Unread:
+    """The factory report's usage on ENV (comms #report-usage): a fresh reading taken and stored as
+    a start's, said as a start says it, never refused, no setting logged: Read; not read now, the
+    bar of the week's last stored reading (last_read): Unread. Fails open by construction: a box
+    file that cannot be used, or anything raised, is Unread saying so (a raised one only its
+    type, so no key reaches it)."""
+    try:
+        s = settings(env)
+        if isinstance(s, Refused):
+            return Unread(f"usage: not read now ({s.line})")
+        return cast("Read | Unread", judged(env, s, report=True))
+    except Exception as e:  # noqa: BLE001 (a failed reading never stops the report: #factory-report)
+        return Unread(f"usage: not read now (the brake failed: {type(e).__name__})")
+
+
+def judged(env: Mapping[str, str], s: Settings, *, report: bool = False) -> Verdict:
+    """usage's verdict, its failures left to usage; with REPORT, reported's: never refused, and
+    not read now, the week's last reading not carried (last_read)."""
     path = store_path(env)
     past = stored(path)
     now, override = clock(env)
@@ -986,12 +1029,12 @@ def judged(env: Mapping[str, str], s: Settings) -> Verdict:
         why = got.why.replace(key, "[key]") if len(key) >= 8 else got.why  # noqa: PLR2004 (no real key is shorter)
         why = " ".join(why.split())[:300]  # one line, whatever the route said
         off, said = switch(s, now)
-        v = unread(why, past, now, s, off=off)
+        v = last_read(why, past, now, s) if report else unread(why, past, now, s, off=off)
         v = replace(v, line=f"{v.line}; {said}") if said else v
         return replace(v, line=f"clock overridden: {override}; {v.line}") if override else v
     ignored = f"{override} ignored, the answer's Date is now" if override else ""
     off, said = switch(s, got.at)
-    verdict = standing(got, s, off=off)
+    verdict = standing(got, s, off=off or report)
     if said:
         verdict = replace(verdict, line=f"{verdict.line}; {said}")
     if ignored:

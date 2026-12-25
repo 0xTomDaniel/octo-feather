@@ -588,6 +588,12 @@ def parked(s: Scratch, n: int) -> None:
         (d / f"{k}.handoffs.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
 
 
+# Readings a start stores when its director reflection is due (comms #reflection-director): the
+# brake's own, and the factory report's the reflection reads, the brake taking and keeping a fresh
+# reading for the report (comms #report-usage), the same replayed answer, so the same line twice.
+TWICE = 2
+
+
 # A busy hour (issue-lifecycle #acceptance-lane-start-busy-hour): a stored reading of the same
 # window an hour before the recording's, 10% used, so the last hour burned 9 points, a rate that
 # passes the whole limit within 10 h of the 116.67 h to the reset; the use, 19%, still under the
@@ -601,7 +607,7 @@ BUSY = {
 def clear(s: Scratch, r: Ran, host: str) -> str:
     """R, a start on the replayed recording at HOST after the busy hour (BUSY stored), nine lanes
     working and ten parked, printed the room line, then the usage line (CLEAR), and stored that
-    one reading after BUSY, the key nowhere; its other line."""
+    reading after BUSY twice (TWICE), the key nowhere; its other line."""
     room, usage, out = r.out.split("\n")
     assert room == room_line(s, 9, 10), room
     show(f"printed first: {room}")
@@ -609,7 +615,8 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
     show(f"then: {usage}")
     stored = [json.loads(x) for x in readings(s).read_text().splitlines()]
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
-    assert stored == [BUSY, {"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], stored
+    read = {"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}
+    assert stored == [BUSY, *[read] * TWICE], stored
     show(f"usage-readings.jsonl: {stored}")
     keyless(s, r.out, r.err)
     return out
@@ -1394,7 +1401,7 @@ def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     show(f"supervisor gh{n} at {supervised(d, f'gh{n}')}")
     added = [json.loads(x) for x in readings(s).read_text()[len(before) :].splitlines()]
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
-    assert added == [{"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], added
+    assert added == [{"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}] * TWICE, added
     show(f"usage-readings.jsonl added: {added}")
     keyless(s, r.out, r.err)
 

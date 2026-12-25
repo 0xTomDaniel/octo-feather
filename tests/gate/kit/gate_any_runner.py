@@ -197,7 +197,7 @@ def gate_time(s: Scratch) -> None:
     sock = s.home / ".config" / "herdr" / "herdr.sock"  # a running Herdr (testkit/herdr.py)
     sock.parent.mkdir(parents=True, exist_ok=True)
     sock.write_text("default\n")
-    out = s.run([kit("octo-feather-lane"), "report"]).out
+    out = s.run([kit("octo-feather-lane"), "report"], env=lane_report.brake_env(s)).out
     block = out[out.find("lane gh7") :]
     want = (
         rf"^  gate time: lane {line['total_s']}s exit 0, 2 steps, head {PR_HEAD[:12]}, "
