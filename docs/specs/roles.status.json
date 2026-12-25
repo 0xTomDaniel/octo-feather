@@ -190,8 +190,8 @@
     "acceptance-supervise-layout": {
       "status": "built",
       "pr": 1697,
-      "record": "20261224T223142Z-9cd14cd6",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T211005Z-363209d6",
+      "commit": "dc65df808ee7ea11db0a39feba1c89644b52ff8a",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -199,8 +199,8 @@
     "acceptance-supervise-layout-linear": {
       "status": "built",
       "pr": 1742,
-      "record": "20261224T223142Z-e8d05734",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261225T211005Z-84c4a6c3",
+      "commit": "dc65df808ee7ea11db0a39feba1c89644b52ff8a",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
