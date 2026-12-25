@@ -46,8 +46,13 @@ set -euo pipefail
 # gate log and every temp file it and what it runs make are there, removed at its end whatever the exit (#694, #1515).
 # Its kind is not integrate: those runs' recorded peaks held their gate, which now runs on its own (#1710, below).
 me="$(readlink -f "${BASH_SOURCE[0]}")"
-[[ "${OCTO_FEATHER_SCRATCH_KIND:-}" == integrate-wrap ]] ||
-  exec python3 "${me%/*}/octo-feather-scratch" run integrate-wrap -- "$me" "$@"
+# Which copy of octo-feather-scratch runs each run here (#1896): on the factory's scratch folder the installed kit's,
+# never this copy's; no kit installed, this one in a folder made for the run (octo-feather-scratch --help, Installed,
+# copy). Sets scratch; said on stderr, one line.
+scratch_copy() { scratch="$(python3 "${me%/*}/octo-feather-scratch" copy --as octo-feather-integrate)"; }
+if [[ "${OCTO_FEATHER_SCRATCH_KIND:-}" != integrate-wrap ]]; then
+  scratch_copy; exec python3 "$scratch" run integrate-wrap -- "$me" "$@"
+fi
 
 # The option table, the one statement of this command's options (NAME:VALUES:THEN entries, OPTIONS_ANYWHERE,
 # OPTIONS_UNKNOWN; their form: scripts/option_table.py), read only by scripts/option_table.py: it parses the
@@ -158,7 +163,10 @@ if [[ -n "$review" || -n "$recipes" ]]; then
   [[ -z "$recipes" ]] || echo "hand-in: $* adds factory recipes to the justfile ($recipes); drop them and run the kit's command (octo-feather-integrate, octo-feather-qc; docs/adr/0017)" >&2
   exit 3
 fi
-if ! covers="$("$root/scripts/octo-feather-qc" --covers "$start" 2>&1)"; then
+# Its run of kind qc (octo-feather-qc's own) entered here, by the copy scratch_copy picks: octo-feather-qc then takes
+# that run as its own, so no copy of octo-feather-scratch but that one runs on the factory's folder (#1896).
+scratch_copy
+if ! covers="$(python3 "$scratch" run qc -- "$root/scripts/octo-feather-qc" --covers "$start" 2>&1)"; then
   rollback
   echo "hand-in: $* refused, after integrating:" >&2
   echo "$covers" >&2
@@ -184,7 +192,7 @@ kind="gate-fast"; [[ "$gate" == fast ]] || kind="gate"
 if [[ "$gate" == fast ]] && owns_run; then
   run=(env GATE_OWN=1 "${run[@]}")
 else
-  run=(python3 "$root/scripts/octo-feather-scratch" run --own "$kind" -- "${run[@]}")
+  scratch_copy; run=(python3 "$scratch" run --own "$kind" -- "${run[@]}")
 fi
 # The group: its redirection, so tee's process substitution, is made by this shell, so $! is tee and the wait
 # below waits for it (on a bare command the forked child makes it, $! stays an older one, and under load the log was
