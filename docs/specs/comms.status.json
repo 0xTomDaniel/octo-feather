@@ -316,6 +316,14 @@
         "tests/gate/kit/lane_report.py"
       ]
     },
+    "acceptance-report-scratch": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scratch-by-lane": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-report-unreadable": {
       "status": "built",
       "pr": 1696,
