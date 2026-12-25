@@ -157,7 +157,7 @@ Closing and parking record themselves: each close or park that succeeds appends 
 A parked agent keeps its conversation, its working directory and its scratch root at the same path, but not all that root held: once the agent's processes have ended, parking drops the root's largest entries until the rest fits a fixed bound, and names what it dropped, with sizes, and what it kept.
 So a resumed agent can rely on its conversation, its working directory and the small files in its scratch root, never on a large file or folder there, which it makes again; what must outlast a park goes in its working directory or its result file (<code>#acceptance-park-scratch</code>).
 A root a running process still uses is kept whole, and named.
-A parked agent whose working directory is gone cannot be resumed, so the next scratch sweep that can see every process removes its root, whichever lane or session it was of.
+No agent of a closed lane is resumed, so a scratch sweep that can see every process removes the root of a parked agent that an archived lane's hand-off log of the sweep's own Herdr session names and no open lane's or director's log there does; another session's parked root is left to that session.
 Shared parked lookup reads both the director log and lane logs, honoring the recorded parent, role, working directory and provider session.
 Only the same unfinished assignment may resume its conversation; an independent assignment gets a unique name and fresh session as <a href="./roles.spec.html#context-handoff-choice">roles</a> requires.
 A finished assignment's old name is not a destination for new work.
