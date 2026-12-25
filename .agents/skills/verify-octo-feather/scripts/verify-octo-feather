@@ -9802,7 +9802,8 @@ def drive_park_roots(f: Feature, w: CommsWorld, target: Path, afac: Path) -> Non
     f.run("park-swept", "octo-feather-scratch", "sweep")
     f.obs("park-swept", "root", "present\n" if tmp.exists() else "gone\n")
     f.check("park-swept", lambda c: c.code == 0 and c.o["root"] == "gone\n" and f"removed {tmp} (" in c.err
-            and f"parked, its lane gh7 closed: session {session} in its archived hand-off log" in c.err)
+            and f"closed lane gh7 (the closed-lane rule, --help park): parked, session {session} in lane gh7's"
+            " archived hand-off log" in c.err)
 
 
 DRIVES: dict[str, Callable[[Feature], None]] = {
