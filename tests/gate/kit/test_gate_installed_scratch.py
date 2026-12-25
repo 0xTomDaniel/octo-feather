@@ -20,6 +20,7 @@ from gate_installed_scratch import (
     qc,
     sandbox,
     shapes,
+    unlocked,
 )
 
 Case = Callable[..., None]
@@ -69,6 +70,10 @@ def test_item_refused(case: Case) -> None:
 )
 def test_path_shapes(case: Case, who: str) -> None:
     case(in_private_tmp, shapes.__name__, *who.split())
+
+
+def test_copy_leaves_index(case: Case) -> None:
+    case(unlocked)
 
 
 @own_tmp

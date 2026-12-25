@@ -51,6 +51,10 @@ else exits 77 (fails closed); the other agent's roots held throughout.
 item: the same copy asked to run a command with the PATH a gate's test item has (`uv run` in the
 worktree: its .venv/bin first, then its scripts dir, then the installed kit's): the same refusal,
 and its `copy` names the installed copy.
+unlocked: the install's copy, its file's stat stale in its clone's index (touched after the
+checkout, as a refresh's checkout leaves it), asked `copy` with the install on PATH: it names
+itself the installed kit's and leaves the clone's index unwritten (git asked without optional
+locks: no index.lock taken under a refresh).
 """
 
 from __future__ import annotations
@@ -565,6 +569,21 @@ def item(s: Scratch) -> None:
     w.held(f"scratch by {w.installed} (the installed kit's) in {w.factory}")
 
 
+def unlocked(s: Scratch) -> None:
+    copy = install(s)
+    index = copy.parents[1] / ".git" / "index"
+    later = index.stat().st_mtime + 2
+    os.utime(copy, (later, later))  # newer than the index: its stat stale
+    before = (index.read_bytes(), index.stat().st_mtime_ns)
+    env = {"PATH": os.pathsep.join([str(copy.parent), s.env["PATH"]])}
+    env |= {"OCTO_FEATHER_SCRATCH": "", "OCTO_FEATHER_KIT_INSTALL": ""}
+    said = s.run([sys.executable, str(copy), "copy", "--as", "t"], env=env)
+    sys.stdout.write(said.err + "\n")
+    assert said.out == str(copy), said
+    assert "(the installed kit's)" in said.err, said
+    assert (index.read_bytes(), index.stat().st_mtime_ns) == before, "copy wrote the index"
+
+
 def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
     """Scenario NAME in a box of its own on a /tmp of its own (testkit.own_box private_tmp)."""
     del s
@@ -581,6 +600,7 @@ if __name__ == "__main__":
         asked,
         item,
         shapes,
+        unlocked,
         parity,
         qa,
         qc,

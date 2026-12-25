@@ -547,7 +547,9 @@ def proven(copy: Path) -> bool:
 
     def git(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["git", "-C", str(kit), *args],  # noqa: S607  git from PATH
+            # no optional locks: status never takes index.lock to refresh the install's index,
+            # where a refresh (post-merge's checkout) may hold it
+            ["git", "--no-optional-locks", "-C", str(kit), *args],  # noqa: S607  git from PATH
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
