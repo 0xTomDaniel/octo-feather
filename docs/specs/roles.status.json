@@ -388,8 +388,8 @@
     "acceptance-overlay-merge-ask": {
       "status": "built",
       "pr": 1781,
-      "record": "20261225T002232Z-6c20f561",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T180631Z-10235288",
+      "commit": "029f61cd25691c984c9f7c1c16c6d932d4140803",
       "tests": [
         "tests/gate/kit/lane_merge_overlay.py"
       ]
@@ -397,8 +397,8 @@
     "acceptance-overlay-report": {
       "status": "built",
       "pr": 1781,
-      "record": "20261225T002232Z-bd0033dc",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T180631Z-5947a234",
+      "commit": "029f61cd25691c984c9f7c1c16c6d932d4140803",
       "tests": [
         "tests/gate/kit/lane_report.py"
       ]
