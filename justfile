@@ -264,10 +264,24 @@ check-tests *args:
     # need of runs like it (#1624): octo-feather-gate --help, kind; just fast's, at the need of runs of its selection's
     # size, GATE_ITEMS (#1815: octo-feather-gate --help, select). GATE_OWN (octo-feather-integrate's): a run of its own
     # (octo-feather-scratch --help, run --own). Neither reaches what the run runs.
+    # Which copy runs it (quality #recipes-installed-scratch, #1896): on the factory's scratch folder (OCTO_FEATHER_SCRATCH
+    # unset, or that folder, /tmp/of-UID) the installed kit's, the one PATH names, never this checkout's draft; no kit
+    # installed (CI, a maintainer's clone), this checkout's in a scratch and a state folder made for this run; on a
+    # folder of a test's own, this checkout's. Said on stderr, one line.
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
       kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
       [[ "$kind" == gate-fast ]] || GATE_ITEMS=""
-      exec python3 "$root/scripts/octo-feather-scratch" run ${GATE_OWN:+--own} ${GATE_ITEMS:+--items "$GATE_ITEMS"} "$kind" -- env -u GATE_ITEMS -u GATE_OWN GATE_ROOT_RUN="$$" "$0" "$@"
+      scratch="$root/scripts/octo-feather-scratch" factory="/tmp/of-$(id -u)" why="a folder of its own"
+      if [[ -z "${OCTO_FEATHER_SCRATCH:-}" || "$OCTO_FEATHER_SCRATCH" -ef "$factory" ]]; then
+        if scratch="$(command -v octo-feather-scratch)"; then why="the installed kit's"
+        else
+          scratch="$root/scripts/octo-feather-scratch" why="no kit installed: folders made for this run"
+          made="$(mktemp -d /tmp/ofXXXXXX)"; mkdir -m 700 "$made/f" "$made/s"
+          export OCTO_FEATHER_SCRATCH="$made/f" XDG_STATE_HOME="$made/s"
+        fi
+      fi
+      echo "check-tests: scratch by $scratch ($why) in ${OCTO_FEATHER_SCRATCH:-$factory}" >&2
+      exec python3 "$scratch" run ${GATE_OWN:+--own} ${GATE_ITEMS:+--items "$GATE_ITEMS"} "$kind" -- env -u GATE_ITEMS -u GATE_OWN GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
     # The gate's Python: .python-version's release, owned by uv (owner ruling #422, #261), found as uv sync finds it
