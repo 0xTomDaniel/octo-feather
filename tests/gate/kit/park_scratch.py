@@ -12,10 +12,12 @@ resumed, the agent's TMPDIR is that same root, its notes there, a new file writt
 and `list` shows it live.
 kept_whole: a root under the bound is kept whole, said; a root a process outside the agent still
 uses is kept whole, named with that user, the agent parked all the same (its tab closed, exit 0).
-swept_closed: `sweep` removes the parked root an archived lane's log of this Herdr session names,
-naming it with that lane; keeps one an open lane's log names too, one the director's log names
-too, one only another Herdr session's archived log names, and one whose working directory is gone
-that no archived log names.
+swept_on_run (the run's sweep's demo): the sweep `octo-feather-scratch run gate -- true` starts
+with removes the parked root of an archived lane whose teardown ended ok and of one with no
+post-merge record, each named with its lane; keeps one whose lane's teardown is pending, stopped
+or whose record is unreadable (named), one an open lane's or the director's log names too, a
+shared supervisor's whose pane an open lane's record names, one only another Herdr session's log
+names, and one whose working directory is gone that no archived log names.
 swept_blind: the same world swept in a box where the scan is blind (testkit.own_box, no seeing
 stand-in): every root kept, the blind reason named."""
 
@@ -131,31 +133,67 @@ def line(session: str, pane: str) -> str:
     return json.dumps(got | {"name": f"implementer-{session}", "role": "implementer"}) + "\n"
 
 
+# Each parked root's session, its pane, and the archived lane whose log names it, if any.
+ROOTS = {
+    "CLOSED": ("w1:p2", "gh5"),  # its lane's teardown ended ok: removed
+    "NOREC": ("w1:p3", "gh2"),  # its lane has no post-merge record: removed
+    "PENDING": ("w1:p4", "gh4"),  # its lane's teardown not yet run: kept
+    "STOPPED": ("w1:p5", "gh3"),  # its lane's teardown stopped: kept
+    "UNREAD": ("w1:p6", "gh1"),  # its lane's post-merge record unreadable: kept, named
+    "OPEN": ("w1:p7", "gh5"),  # an open lane's log names it too: kept
+    "DIRECTOR": ("w1:p8", "gh5"),  # the director's log names it too: kept
+    "SHARED": ("w2:p1", "gh5"),  # its pane open lane gh6's supervisor: kept
+    "OTHER": ("w1:p9", ""),  # only another Herdr session's archived lane names it: kept
+    "GONE": ("w1:p10", ""),  # no log names it, its working directory gone: kept
+}
+SWEPT = ("CLOSED", "NOREC")
+
+
+def record(lane: str, teardown: str | None) -> str:
+    """LANE's post-merge record (scripts/post_merge.py, Record): steps 1-7 ok, then step 8
+    teardown with outcome TEARDOWN, or none."""
+    steps = [
+        {"number": n, "name": name, "outcome": "ok", "line": "ok", "at": "2026-12-20T00:00:00Z"}
+        for n, name in enumerate(
+            ("merged", "main CI", "kit refresh", "checkout", "coverage map", "stale agents"), 1
+        )
+    ]
+    steps.append(steps[-1] | {"number": 7, "name": "tell supervisors"})
+    if teardown is not None:
+        steps.append(steps[-1] | {"number": 8, "name": "teardown", "outcome": teardown})
+    got = {"lane": lane, "pr": 7, "head": "a" * 40, "merge": "b" * 40, "base": "main"}
+    return json.dumps(got | {"steps": steps})
+
+
 def world(s: Scratch) -> dict[str, Path]:
-    """S's state (XDG_STATE_HOME its own, the default Herdr session) and five parked agent roots,
-    each an hour old, by session: CLOSED only an archived lane's log names; OPEN an archived and
-    an open lane's; DIRECTOR an archived lane's and the director's; OTHER only another Herdr
-    session's archived lane; GONE none, its working directory removed."""
+    """S's state (XDG_STATE_HOME its own, the default Herdr session) and a parked agent root per
+    ROOTS session, each an hour old, the hand-off logs and post-merge records ROOTS says."""
     unroute(s)
     s.env["XDG_STATE_HOME"] = str(s.root / "state")
     top = s.root / "state" / "octo-feather"
     other = top / "sessions" / "other" / "lanes" / "archive"
-    for d in (top / "lanes" / "archive", other):
+    for d in (top / "lanes" / "archive", other, top / "post-merge"):
         d.mkdir(parents=True)
     gone = s.root / "gone-wt"
     gone.mkdir()
     roots: dict[str, Path] = {}
-    for n, session in enumerate(("CLOSED", "OPEN", "DIRECTOR", "OTHER", "GONE"), 2):
+    for session, (pane, _) in ROOTS.items():
         cwd = gone if session == "GONE" else s.root
-        out = s.run([SCRATCH, "agent", session, "--pane", f"w1:p{n}"], cwd=cwd).out
+        out = s.run([SCRATCH, "agent", session, "--pane", pane], cwd=cwd).out
         roots[session] = Path(out)
         (roots[session] / "notes.md").write_text(f"{session}\n")
         s.run([SCRATCH, "park", session])
         aged(roots[session])
     shutil.rmtree(gone)
-    (top / "lanes" / "archive" / "gh5.handoffs.jsonl").write_text(
-        line("CLOSED", "w1:p2") + line("OPEN", "w1:p3") + line("DIRECTOR", "w1:p4")
-    )
+    for session, (pane, lane) in ROOTS.items():
+        if lane:
+            with (top / "lanes" / "archive" / f"{lane}.handoffs.jsonl").open("a") as f:
+                f.write(line(session, pane))
+    pm = top / "post-merge"
+    (pm / "gh5.json").write_text(record("gh5", "ok"))
+    (pm / "gh4.json").write_text(record("gh4", None))
+    (pm / "gh3.json").write_text(record("gh3", "stopped"))
+    (pm / "gh1.json").write_text("{")
     (top / "lanes" / "gh6.toml").write_text('issue = "6"\nsupervisor = "w2:p1"\n')
     (top / "lanes" / "gh6.handoffs.jsonl").write_text(line("OPEN", "w2:p2"))
     (top / "director.handoffs.jsonl").write_text(line("DIRECTOR", "w0:p2"))
@@ -163,16 +201,19 @@ def world(s: Scratch) -> dict[str, Path]:
     return roots
 
 
-def swept_closed(s: Scratch) -> None:
+def swept_on_run(s: Scratch) -> None:
+    """The demo of the run's sweep: `octo-feather-scratch run gate -- true` in world(s)."""
     roots = world(s)
-    err = s.run([SCRATCH, "sweep"]).err
-    show(f"octo-feather-scratch sweep:\n{err}")
-    closed = roots.pop("CLOSED")
-    assert not closed.exists(), f"{closed}, parked in archived lane gh5 only, kept: {err}"
-    said = next((x for x in err.splitlines() if f"removed {closed} (" in x), "")
-    assert "gh5" in said, f"want its removal named with lane gh5: {err}"
+    err = s.run([SCRATCH, "run", "gate", "--", "true"]).err
+    show(f"octo-feather-scratch run gate -- true:\n{err}")
+    for session in SWEPT:
+        root, lane = roots.pop(session), ROOTS[session][1]
+        assert not root.exists(), f"{session}'s root {root}, of closed lane {lane}, kept: {err}"
+        said = next((x for x in err.splitlines() if f"removed {root} (" in x), "")
+        assert f"lane {lane}" in said, f"want {root}'s removal named with lane {lane}: {err}"
     for session, root in roots.items():
         assert (root / "notes.md").is_file(), f"{session}'s root {root} swept: {err}"
+    assert "gh1" in err, f"want lane gh1's unreadable post-merge record named: {err}"
 
 
 def swept_blind(s: Scratch) -> None:
@@ -191,4 +232,4 @@ def in_own_box(s: Scratch, name: str) -> None:
 
 
 if __name__ == "__main__":
-    main(parked_bounded, kept_whole, swept_closed, swept_blind, in_own_box)
+    main(parked_bounded, kept_whole, swept_on_run, swept_blind, in_own_box)

@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from park_scratch import in_own_box, kept_whole, parked_bounded, swept_blind, swept_closed
+from park_scratch import in_own_box, kept_whole, parked_bounded, swept_blind, swept_on_run
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/park_scratch.py"
@@ -26,8 +26,8 @@ def test_park_scratch_kept_whole(case: Case) -> None:
 
 
 @linux
-def test_park_scratch_swept_closed(case: Case) -> None:
-    case(swept_closed)
+def test_park_scratch_swept_on_run(case: Case) -> None:
+    case(swept_on_run)
 
 
 @own_box
