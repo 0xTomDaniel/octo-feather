@@ -358,6 +358,30 @@
         "tests/gate/kit/lane_verdict_rounds.py"
       ]
     },
+    "acceptance-verdict-withdrawn": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-verdict-withdraw-refused": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-verdict-withdrawn-tier": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-verdict-check-replaced": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-verdict-proxy-standing": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-verdict-earlier-form": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-declaration-check-shown": {
       "status": "built",
       "pr": 1223,
