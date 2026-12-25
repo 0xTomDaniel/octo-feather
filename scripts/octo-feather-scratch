@@ -106,9 +106,10 @@ removes one there (the stated limit).
       lane's roots to its teardown, which removes and counts them; a record unread leaves them,
       named. Each root removed is named with its lane. Nothing else proves a lane closed: not a
       working directory gone, nor an age. Another Herdr session's parked root is left to that
-      session (or PARKED_MAX); a hand-off log unread removes none on this ground, named; a
-      blind sweep leaves it (Blind). Its line in the scratch log names the closed-lane rule and
-      the lane.
+      session (or PARKED_MAX); a hand-off log unread, or an open lane's record unread or naming
+      no supervisor, removes none on this ground, named (a record gone between the listing and
+      the read is no open lane); a blind sweep leaves it (Blind). Its line in the scratch log
+      names the closed-lane rule and the lane.
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr, once no process uses it
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
@@ -403,6 +404,8 @@ import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar, cast
+
+import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
 
 if TYPE_CHECKING:
     import types
@@ -942,7 +945,7 @@ def closed_lanes(parked: list[Root]) -> tuple[dict[str, str], list[str]]:
     the state dir or a hand-off log."""
     try:  # beside this script in the kit; a copy of it alone (a verify drive's) has none
         import post_merge  # noqa: PLC0415
-        from handoff_log import MalformedLineError, sessions, supervisor  # noqa: PLC0415
+        from handoff_log import MalformedLineError, sessions  # noqa: PLC0415
     except ImportError as e:
         return {}, [f"no parked root removed for its closed lane: a kit module unread ({e})"]
     got = subprocess.run(
@@ -953,7 +956,9 @@ def closed_lanes(parked: list[Root]) -> tuple[dict[str, str], list[str]]:
         return {}, [f"no parked root removed for its closed lane: {why}"]
     top = Path(got.stdout.strip())
     lanes = top / "lanes"
-    supervised = {str(supervisor(x)) for x in lanes.glob("*.toml")}
+    supervised, unread = open_supervisors(lanes)
+    if unread:
+        return {}, [f"no parked root removed for its closed lane: {unread}"]
     wanted = {r.session for r in parked if r.pane not in supervised}
     closed: dict[str, str] = {}
     try:
@@ -967,6 +972,24 @@ def closed_lanes(parked: list[Root]) -> tuple[dict[str, str], list[str]]:
         return {}, [f"no parked root removed for its closed lane: a hand-off log unread ({e})"]
     done, notes = torn_down(post_merge, lanes, set(closed.values()))
     return {s: lane for s, lane in closed.items() if lane in done}, notes
+
+
+def open_supervisors(lanes: Path) -> tuple[set[str], str | None]:
+    """The pane each open lane's record in LANES names its supervisor; none, and why, when a
+    record cannot be read or names none (a shared supervisor's root is then not known to be
+    kept). A record gone between the listing and the read (archived meanwhile) is no open lane."""
+    panes: set[str] = set()
+    for rec in sorted(lanes.glob("*.toml")):
+        try:
+            pane = tomllib.loads(rec.read_text()).get("supervisor")
+        except FileNotFoundError:
+            continue
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+            return set(), f"an open lane's record {rec} unread ({e})"
+        if not isinstance(pane, str) or not pane:
+            return set(), f"an open lane's record {rec} names no supervisor"
+        panes.add(pane)
+    return panes, None
 
 
 def torn_down(pm: types.ModuleType, lanes: Path, names: set[str]) -> tuple[set[str], list[str]]:
