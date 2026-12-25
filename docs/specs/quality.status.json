@@ -96,6 +96,14 @@
         "tests/gate/kit/test_fast_slot_free.py"
       ]
     },
+    "acceptance-gate-installed-scratch": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scratch-removal-logged": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-slot-self-queue": {
       "status": "built",
       "pr": 1329,
