@@ -9,10 +9,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       parked (an agent root, Agent roots below).
   octo-feather-scratch sweep
       Removes each stale root older than MIN_AGE (10 minutes), each kept root over the bound, and
-      each parked agent root of a closed lane (Agent roots, park), one line each naming it with
-      its size; leaves live roots, younger ones, and every dir without the marker, whatever its
-      age or name. Where its scan is blind (Liveness, Blind) it removes only kept roots over the
-      bound and leaves the rest, one line naming why.
+      (this command only) each parked agent root of a closed lane (Agent roots, park), one line
+      each naming it with its size; leaves live roots, younger ones, and every dir without the
+      marker, whatever its age or name. Where its scan is blind (Liveness, Blind) it removes only
+      kept roots over the bound and leaves the rest, one line naming why.
   octo-feather-scratch need KIND [--items N]
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
@@ -88,11 +88,13 @@ removes one there (the stated limit).
       parked agent's bulk, a repo copy or a build, held 600 MB to 1.5 GB each, in RAM where /tmp
       is a tmpfs, #1891), the root and its marker always kept. One line on stderr per root: what
       it held, each entry dropped with its size, and what it keeps (its size, at most SHOWN, 10,
-      of its entries by name). A root at or under the bound
-      is kept whole; one a process still uses (or a blind scan, or a mount under it) is kept
-      whole, named with why; an entry not removed is named with why. Whatever the trim did, the
-      root stays parked and the exit is 0: a trim that fails is still a park.
-      sweep removes a parked root whose SESSION an archived lane's hand-off log of the sweep's
+      of its entries by name). A root at or under the bound is kept whole; one a process still
+      uses (or a blind scan, or a mount under it) is kept whole, named with why; an entry not
+      removed is named with why. Whatever the trim did, the root stays parked and the exit is 0:
+      a trim that fails is still a park.
+      The sweep command (not the sweep a run or an agent starts with, so the lane teardown that
+      runs under `run` removes and names its own lane's roots: octo-feather-lane --help, post-merge
+      step 8) removes a parked root whose SESSION an archived lane's hand-off log of the sweep's
       own Herdr session names (octo-feather-state's lanes/archive/; handoff_log.sessions) and
       no open lane's log or the director's log there does: no agent of a closed lane is
       resumed (comms spec #roles-park). It is named with that lane. Nothing else proves a lane
@@ -714,12 +716,13 @@ def over_bound(rs: list[Root], kind: str | None = None) -> list[Root]:
     return out
 
 
-def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # noqa: C901  a skip per root kind
-    """Stale roots (STALE) and kept ones over the bound (of KIND, if given) removed, each named."""
+def sweep(f: Path, kind: str | None = None, *, stale: bool = True, lanes: bool = False) -> int:  # noqa: C901  a skip per root kind
+    """Stale roots (STALE) and kept ones over the bound (of KIND, if given) removed, each named;
+    with LANES (the sweep command's), parked agent roots of closed lanes too (docstring, park)."""
     rs = roots(f)
     extra = set(over_bound(rs, kind))
     removed, unseen, why_blind = 0, 0, blind()
-    parked = stale and any(r.parked and r.kind == AGENT for r in rs)
+    parked = lanes and any(r.parked and r.kind == AGENT for r in rs)
     closed, unread = closed_lanes() if parked else ({}, None)
     if unread:
         say(f"sweep: no parked root removed for its closed lane: {unread}")
@@ -2575,7 +2578,7 @@ def main() -> int:
     if a.cmd in agents:
         return agents[a.cmd]()
     if a.cmd == "sweep":
-        sweep(f)
+        sweep(f, lanes=True)
         return 0
     if a.cmd == "run":
         cmd = cast("list[str]", a.command)

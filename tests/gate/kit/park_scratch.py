@@ -153,7 +153,6 @@ def world(s: Scratch) -> dict[str, Path]:
         s.run([SCRATCH, "park", session])
         aged(roots[session])
     shutil.rmtree(gone)
-    # The logs last: each `agent` above sweeps first.
     (top / "lanes" / "archive" / "gh5.handoffs.jsonl").write_text(
         line("CLOSED", "w1:p2") + line("OPEN", "w1:p3") + line("DIRECTOR", "w1:p4")
     )
