@@ -30,6 +30,10 @@ ask set to link the comment posted.
   posted_before    the kit before #1899 (git archive of OLD_KIT) posted PRIOR as group
                    `posted_before_old` (on the tape, never replayed); a superseding report leaving
                    it unanswered refused, then one withdrawing it; merge-ask
+  earlier_withdrawn  (recorded once #1900 joined gh1820) round 1 of the earlier form (its result
+                   kept as lane_verdict_form.py keeps one) naming PRIOR, superseded by a report of
+                   that form withdrawing it, again by a current-form one, then round 2; the
+                   comment read after each pair
 """
 
 from __future__ import annotations
@@ -88,11 +92,25 @@ class Lane:
             tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPE.read_text()))
             s.gh.store("tape.json", tapes[group])
 
-    def verdict(self, head: str, text: str, want: int = 0, lane: str = L) -> Ran:
-        """`octo-feather-lane verdict PR HEAD <report TEXT>` (LANE the command)."""
+    def verdict(self, head: str, text: str, want: int = 0, lane: str = L, pane: str = "") -> Ran:
+        """`octo-feather-lane verdict PR HEAD <report TEXT>` (LANE the command), from PANE when
+        given."""
         p = self.s.root / f"report-{len(list(self.s.root.glob('report-*')))}.md"
         p.write_text(text)
-        return self.s.run([lane, "verdict", str(PR), head[:12], str(p)], want=want, cwd=self.r)
+        env = {"HERDR_PANE_ID": pane} if pane else None
+        return self.s.run(
+            [lane, "verdict", str(PR), head[:12], str(p)], want=want, cwd=self.r, env=env
+        )
+
+    def kept_before(self, name: str, text: str) -> None:
+        """TEXT kept as lane gh98's reviewer result NAME, as the kit before #1900 kept a report (no
+        form recorded; tests/gate/kit/lane_verdict_form.py), the lane's record naming SUP its
+        supervisor."""
+        lanes = self.s.root / "xdg" / "octo-feather" / "lanes"
+        (lanes / "gh98.results").mkdir(parents=True, exist_ok=True)
+        (lanes / "gh98.toml").write_text(f'issue = "98"\nsupervisor = "{SUP}"\n')
+        heading = "## 2026-12-24T09:00:00Z code-reviewer-98 (code-reviewer)"
+        (lanes / "gh98.results" / f"{name}.md").write_text(f"{heading}\n\n{text}\n")
 
     def comment(self) -> str:
         """The PR's verdict comment's header, as gh shows the PR's comments."""
@@ -150,6 +168,7 @@ def tier(out: list[str]) -> list[str]:
     return out[i : j + 1]
 
 
+SUP = "w9:p1"  # lane gh98's supervisor's pane, the caller of verdict (earlier_withdrawn)
 ROUND1 = f"- Round 1: {B[:12]}..{C[3][:12]} full, verdict clear"
 
 
@@ -257,5 +276,49 @@ def posted_before(s: Scratch) -> None:
     assert rounds(out) == [ROUND1, "  - Checks: none", gone], out
 
 
+def earlier_withdrawn(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-verdict-withdrawn, with a round of the earlier form (#1900): round
+    1 (B..C1), blocking with no `Finding:` line, kept before forms were recorded, names PRIOR; the
+    report superseding it, kept so too, withdraws PRIOR: round 1 keeps its label, the withdrawal
+    under it. A current-form report superseding it again (its `Finding:` line, PRIOR neither named
+    nor withdrawn) takes that form, the withdrawal kept; round 2 (C1..C2, clear) follows, and the
+    header follows it, each read back from the one posted comment."""
+    ln = Lane(s, "earlier_withdrawn")
+    rng = f"Range: {B[:12]}..{C[0][:12]}\n"
+    named = f"Verdict: blocking\nChecks: none\nPrior affected: {PRIOR}\nOwners: none\n{rng}"
+    took = (
+        f"Verdict: blocking\nChecks: none\nPrior affected: none\n{WITHDRAWN}\nOwners: none\n{rng}"
+    )
+    ln.kept_before("S-review-1", named)
+    ln.kept_before("S-review-3", took)
+    ln.verdict(C[0], named, pane=SUP)
+    ln.verdict(C[0], took, pane=SUP)
+    gone = f"  - Withdrawn: Prior affected: {PRIOR} | named by round 1 | reason: {WHY}\n"
+    one = f"- Round 1: {B}..{C[0]}, full"
+    hdr = ln.comment()
+    want = f"\n### Rounds\n\n{one} (earlier form), verdict blocking\n  - Checks: none\n"
+    assert f"{want}  - Prior affected: none\n{gone}" in hdr, hdr
+    now = f"Verdict: blocking\nChecks: none\nPrior affected: none\n{FINDING}\nOwners: none\n{rng}"
+    ln.verdict(C[0], now, pane=SUP)
+    two = f"Range: {C[0][:12]}..{C[1][:12]}\n"
+    ln.verdict(C[1], clear("Checks: none", "Prior affected: none", rng=two), pane=SUP)
+    hdr = ln.comment()
+    rounds = (
+        f"{one}, verdict blocking\n  - Checks: none\n  - Prior affected: none\n{gone}"
+        f"- Round 2: {C[0]}..{C[1]}, delta, verdict clear\n  - Checks: none\n"
+        "  - Prior affected: none\n"
+    )
+    head = f"Head: {C[1]}\nPR head: {C[3]}\nVerdict: clear\nChecks: none\nPrior affected: none\n"
+    assert head in hdr, hdr
+    assert hdr.endswith(f"### Rounds\n\n{rounds}"), hdr
+
+
 if __name__ == "__main__":
-    main(withdrawn, withdraw_refused, withdrawn_tier, proxy_withdrawn, posted_before)
+    main(
+        withdrawn,
+        withdraw_refused,
+        withdrawn_tier,
+        proxy_withdrawn,
+        posted_before,
+        earlier_withdrawn,
+    )

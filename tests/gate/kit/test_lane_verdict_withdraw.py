@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import pytest
 from lane_verdict_withdraw import (
+    earlier_withdrawn,
     posted_before,
     proxy_withdrawn,
     withdraw_refused,
@@ -40,3 +41,8 @@ def test_verdict_withdrawn_tier(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-verdict-proxy-standing", source=SOURCE)
 def test_verdict_proxy_withdrawn(case: Case) -> None:
     case(proxy_withdrawn)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-verdict-withdrawn", source=SOURCE)
+def test_verdict_withdrawn_earlier_form(case: Case) -> None:
+    case(earlier_withdrawn)
