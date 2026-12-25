@@ -17,3 +17,7 @@ No live Herdr, GitHub or model route.
 ## Rerun at 8c0eb55fc (every sweep applies the closed-lane rule once the lane's teardown is done)
 
 - `verify-octo-feather run scratch-roots`: exit 0, all 25 cases PASS (`park-swept`: the lane has no post-merge record, so its root goes); evidence record 20261225T090006Z-7c13421f.
+
+## Rerun at the gh1800 merge (#1896) plus the logged removals
+
+- `verify-octo-feather run scratch-roots`, OCTO_FEATHER_SCRATCH and XDG_STATE_HOME of my own (never the box's): exit 0, all 26 cases PASS, `park-swept` naming `closed lane gh7 (the closed-lane rule, --help park)`; evidence record 20261225T121646Z-377e9b3c.
