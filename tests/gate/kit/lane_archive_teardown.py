@@ -40,6 +40,7 @@ from herdr_messaging import ASSETS, agent, lines
 from lane_merge import DIRECTOR, STEPS, SUPERVISOR, World
 from lane_post_merge import run1
 from testkit import HERE, Scratch, detached, kit, main, reflector, routine, systemd_run
+from testkit.own_box import boxed, seeing
 from testkit.realcase import (
     NO_CI,
     NO_CI_TAPES,
@@ -416,10 +417,14 @@ def agent_root(s: Scratch, log: Path, session: str, pane: str, mib: int = 1) -> 
 class Merged:
     """The gh1255 remerge's real case (testkit.realcase REMERGE, both tapes, PRIOR) as
     archive_tears_down stands it: lane A's worktree on its branch at the PR's recorded head, the
-    systemd stand-in; `merge` of PR N run (steps 1-7 ok) once LOGS, run first, wrote its lines."""
+    systemd stand-in; `merge` of PR N run (steps 1-7 ok) once LOGS, run first, wrote its lines.
+    SEES: its kit copy's octo-feather-scratch a seeing one (testkit.own_box seeing; the scenario
+    run in_own_box); else as it is, blind in in_own_box's box."""
 
-    def __init__(self, s: Scratch, logs: Callable[[RealCase], None]) -> None:
+    def __init__(self, s: Scratch, logs: Callable[[RealCase], None], *, sees: bool = True) -> None:
         self.w = w = RealCase(s, *REMERGE_TAPES, PRIOR, case=REMERGE)
+        if sees:
+            seeing(Path(w.lane_cmd).parents[1])
         self.a, self.b, self.unit = (
             REMERGE.lane,
             REMERGE.other,
@@ -523,6 +528,41 @@ def teardown_scratch_rerun(s: Scratch) -> None:
     assert s8.startswith("step 8 teardown: ok: "), s8
     assert f"; scratch roots of lane {m.a}'s agents already removed; " in s8, s8
     assert not m.wt.exists(), "worktree kept"
+
+
+def teardown_scratch_blind(s: Scratch) -> None:
+    """comms#transport-close-space, #acceptance-teardown-scratch: run in_own_box without the seeing
+    stand-in, the teardown's scan is blind (a user namespace of its own): lane A's parked worker's
+    root is kept, named with the blind reason among what is left on disk on purpose, and the
+    teardown ends ok, the director told once."""
+    roots: list[Path] = []
+    m = Merged(
+        s,
+        lambda w: roots.append(
+            agent_root(s, w.lanes / f"{REMERGE.lane}.handoffs.jsonl", "w7a", "zt1:p2")
+        ),
+        sees=False,
+    )
+    (m.w.herdr / "prompt-watch").write_text(str(m.wt))
+    m.archive()
+    assert roots[0].is_dir(), "root removed by a blind scan"
+    said = m.said()
+    assert len(said) == 1, said
+    items = said[0].split(" | ")
+    left = next(x for x in items if x.startswith("left on disk on purpose: "))
+    want = (
+        f"kept: scratch root {roots[0]} (session w7a): the /proc scan is blind, in a user namespace"
+    )
+    assert want in left, left
+    shown = m.w.lane("post-merge", "--lane", m.a).out.split("\n")
+    assert any(x.startswith("step 8 teardown: ok at ") for x in shown), shown
+
+
+def in_own_box(s: Scratch, name: str) -> None:
+    """Scenario NAME run in a box of its own (testkit.own_box boxed): a fresh /proc holding only
+    its processes."""
+    del s
+    boxed(__file__, name)
 
 
 def no_manager(s: Scratch) -> None:
@@ -794,4 +834,6 @@ if __name__ == "__main__":
         shared_supervisor_kept,
         teardown_scratch,
         teardown_scratch_rerun,
+        teardown_scratch_blind,
+        in_own_box,
     )
