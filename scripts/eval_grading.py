@@ -13,8 +13,9 @@ Interface (__all__):
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
       os.environ
-  role_launch(kit, role, model) -> Result   a role's launch defaults, the box's role overlay
-      over them, and the model and thinking as launched
+  role_launch(kit, role, model, *, withhold) -> Result   a role's launch defaults, the box's role
+      overlay over them (or withheld), the model and thinking as launched, and how the sandboxed
+      launch is given them
   grade(plan, watched, sandbox=None, *, model, thinking) -> Run   every fact and the run's verdict
   record(slot, run, ...) -> (result, lines)   one run's artifacts written, the lines to print
   combine(case_dir, done, *, runs, baseline) -> (result, lines)   a case over its runs and kits
@@ -39,6 +40,7 @@ at its import. Python stdlib only, as every kit script.
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -1776,12 +1778,14 @@ def link_skills(dirs: dict[str, str], repo: Path) -> None:
             f.write(f"/.agents/skills/{n}\n")
 
 
-def offered_skills(role_file: Path, repo: Path) -> dict[str, Path]:
+def offered_skills(role_file: Path, repo: Path, config: dict[str, str]) -> dict[str, Path]:
     """Skill name to the folder the launch of ROLE_FILE in the case repo REPO offers it from
     (pi-role --launch-set, run there: the one resolver; a mapped skill through its link,
-    link_skills). Raises CalledProcessError when pi-role refuses."""
+    link_skills), its env overridden by CONFIG as the role's launch's is (role_launch `config`).
+    Raises CalledProcessError when pi-role refuses."""
     cmd = [str(KIT / "scripts" / "pi-role"), "--launch-set", str(role_file)]
-    r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True)
+    env = {**os.environ, **config}
+    r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True, env=env)
     files = cast("dict[str, object]", json.loads(r.stdout)["files"])
     folders = [f[:-1] for f in files if f.endswith("/")]
     return {Path(f).name: Path(f) for f in folders}
@@ -1835,24 +1839,42 @@ def check_evals() -> ModuleType:
     return mod
 
 
-def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
-    """What ROLE launches with on KIT, as KIT's launcher merges it (scripts/pi-role --help, Role
-    overlay; roles spec #role-overlay), asked of that launcher before the run: `default`, the role
-    file's model and thinking; `overlay`, the box's role overlay that sets values over them, {file,
-    sets}, else None (no overlay file, one setting nothing, or a launcher with no overlay: a kit
-    before #1767); `model` and `thinking`, as launched: MODEL (--model), else the overlay's, else
-    the role file's. Raises RuntimeError when the launcher refuses the role file."""
-    path = kit / "agents" / f"{role}.md"
+def launcher(kit: Path) -> ModuleType:
+    """KIT's launcher, scripts/pi-role, loaded: its role file reader (frontmatter, parse) and its
+    overlay merge. Raises SystemExit as pi-role does."""
     loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
     spec = importlib.util.spec_from_loader("pi_role", loader)
     assert spec is not None
     mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def role_launch(
+    kit: Path, role: str, model: str | None = None, *, withhold: Path | None = None
+) -> Result:
+    """What ROLE launches with on KIT, as KIT's launcher merges it (scripts/pi-role --help, Role
+    overlay; roles spec #role-overlay), asked of that launcher before the run, and how the
+    sandboxed launch is given it: `default`, the role file's model and thinking; `overlay`, the
+    box's role overlay that sets values over them, {file, sets}, else None (no overlay file, one
+    setting nothing, a launcher with no overlay: a kit before #1767, or a withheld one); `model`
+    and `thinking`, as launched: MODEL (--model), else the overlay's, else the role file's;
+    `mode`, `box`, or `default` with WITHHOLD (octo-feather-qa --role-default: the box's overlay
+    withheld, a config home without it made in the scratch dir WITHHOLD); `config`, the env
+    overrides every launch of the role for the run reads, the run's planning too (plan), {} or
+    XDG_CONFIG_HOME that config home; `env`, the words that start the sandboxed launch's command
+    (an `env` setting them, else none); `binds`,
+    the paths bound read-only into the sandbox for it (the overlay file at its own path, or that
+    config home), else None. Raises RuntimeError when the launcher refuses the role file."""
+    path = kit / "agents" / f"{role}.md"
     try:
-        loader.exec_module(mod)
+        mod = launcher(kit)
         fm, _ = mod.parse(str(path))
         sets = cast(
             "dict[str, str]",
-            mod.overlay(str(path), fm, say=False) if hasattr(mod, "overlay") else {},
+            mod.overlay(str(path), fm, say=False)
+            if withhold is None and hasattr(mod, "overlay")
+            else {},
         )
     except SystemExit as e:
         msg = f"pi-role: {e.code}"
@@ -1862,12 +1884,52 @@ def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
         "model": model or sets.get("model") or default["model"],
         "thinking": sets.get("thinking") or default["thinking"],
     }
+    if withhold is not None:
+        view = _config_without_overlays(withhold)
+        return {
+            "default": default,
+            "overlay": None,
+            **ran,
+            "mode": "default",
+            "config": {"XDG_CONFIG_HOME": str(view)},
+            "env": ["env", f"XDG_CONFIG_HOME={view}"],
+            "binds": [str(view)],
+        }
+    none: Result = {"mode": "box", "config": {}, "env": [], "binds": None}
     if not sets:
-        return {"default": default, "overlay": None, **ran}
+        return {"default": default, "overlay": None, **ran, **none}
     import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
 
     f = box_config.path(os.environ, Path(mod.OVERLAY_DIR) / path.name)
-    return {"default": default, "overlay": {"file": str(f), "sets": sets}, **ran}
+    # bound read-only at its own path, so the role's launch in the sandbox reads it
+    return {
+        "default": default,
+        "overlay": {"file": str(f), "sets": sets},
+        **ran,
+        **none,
+        "binds": [str(f)],
+    }
+
+
+def _config_without_overlays(scratch: Path) -> Path:
+    """SCRATCH/config, the config home a launch with the box's role overlay withheld reads
+    (octo-feather-qa --help, --role-default): the box's (${XDG_CONFIG_HOME:-~/.config}) with
+    octo-feather/agents, where its role overlays are, an empty dir; every other entry, and every
+    other entry of its octo-feather/, a link to the box's own, so the launch reads the rest of its
+    config as any launch does. The box's overlay files stay where they are."""
+    import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
+
+    box = box_config.path(os.environ, "agents")  # <config home>/octo-feather/agents
+    view = scratch / "config"
+    (view / box.parent.name / box.name).mkdir(parents=True)
+    for d, skip, at in (
+        (box.parent.parent, box.parent.name, view),
+        (box.parent, box.name, view / box.parent.name),
+    ):
+        for e in sorted(d.iterdir()) if d.is_dir() else []:
+            if e.name != skip:
+                (at / e.name).symlink_to(e)
+    return view
 
 
 @dataclass(frozen=True)
@@ -1898,15 +1960,23 @@ class Plan:
         return cls(facts, int(calls), float(secs), setup, fake_qa=fake_qa)
 
 
-def plan(
-    suite: Result, case: Result, facts: list[Fact], repo: tuple[Path, str], *, kit: Path
+def plan(  # noqa: PLR0913  # the run's launch config (role_launch) joins its case and kit
+    suite: Result,
+    case: Result,
+    facts: list[Fact],
+    repo: tuple[Path, str],
+    *,
+    kit: Path,
+    config: dict[str, str] | None = None,
 ) -> Plan:
     """The plan of one run of CASE (of SUITE) graded on FACTS, in the case repo REPO (its dir and
-    HEAD, as set up), on the kit KIT. The case's skills map is linked into the case repo first
-    (link_skills), so the launch the role gets, and the one graded here, takes it there."""
+    HEAD, as set up), on the kit KIT, the role's launch asked under CONFIG (role_launch `config`:
+    a --role-default run's planning never reads the box's overlay). The case's skills map is
+    linked into the case repo first (link_skills), so the launch the role gets, and the one graded
+    here, takes it there."""
     link_skills(check_evals().skill_dirs(suite, case), repo[0])
     if any("skill" in f for f in facts):
-        offered = offered_skills(kit / "agents" / f"{case['role']}.md", repo[0])
+        offered = offered_skills(kit / "agents" / f"{case['role']}.md", repo[0], config or {})
         facts = [skill_source(f, kit, repo[0], offered) if "skill" in f else f for f in facts]
     facts, shims = ran_setup(facts, repo[1])
     if case.get("review"):  # it keeps what it sent through its stand-ins (--help, Review)
@@ -2155,6 +2225,7 @@ def record(
         "model": run.model,
         "thinking": run.thinking,
         "role_overlay": inputs.get("role_overlay"),
+        "role_mode": inputs.get("role_mode"),
         "seconds": secs,
         "stop": w.get("stop"),
         "tool_calls": w.get("tool_calls"),
@@ -2291,6 +2362,7 @@ RUN_KEYS = (
     "model",
     "thinking",
     "role_overlay",
+    "role_mode",
     "seconds",
     "stop",
     "tool_calls",
@@ -2918,6 +2990,7 @@ RUN_INPUT_KEYS = (
     "model",
     "role_default",
     "role_overlay",
+    "role_mode",
     "fixture_head",
     "max_tool_calls",
     "timeout_s",
@@ -2997,6 +3070,112 @@ def launched(top: str, role: str) -> tuple[list[str], str | None]:
         if not rel.startswith(".."):
             out.append(rel + ("/" if f.endswith("/") else ""))
     return sorted(set(out)), None
+
+
+LAUNCHER = "scripts/pi-role"  # the launcher, compared by what it produces (launch_change)
+# The identity every launch_change ask gives the launcher (pi-role --help, Commit identity): one
+# fixed, so a role that would commit is asked as any other, both sides alike.
+MOVED_SHOWN = 6  # the most args and env lines a launcher's stale reason shows (launch_change)
+ASK_IDENTITY = '[identity]\nname = "qa verdict"\nemail = "qa-verdict@localhost"\n'
+
+
+def launch_change(top: str, sha: str, inputs: list[Result]) -> str | None:
+    """Why the launcher's launch of each run's role (INPUTS, the runs' input.json) differs between
+    the run's kit SHA (exported) and the working tree of the repo TOP, None when it does not (the
+    rule: quality #qc-fallback): each side asked by launch_of, both under one set of scratch
+    homes, config holding the run's input.json role_overlay sets as an overlay file, state the
+    fixed ASK_IDENTITY, and the caller's PATH without TOP's dirs; a side that gives no answer is
+    the why."""
+    asks: dict[tuple[str, str], None] = {}
+    for i in inputs:
+        ov = i.get("role_overlay")
+        sets = cast("Result", ov).get("sets") if isinstance(ov, dict) else None
+        asks[str(i.get("role")), json.dumps(sets or {}, sort_keys=True)] = None
+    real = os.path.realpath(top)
+    caller = os.pathsep.join(
+        d
+        for d in os.environ.get("PATH", "").split(os.pathsep)
+        if not (os.path.realpath(d) + "/").startswith(real + "/")
+    )
+    with tempfile.TemporaryDirectory(prefix="qa-verdict-launch-") as tmp:
+        t = Path(tmp)
+        (t / "kit").mkdir()
+        (t / "state" / "octo-feather").mkdir(parents=True)
+        (t / "state" / "octo-feather" / "onboarding.toml").write_text(ASK_IDENTITY)
+        err = export(Path(top), sha, t / "kit")
+        if err is not None:
+            return f"its kit {sha[:12]} not exported: {err}"
+        for n, (role, sets) in enumerate(asks):
+            config = t / f"config-{n}"
+            (config / "octo-feather" / "agents").mkdir(parents=True)
+            values = cast("Result", json.loads(sets))
+            if values:
+                (config / "octo-feather" / "agents" / f"{role}.md").write_text(
+                    "---\n" + "".join(f"{k}: {v}\n" for k, v in values.items()) + "---\n"
+                )
+            env = {
+                **os.environ,
+                "PATH": caller,
+                "XDG_CONFIG_HOME": str(config),
+                "XDG_STATE_HOME": str(t / "state"),
+                "XDG_CACHE_HOME": str(t / "cache"),
+            }
+            was, now = (
+                launch_of(kit, role, env, t / f"cwd-{n}-{k}")
+                for k, kit in enumerate((str(t / "kit"), top))
+            )
+            if isinstance(was, str):
+                return f"at kit {sha[:12]} it cannot answer for agents/{role}.md: {was}"
+            if isinstance(now, str):
+                return f"at HEAD it cannot answer for agents/{role}.md: {now}"
+            if was != now:
+                moved = [
+                    x[:82]
+                    for x in difflib.ndiff([*was[0], *was[1]], [*now[0], *now[1]])
+                    if x[:1] in "+-"
+                ]
+                return (
+                    f"its launch of agents/{role}.md differs: {'; '.join(moved[:MOVED_SHOWN])}"
+                    + ("; ..." if len(moved) > MOVED_SHOWN else "")
+                )
+    return None
+
+
+def launch_of(
+    kit: str, role: str, env: dict[str, str], cwd: Path
+) -> tuple[list[str], list[str]] | str:
+    """(the args and path of `pi-role --json`, the sorted lines of `pi-role --print-env`) of
+    KIT's launcher for agents/ROLE.md, run in the new empty dir CWD under ENV, KIT's root (as
+    given and resolved) as <KIT>, the args without `--model` and its value (by_model owns the
+    model); else why it gave none."""
+    cwd.mkdir()
+    roots = sorted({kit, os.path.realpath(kit)}, key=len, reverse=True)
+    out: list[str] = []
+    for flag in ("--json", "--print-env"):
+        p = subprocess.run(
+            [f"{kit}/scripts/pi-role", flag, f"{kit}/agents/{role}.md"],
+            capture_output=True,
+            text=True,
+            cwd=cwd,
+            env=env,
+            check=False,
+        )
+        if p.returncode:
+            why = p.stderr.strip()[-200:]
+            return f"{flag} exit {p.returncode}" + (f": {why}" if why else "")
+        text = p.stdout
+        for r in roots:
+            text = text.replace(r, "<KIT>")
+        out.append(text)
+    raw = safe_json(out[0])
+    args = raw.get("args") if isinstance(raw, dict) else None
+    if not isinstance(args, list):
+        return f"--json gave no args: {out[0].strip()[:200]}"
+    got = [str(a) for a in cast("list[object]", args)]
+    at = [n for n, a in enumerate(got) if a == "--model"]
+    got = [a for n, a in enumerate(got) if n not in at and n - 1 not in at]
+    path = raw.get("path") if isinstance(raw, dict) else None
+    return [*got, f"path={path}"], sorted(out[1].splitlines())
 
 
 def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> Stale | None:
@@ -3389,7 +3568,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         line = f"INSUFFICIENT {suite}/{cid}: run {rid}: missing: {why[0]}"
         rec = Pinned.json(
             arg, "INSUFFICIENT", why, [], None, stored=None, run=rid, kit=None, runs=None
-        )
+        ) | {"freshness": "missing"}
         return Pinned("INSUFFICIENT", line, why, None, rec)
     runs = [
         cast("Result", r)
@@ -3467,11 +3646,19 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         diff = run(
             ["git", "-C", top, "diff", "--no-renames", "--name-status", sha, head, "--", *paths]
         )
-        how = {"A": "added", "D": "deleted"}
         stale += [
-            Stale(p, how.get(k[:1], "changed"))
+            Stale(p, {"A": "added", "D": "deleted"}.get(k[:1], "changed"))
+            if p != LAUNCHER or not launch
+            else Stale(p, f"changed ({launch})")
+            for apart in [model_only(top, sha, head, role)]  # differing only in the model: by_model
+            # the launcher compared by what it produces (quality #qc-fallback; spec call gh1842-1)
+            for launch in [
+                launch_change(top, sha, [i for i, _, _ in got])
+                if f"M\t{LAUNCHER}" in diff.stdout.splitlines()
+                else None
+            ]
             for k, _, p in (ln.partition("\t") for ln in diff.stdout.splitlines())
-            if p
+            if p and not (k[:1] == "M" and (p in apart or (p == LAUNCHER and launch is None)))
         ]
         stale += [
             c
@@ -3485,40 +3672,181 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         if stale
         else f"fresh at HEAD {head[:12]}"
     )
-    word = "INSUFFICIENT" if missing or stale else verdict
+    # the overlay rule: spec roles#role-overlay (off_default, `unproven`)
+    word = (
+        "INSUFFICIENT"
+        if (
+            unproven := [
+                f"run {rid} {suite}/{cid}/{x['dir']}: {x['unproven']}" for x in ran if x["unproven"]
+            ]
+        )
+        or missing
+        or stale
+        else verdict
+    )
+    # stale by model: quality #qc-fallback (an overlay-made run: roles #role-overlay)
+    moved = [] if word == "INSUFFICIENT" else by_model(top, head, got)
     info, irec = informed(arg, top, (sha, head), (d, runs), paths)
     return Pinned(
         word,
         f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}"
-        + "".join(f"; {x}" for x in dict.fromkeys(x["said"] for x in ran if x["said"])),
-        missing + [str(x) for x in stale],
+        + "".join(f"; {m.said(head)}" for m in moved)
+        + "".join(f"; {x}" for x in dict.fromkeys(x["said"] for x in ran if x["said"]))
+        + "".join(f"; {x}" for x in dict.fromkeys(x["unproven"] for x in ran if x["unproven"])),
+        missing + unproven + [str(x) for x in stale],
         info,
         Pinned.json(
             arg,
             word,
-            missing,
+            missing + unproven,
             stale,
             irec,
             stored=verdict,
             run=rid,
             kit=sha,
             runs=count,
-            ran=[{k: v for k, v in x.items() if k != "said"} for x in ran],
-        ),
+            ran=[{k: v for k, v in x.items() if k not in ("said", "unproven")} for x in ran],
+            stale_by_model=[m.json() for m in moved],
+        )
+        | {"freshness": "missing" if missing else "stale" if stale else "fresh"},
     )
+
+
+def without_model(text: str) -> str:
+    """Role file TEXT with its frontmatter's `model:` line dropped, the rest byte for byte: the
+    frontmatter as this kit's launcher finds it (pi-role frontmatter); TEXT unchanged with none."""
+    fm = launcher(KIT).frontmatter(text)
+    head = f"---\n{fm[0]}\n---" if fm else ""
+    if not fm or not text.startswith(head):
+        return text
+    kept = [ln for ln in str(fm[0]).split("\n") if ln.partition(":")[0].strip() != "model"]
+    return "---\n" + "\n".join(kept) + "\n---" + text[len(head) :]
+
+
+def named_model(text: str) -> str | None:
+    """The model role file TEXT names, as this kit's launcher reads it with no overlay (pi-role
+    parse, as role_launch reads the role file); None when it names none or the launcher refuses
+    the file."""
+    with tempfile.TemporaryDirectory(prefix="qa-verdict-role-") as d:
+        p = Path(d) / "role.md"
+        p.write_text(text)
+        try:
+            fm, _ = launcher(KIT).parse(str(p))
+        except SystemExit:
+            return None
+    model = cast("dict[str, object]", fm).get("model")
+    return model if isinstance(model, str) and model else None
+
+
+def role_text(top: str, rev: str, role: str) -> str | None:
+    """agents/ROLE.md at REV in the repo TOP, None when it holds none."""
+    p = run(["git", "-C", top, "show", f"{rev}:agents/{role}.md"])
+    return None if p.returncode else p.stdout
+
+
+def model_only(top: str, sha: str, head: str, roles: list[str]) -> set[str]:
+    """Each agents/<role>.md of ROLES that differs between SHA and HEAD only in its frontmatter's
+    model line (quality #qc-fallback)."""
+    out: set[str] = set()
+    for r in roles:
+        was, now = role_text(top, sha, r), role_text(top, head, r)
+        if was is not None and now is not None and without_model(was) == without_model(now):
+            out.add(f"agents/{r}.md")
+    return out
+
+
+@dataclass(frozen=True)
+class ByModel:
+    """A run's model (RAN) other than the one its role file ROLE names at the judged head (NAMED):
+    stale by model (quality #qc-fallback)."""
+
+    role: str
+    ran: str
+    named: str
+
+    def said(self, head: str) -> str:
+        """Its words on the --verdict line."""
+        return (
+            f"stale by model: ran {self.ran}, agents/{self.role}.md at HEAD {head[:12]} names "
+            f"{self.named}"
+        )
+
+    def json(self) -> Fact:
+        return {"role": self.role, "ran": self.ran, "named": self.named}
+
+
+# --verdict's records in a qc demo's capture dir (octo-feather-qa --help, Verdict)
+VERDICT_RECORDS = "qa-verdict.jsonl"
+
+
+@dataclass(frozen=True)
+class Freshness:
+    """One --verdict --json record as its readers take it (Freshness.read): STALE, each stale item
+    `<path> <reason>` (None when no freshness was judged: a run missing or unreadable), BY_MODEL,
+    the roles stale by model, and SAID, what it said when no freshness was judged."""
+
+    stale: tuple[str, ...] | None
+    by_model: tuple[str, ...]
+    said: str
+
+    @staticmethod
+    def read(rec: object) -> Freshness:
+        """REC, one object of --verdict --json's array (octo-feather-qa --help, Verdict): a record
+        without a `freshness` this reader knows judged none."""
+        r = cast("Result", rec) if isinstance(rec, dict) else {}
+        how, why = r.get("freshness"), r.get("insufficient")
+        said = "; ".join(str(x) for x in cast("list[object]", why)) if isinstance(why, list) else ""
+        if how not in ("fresh", "stale"):
+            return Freshness(None, (), f"{r.get('pin')}: {how or 'no freshness'}: {said}")
+        stale = cast("list[Result]", r.get("stale") or [])
+        roles = cast("list[Result]", r.get("stale_by_model") or [])
+        return Freshness(
+            tuple(f"{x.get('path')} {x.get('reason')}" for x in stale),
+            tuple(sorted({str(x.get("role")) for x in roles})),
+            said,
+        )
+
+
+def by_model(top: str, head: str, got: list[tuple[Result, Result, Result]]) -> list[ByModel]:
+    """Each distinct way a run of GOT (its input.json, grading.json and result.json) ran a model
+    other than its role file names at HEAD: as run, result.json's, else input.json's; a run or role
+    file naming none differs from nothing."""
+    out: dict[ByModel, None] = {}
+    for inp, _, res in got:
+        role = str(inp.get("role"))
+        text = role_text(top, head, role)
+        named = named_model(text) if text is not None else None
+        ran = res.get("model") or inp.get("model")
+        if isinstance(ran, str) and ran and named and ran != named:
+            out[ByModel(role, ran, named)] = None
+    return [*out]
 
 
 def off_default(dn: object, inp: Result, res: Result) -> Result:
     """One stored run's model and thinking as run (its result.json), the role overlay that set
     values (input.json, else result.json), and each of the two that differs from its role file's
     default (input.json role_default; --help, Verdict), with `said`, the verdict line's words when
-    one differs, else None. A run stored before these were recorded differs from nothing."""
+    one differs, else None; and `unproven`, the verdict's insufficient-evidence words when its
+    record names an overlay that set the model or thinking (rule: roles spec #role-overlay; words:
+    --help, Verdict), else None. A run stored before these were recorded differs from nothing."""
     default = inp.get("role_default")
     dflt = cast("Result", default) if isinstance(default, dict) else {}
     got = {k: res.get(k) for k in ("model", "thinking")}
     off = {k: dflt[k] for k, v in got.items() if v and dflt.get(k) and v != dflt[k]}
     ov = inp.get("role_overlay") or res.get("role_overlay")
     file = cast("Result", ov).get("file") if isinstance(ov, dict) else None
+    sets = cast("Result", ov).get("sets") if isinstance(ov, dict) else None
+    set_ = (
+        {k: v for k, v in cast("Result", sets).items() if k in ("model", "thinking") and v}
+        if isinstance(sets, dict)
+        else {}
+    )
+    unproven = (
+        f"did not prove its role file's default: made under role overlay {file}, which set "
+        + ", ".join(f"{k} {v}" for k, v in set_.items())
+        if set_
+        else None
+    )
     said = (
         f"ran {got['model']} thinking {got['thinking']}, off its role file's default ("
         + ", ".join(f"{k} {v}" for k, v in off.items())
@@ -3527,7 +3855,14 @@ def off_default(dn: object, inp: Result, res: Result) -> Result:
         if off
         else None
     )
-    return {"dir": dn, **got, "role_overlay": file, "off_default": off, "said": said}
+    return {
+        "dir": dn,
+        **got,
+        "role_overlay": file,
+        "off_default": off,
+        "said": said,
+        "unproven": unproven,
+    }
 
 
 @dataclass(frozen=True)

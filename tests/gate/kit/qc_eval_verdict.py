@@ -6,20 +6,23 @@ OCTO_FEATHER_QA_DIR at its first commit, judged through octo-feather-qc running 
 `octo-feather-qa --verdict RUN/s1/c1`. No model, no live Herdr. --verdict's freshness rules, run
 as the command in the judged repo (verdict_freshness, verdict_insufficient; seam on #1365): a
 target holding the implementer's role, launched by the kit's pi-role, its stored runs produced on
-its own suite as the command does (testkit/qa_box.py, Qa.evaluation), at its first commit."""
+its own suite as the command does (testkit/qa_box.py, Qa.evaluation), at its first commit. A role
+file's model line moved (quality#acceptance-qc-eval-stale-model, seams on #1865): --verdict
+(verdict_stale_model) and qc's demo and status row (qc_stale_model), on runs stored by hand."""
 
 from __future__ import annotations
 
 import json
 import re
 import shutil
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, cast
 
 from testkit import ROOT, Scratch, kit, main, tool_homes
 from testkit.opens import opens_whole
 from testkit.qa_box import Config, Qa
-from testkit.qc import qc, reports, target
+from testkit.qc import STATUS, qc, reports, target
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -70,10 +73,11 @@ def store(  # noqa: PLR0913  # a stored run's own fields
     run: str = RUN,
     *,
     opened: tuple[str, ...] = (),
+    model: str | None = None,
 ) -> None:
     """A stored run RUN of s1/CASE at kit SHA, one run per VERDICTS (--runs), as
     octo-feather-qa writes it, each run's open record whole: OPENED, the kit files it opened
-    beyond its launch (testkit/opens.py)."""
+    beyond its launch (testkit/opens.py); MODEL, the model each run's result.json records."""
     d = s.root / "qa" / run / "s1" / str(case["id"])
     runs: list[dict[str, object]] = []
     for k, v in enumerate(verdicts, 1):
@@ -100,7 +104,15 @@ def store(  # noqa: PLR0913  # a stored run's own fields
         )
         (rd / "grading.json").write_text(json.dumps({"facts": facts, "deciding": []}))
         (rd / "result.json").write_text(
-            json.dumps({"suite": "s1", "id": case["id"], "verdict": v, **kits})
+            json.dumps(
+                {
+                    "suite": "s1",
+                    "id": case["id"],
+                    "verdict": v,
+                    **kits,
+                    **({"model": model} if model else {}),
+                }
+            )
         )
         runs.append({"run": k, "dir": f"run-{k}", "verdict": v})
     top: dict[str, object] = {
@@ -371,7 +383,204 @@ def verdict_overlay(s: Scratch) -> None:
     assert "evals/fixtures/ov tree changed" in out.splitlines()[-1], out
 
 
+# The model world (quality#acceptance-qc-eval-stale-model): the worker's role file names a model
+# and thinking level, its runs recorded on that model (OLD); a head moving only its model line.
+OLD, NEW = "p/old-model", "p/new-model"
+RUN2 = "20260101T000001Z-def456"
+ROLE_FILE = "---\nname: worker\nmodel: {model}\nthinking: {thinking}\n---\n\nthe worker role\n"
+
+
+def role(model: str = OLD, thinking: str = "high", body: str = "") -> tuple[tuple[str, str], ...]:
+    """The worker's role file naming MODEL and THINKING, BODY added to its text."""
+    return (("agents/worker.md", ROLE_FILE.format(model=model, thinking=thinking) + body),)
+
+
+def model_world(s: Scratch) -> tuple[Path, str]:
+    """The target, its worker role file naming OLD, and runs RUN (on OLD) and RUN2 (on NEW: made
+    with --model before the default moved) stored at its first commit; (repo, its head)."""
+    r = target(s, {**FILES, **dict(role())}, exe=("scripts/pi-role",))
+    sha = s.git(r, "rev-parse", "HEAD~1")
+    store(s, sha, model=OLD)
+    store(s, sha, run=RUN2, model=NEW)
+    s.env["OCTO_FEATHER_QA_DIR"] = str(s.root / "qa")
+    s.env |= tool_homes()
+    return r, s.git(r, "rev-parse", "HEAD")
+
+
+def said(
+    s: Scratch, r: Path, *pins: str, want: int
+) -> tuple[list[str], str, list[dict[str, object]]]:
+    """`octo-feather-qa --verdict PINS` in R, exiting WANT, then with --json: (stdout lines, the
+    last stderr line, the --json records)."""
+    q = kit("octo-feather-qa")
+    ran = s.run([q, "--verdict", *pins], cwd=r, want=want)
+    sys.stdout.write(f"{ran.out}\n{ran.err}\n")
+    js = json.loads(s.run([q, "--verdict", "--json", *pins], cwd=r, want=want).out)
+    return ran.out.splitlines(), (ran.err.splitlines() or [""])[-1], js
+
+
+def verdict_stale_model(s: Scratch) -> None:
+    """--verdict, line and --json, in the judged repo on the model world: RUN and RUN2 at a head
+    moving the worker role file's model line, RUN at heads moving its thinking line and its body
+    with its model (the rule: quality #qc-fallback; what each gives: the asserts)."""
+    r, h1 = model_world(s)
+    lines, _, js = said(s, r, PIN, want=0)
+    assert lines[0].endswith(f"; fresh at HEAD {h1[:12]}"), lines
+    assert js[0]["stale_by_model"] == [], js
+    sha = s.git(r, "rev-parse", "HEAD~1")[:12]  # the runs' kit
+    change(s, r, h1, role(model=NEW))
+    h2 = s.git(r, "rev-parse", "HEAD")[:12]
+    lines, _, js = said(s, r, PIN, f"{RUN2}/s1/c1", want=0)
+    assert lines[0] == (
+        f"PASS s1/c1: stored PASS, run {RUN}, kit {sha}, "
+        f"runs 2/2 passed; fresh at HEAD {h2}; stale by model: ran {OLD}, agents/worker.md "
+        f"at HEAD {h2} names {NEW}"
+    ), lines
+    assert lines[1].endswith(f"; fresh at HEAD {h2}"), lines
+    assert (js[0]["verdict"], js[0]["stale"], js[0]["insufficient"]) == ("PASS", [], []), js
+    assert js[0]["stale_by_model"] == [{"role": "worker", "ran": OLD, "named": NEW}], js
+    assert js[1]["stale_by_model"] == [], js
+    for files in (role(thinking="max"), role(model=NEW, body="a new rule\n")):
+        change(s, r, h1, files)
+        lines, err, js = said(s, r, PIN, want=INSUFFICIENT)
+        assert lines[0].startswith(f"INSUFFICIENT s1/c1: stored PASS, run {RUN}"), lines
+        assert "stale by model" not in lines[0], lines
+        assert lines[0].endswith(": agents/worker.md changed"), lines
+        assert err.startswith("octo-feather-qa: insufficient evidence: "), err
+        assert err.endswith("agents/worker.md changed"), err
+        assert js[0]["stale_by_model"] == [], js
+
+
+def qc_stale_model(s: Scratch) -> None:
+    """`octo-feather-qc` on the model world: `qc 5 acceptance-a` on main, then on a lane branch
+    whose one commit moves the worker role file's model line `qc 9` with no id, its report and
+    status row read back, then `octo-feather-spec-status check` and `show` (the rules: quality
+    #qc-reprove, issue-lifecycle #spec-status-model; where qc reads the roles: octo-feather-qc
+    --help; what each gives: the asserts)."""
+    r, _ = model_world(s)
+    qc(s, r, "5", "acceptance-a", want=0)
+    row = json.loads((r / STATUS).read_text())["criteria"]["acceptance-a"]
+    assert (row["status"], row["pr"], "stale_by_model" in row) == ("built", 5, False), row
+    s.git(r, "checkout", "-q", "-b", "lane")
+    (r / "agents/worker.md").write_text(role(model=NEW)[0][1])
+    s.git(r, "commit", "-qam", "worker model")
+    head = s.git(r, "rev-parse", "HEAD")
+    ran = qc(s, r, "9", want=0)
+    sys.stdout.write(f"{ran.out}\n{ran.err}\n")
+    assert "\n  made stale by this lane: agents/worker.md\n  stale by model: worker\n" in ran.out, (
+        ran.out
+    )
+    rep = reports(s, head)[-1]
+    [res] = cast("list[dict[str, object]]", rep["results"])
+    assert (res["verdict"], res["evidence"], res["stale_by_model"]) == (
+        "pass",
+        "complete",
+        ["worker"],
+    ), res
+    # read from the --json records the demo's --verdict wrote to its capture dir, never its line
+    [cap] = cast("list[dict[str, object]]", rep["captures"])
+    assert cap["screenshots"] == ["qa-verdict.jsonl"], cap
+    assert res["reprove"] == {"paths": ["agents/worker.md"]}, res
+    assert f"stale by model: ran {OLD}, agents/worker.md at HEAD {head[:12]} names {NEW}" in str(
+        res["output"]
+    ), res
+    row = json.loads((r / STATUS).read_text())["criteria"]["acceptance-a"]
+    got = (row["status"], row["pr"], row["commit"], row["stale_by_model"])
+    assert got == ("built", 5, head, ["worker"]), row
+    st = kit("octo-feather-spec-status")
+    s.run([st, "check", "docs/specs"], cwd=r)
+    shown = s.run([st, "show", STATUS], cwd=r).out
+    row_line = r"acceptance-a: built \(PR #5\), .*, stale by model: worker$"
+    assert re.search(row_line, shown, re.MULTILINE), shown
+
+
+# The launcher world (quality#acceptance-qc-eval-verdict, its launcher clause: spec quality
+# #qc-fallback; seam on #1867): a launcher at the target's boundary answering --launch-set as
+# PI_ROLE does, and --json and --print-env in pi-role's forms (scripts/pi-role --help), each
+# naming its kit root, its --json naming {model}, the model the fixture gives it. {extra} adds to
+# its --json args, {more} a line to its script.
+LAUNCHER = r"""#!/bin/sh
+top=$(cd "$(dirname "$0")/.." && pwd -P)
+{more}case $1 in
+--launch-set) printf '{{"files": {{"%s": "", "%s/scripts/pi-role": "", '\
+'"%s/extensions/e.ts": ""}}}}\n' \
+  "$2" "$top" "$top";;
+--json) printf '{{"args": ["--model", "{model}", "--extension", "%s/extensions/e.ts"{extra}], '\
+'"path": "%s/bin:/usr/bin"}}\n' "$top" "$top";;
+--print-env) printf 'GIT_CONFIG_VALUE_0=%s/scripts/merge %%O\n' "$top";;
+*) exit 64;;
+esac
+"""
+
+
+def launcher(model: str = OLD, extra: str = "", more: str = "") -> tuple[tuple[str, str], ...]:
+    """The launcher, its --json naming MODEL, EXTRA added to its --json args, MORE a line of its
+    script."""
+    return (("scripts/pi-role", LAUNCHER.format(model=model, extra=extra, more=more)),)
+
+
+def verdict_launcher(s: Scratch) -> None:
+    """--verdict in the judged repo (the launcher clause: quality #qc-fallback) on runs stored at
+    a kit whose launcher answers, at heads: the launcher reworded (fresh, 0); its --json adding an
+    extension (77, naming it); the role file's model line moved, the launcher naming the new model
+    (stale by model, 0); and runs stored at a kit whose launcher refuses --print-env (77, naming
+    it)."""
+    r = target(s, {**FILES, **dict(role()), **dict(launcher())}, exe=("scripts/pi-role",))
+    sha = s.git(r, "rev-parse", "HEAD~1")
+    store(s, sha, model=OLD)
+    s.env["OCTO_FEATHER_QA_DIR"] = str(s.root / "qa")
+    s.env |= tool_homes()
+    h1 = s.git(r, "rev-parse", "HEAD")
+    edit = "# the launcher, reworded\n"
+    change(s, r, h1, launcher(more=edit))
+    h2 = s.git(r, "rev-parse", "HEAD")[:12]
+    lines, _, js = said(s, r, PIN, want=0)
+    assert lines == [
+        f"PASS s1/c1: stored PASS, run {RUN}, kit {sha[:12]}, runs 2/2 passed; fresh at HEAD {h2}"
+    ], lines
+    assert (js[0]["stale"], js[0]["insufficient"]) == ([], []), js
+    change(s, r, h1, launcher(extra=', "--extension", "f.ts"'))
+    lines, err, js = said(s, r, PIN, want=INSUFFICIENT)
+    assert lines[0].startswith(f"INSUFFICIENT s1/c1: stored PASS, run {RUN}"), lines
+    assert "scripts/pi-role changed" in lines[0], lines
+    assert "f.ts" in lines[0], lines
+    assert "scripts/pi-role changed" in err, err
+    stale = cast("list[dict[str, object]]", js[0]["stale"])
+    assert [x["path"] for x in stale] == ["scripts/pi-role"], js
+    change(s, r, h1, (*role(model=NEW), *launcher(model=NEW, more=edit)))
+    h3 = s.git(r, "rev-parse", "HEAD")[:12]
+    lines, _, js = said(s, r, PIN, want=0)
+    assert lines == [
+        (
+            f"PASS s1/c1: stored PASS, run {RUN}, kit {sha[:12]}, runs 2/2 passed; fresh at HEAD "
+            f"{h3}; stale by model: ran {OLD}, agents/worker.md at HEAD {h3} names {NEW}"
+        )
+    ], lines
+    assert js[0]["stale"] == [], js
+    # the runs' kit: a launcher refusing --print-env; the head's answers
+    s.git(r, "reset", "-q", "--hard", h1)
+    change(s, r, h1, launcher(more='[ "$1" = --print-env ] && exit 2\n'))
+    old = s.git(r, "rev-parse", "HEAD")
+    (r / "scripts/pi-role").write_text(launcher(more=edit)[0][1])
+    s.git(r, "commit", "-qam", "the launcher answers --print-env")
+    shutil.rmtree(s.root / "qa")
+    store(s, old, model=OLD)
+    lines, err, js = said(s, r, PIN, want=INSUFFICIENT)
+    assert lines[0].startswith(f"INSUFFICIENT s1/c1: stored PASS, run {RUN}"), lines
+    assert "scripts/pi-role changed" in lines[0], lines
+    assert f"at kit {old[:12]}" in lines[0], lines
+    assert "scripts/pi-role changed" in err, err
+
+
 if __name__ == "__main__":
     main(
-        same_verdict, insufficient, carry, verdict_freshness, verdict_insufficient, verdict_overlay
+        same_verdict,
+        insufficient,
+        carry,
+        verdict_freshness,
+        verdict_insufficient,
+        verdict_overlay,
+        verdict_stale_model,
+        qc_stale_model,
+        verdict_launcher,
     )
