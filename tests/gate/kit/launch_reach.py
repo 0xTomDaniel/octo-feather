@@ -67,18 +67,22 @@ def caller_box() -> tuple[Path, Path]:
     return pi, state
 
 
+def entries(d: Path) -> list[str]:
+    """D's entry names, none when D is no dir."""
+    return sorted(x.name for x in d.iterdir()) if d.is_dir() else []
+
+
 def seen_box(root: Path) -> tuple[list[str], list[str], dict[str, str], list[str]]:
     """What a scenario under ROOT could have written on the caller's box: the Pi dir's entries,
     the state dir's entries, each file under the Pi dir's octo-feather/ by digest, and the
     director log's lines naming ROOT."""
     pi, state = caller_box()
-    ls = lambda d: sorted(x.name for x in d.iterdir()) if d.is_dir() else []  # noqa: E731
     reach = pi / "octo-feather"
     files = sorted(f for f in reach.rglob("*") if f.is_file()) if reach.is_dir() else []
     sums = {str(f): hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
     log = state / "director.handoffs.jsonl"
     lines = log.read_text(errors="replace").splitlines() if log.is_file() else []
-    return ls(pi), ls(state), sums, [x for x in lines if str(root) in x]
+    return entries(pi), entries(state), sums, [x for x in lines if str(root) in x]
 
 
 def box_untouched(scenario: Callable[[Scratch], None]) -> Callable[[Scratch], None]:
