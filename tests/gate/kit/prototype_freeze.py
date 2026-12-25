@@ -217,7 +217,7 @@ class Browser:
             "AGENT_BROWSER_SESSION": f"prototype-freeze-{os.getpid()}",
         }
 
-    def ab(self, *a: str) -> str:
+    def _ab(self, *a: str) -> str:
         p = subprocess.run(
             [AB, *a], env=self.env, capture_output=True, text=True, timeout=STEP_S, check=False
         )
@@ -228,9 +228,9 @@ class Browser:
 
     def commit_line(self, url: str) -> tuple[str, str]:
         """URL's page opened, once its commit line is drawn: (its text, the id's title)."""
-        self.ab("open", url)
-        self.ab("wait", "--fn", 'document.getElementById("hx-proto-commit") !== null')
-        printed = cast("str", valid(self.ab("eval", COMMIT_LINE), {"type": "string"}, "the line"))
+        self._ab("open", url)
+        self._ab("wait", "--fn", 'document.getElementById("hx-proto-commit") !== null')
+        printed = cast("str", valid(self._ab("eval", COMMIT_LINE), {"type": "string"}, "the line"))
         text, title = cast("list[str]", valid(printed, LINED, "the commit line"))
         return " ".join(text.split()), title
 
