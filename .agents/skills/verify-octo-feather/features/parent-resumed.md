@@ -30,5 +30,6 @@ Herdr and the box's systemd user manager are the stand-ins: the kit's testkit He
 
 ## Gotchas
 
+- The supervisor's reach proof (`pi-role --help`, Reach proof) is made first in the scratch HOME's Pi agent dir by one `pi-role --json` with the kit's probe stub `tests/fixtures/pi-probe` first on PATH: a precondition, no model called.
 - The drive writes a director `reflection` line first, so the start runs no director reflection in the background.
 - pi-role's "external skill ... not installed" lines on stderr are expected: the scratch target has no spec-chat skills.

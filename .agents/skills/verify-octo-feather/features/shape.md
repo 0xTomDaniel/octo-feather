@@ -36,3 +36,4 @@ Run: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive shape
 - The shaper lists `web`: its web servers are registered at session start and fail to connect inside the namespace, which the run survives. The namespace, not a stub, keeps every request but the fake provider's from leaving.
 - The kit's `just` is mise-shimmed: under a private HOME mise would try to install it, so the drive passes mise's own data dir (`mise doctor --json`) and a scratch `MISE_STATE_DIR`.
 - A pass proves what Pi offers the model, not that the shaper reads a skill at its step: that is an eval case's (`just qa`).
+- The shaper's reach proof for `fake/fake` (`pi-role --help`, Reach proof) is made first in the scratch agent dir by one `pi-role --json` with the kit's probe stub `tests/fixtures/pi-probe` first on PATH, so the fake provider's requests are the launch's alone.

@@ -24,7 +24,6 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -157,15 +156,20 @@ def keep(at: Path, session: Path | None, rec: Record | None) -> str:
     """The probe's SESSION record copied to AT, else proof REC written there (None: an old one
     removed); '' or why not (a read-only store, as in the qc sandbox)."""
     try:
-        at.parent.mkdir(parents=True, exist_ok=True)
-        if session:
-            shutil.copyfile(session, at)
-        elif rec is None:
+        if rec is None and not session:
             at.unlink(missing_ok=True)
         else:
-            tmp = at.with_suffix(".tmp")
-            tmp.write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
-            tmp.replace(at)
+            at.parent.mkdir(parents=True, exist_ok=True)
+            # a name of its own: launches proving at once each write theirs, the last one kept
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", dir=at.parent, prefix=f".{at.name}.", delete=False
+            ) as f:
+                f.write(
+                    session.read_text(encoding="utf-8")
+                    if session
+                    else json.dumps(rec, indent=1) + "\n"
+                )
+            Path(f.name).replace(at)
     except OSError as e:
         return f"not kept ({e})"
     return ""
@@ -177,7 +181,7 @@ def prove(model: str, source: str, own: Own, env: Mapping[str, str]) -> Proof | 
     vendor, _, mid = model.partition("/")
     models = agent_dir(env) / "models.json"
     at = agent_dir(env) / "octo-feather" / "reach" / vendor / f"{mid}.json"
-    if not vendor or not mid or "/" in mid or mid.startswith("."):
+    if not vendor or not mid or "/" in mid or "." in (vendor[0], mid[0]):
         return f"model {model!r} is no vendor/id; fix: name it as vendor/id in {source}"
     try:
         old = current(json.loads(at.read_text(encoding="utf-8")))

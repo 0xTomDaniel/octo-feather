@@ -30,9 +30,10 @@ name): the next launch exits 0, the provider saw one new request, and its stderr
 proved again, naming the models file, with the provider and model the new record showed.
 
 Each scenario runs on the scratch box alone (box_untouched): the caller's own Pi agent dir and
-octo-feather state dir (the real box's, when the gate runs there) keep their entries, no reach
-proof appears or changes in that Pi dir, and no director log line there names the scenario's
-scratch dir. Whole dirs are not compared: the box's live agents write in them meanwhile."""
+octo-feather state dir (the real box's, when the gate runs there): no reach proof of the
+scenario's models appears or changes in that Pi dir, and no director log line there names the
+scenario's scratch dir. Whole dirs are not compared: the box's live agents write in them
+meanwhile."""
 
 from __future__ import annotations
 
@@ -67,22 +68,16 @@ def caller_box() -> tuple[Path, Path]:
     return pi, state
 
 
-def entries(d: Path) -> list[str]:
-    """D's entry names, none when D is no dir."""
-    return sorted(x.name for x in d.iterdir()) if d.is_dir() else []
-
-
-def seen_box(root: Path) -> tuple[list[str], list[str], dict[str, str], list[str]]:
-    """What a scenario under ROOT could have written on the caller's box: the Pi dir's entries,
-    the state dir's entries, each file under the Pi dir's octo-feather/ by digest, and the
-    director log's lines naming ROOT."""
+def seen_box(root: Path) -> tuple[dict[str, str], list[str]]:
+    """What a scenario under ROOT could have written on the caller's box: the proof files of the
+    scenario's models in the Pi dir by digest, and the director log's lines naming ROOT."""
     pi, state = caller_box()
-    reach = pi / "octo-feather"
-    files = sorted(f for f in reach.rglob("*") if f.is_file()) if reach.is_dir() else []
-    sums = {str(f): hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    reach = pi / "octo-feather" / "reach" / "anthropic"
+    files = [reach / f"{m}{x}" for m in (SERVED, UNSERVED, FUZZY) for x in (".json", ".jsonl")]
+    sums = {str(f): hashlib.sha256(f.read_bytes()).hexdigest() for f in files if f.is_file()}
     log = state / "director.handoffs.jsonl"
     lines = log.read_text(errors="replace").splitlines() if log.is_file() else []
-    return entries(pi), entries(state), sums, [x for x in lines if str(root) in x]
+    return sums, [x for x in lines if str(root) in x]
 
 
 def box_untouched(scenario: Callable[[Scratch], None]) -> Callable[[Scratch], None]:
