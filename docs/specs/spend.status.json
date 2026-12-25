@@ -6,8 +6,8 @@
     "acceptance-spend-bench": {
       "status": "built",
       "pr": 1720,
-      "record": "20261225T002233Z-16f2b4e1",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T052941Z-d38628a8",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/qa-bench.sh"
       ]

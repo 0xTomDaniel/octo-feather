@@ -41,8 +41,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261225T002213Z-6d5631e6",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T052916Z-65494478",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -114,8 +114,8 @@
     "acceptance-disposable-findings": {
       "status": "built",
       "pr": 1447,
-      "record": "20261225T003305Z-36e442f0",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T053621Z-02a92d8f",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": []
     },
     "acceptance-disposable-outside": {
@@ -130,8 +130,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261225T032744Z-e0f1eed3",
-      "commit": "0999560be4553c0fd8bd0d40fa696db089f5a0dc",
+      "record": "20261225T052916Z-b272aa3d",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/qa-ran-prototype.sh"
       ]
@@ -157,15 +157,15 @@
     "acceptance-shaper-discovery": {
       "status": "built",
       "pr": 1447,
-      "record": "20261225T003306Z-a20d895b",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T053622Z-abe95aa2",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
       "pr": 1447,
-      "record": "20261225T003308Z-181efc44",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T053624Z-43f12449",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": []
     },
     "acceptance-build-context": {

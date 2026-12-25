@@ -183,11 +183,8 @@
       "pr": null
     },
     "acceptance-general-worker-no-implementation": {
-      "status": "built",
-      "pr": 1021,
-      "record": "20261225T003159Z-539c8dd3",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-supervisor-delegates-execution": {
       "status": "planned",
@@ -361,8 +358,8 @@
     "acceptance-overlay-eval": {
       "status": "built",
       "pr": 1781,
-      "record": "20261225T002231Z-bdf527ff",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T052939Z-a0f9f477",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]
@@ -370,8 +367,8 @@
     "acceptance-overlay-qc": {
       "status": "built",
       "pr": 1781,
-      "record": "20261225T002232Z-184ce713",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T052940Z-01a82176",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]
@@ -379,8 +376,8 @@
     "acceptance-overlay-eval-default": {
       "status": "built",
       "pr": 1868,
-      "record": "20261225T002118Z-b2de7b28",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T052940Z-59ee135a",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]
@@ -388,8 +385,8 @@
     "acceptance-overlay-eval-default-box": {
       "status": "built",
       "pr": 1868,
-      "record": "20261225T002119Z-0c298221",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T052940Z-b66f67b5",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]
@@ -397,8 +394,8 @@
     "acceptance-overlay-not-default-proof": {
       "status": "built",
       "pr": 1868,
-      "record": "20261225T002119Z-571828b5",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261225T052941Z-1e7d5c45",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/gate/kit/role_overlay_eval.py"
       ]

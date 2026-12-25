@@ -39,11 +39,8 @@
       "pr": null
     },
     "acceptance-real-blocker": {
-      "status": "built",
-      "pr": 1021,
-      "record": "20261225T003240Z-d4944ef1",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-no-routine-traffic": {
       "status": "planned",
@@ -104,8 +101,8 @@
     "acceptance-resume-live-space": {
       "status": "built",
       "pr": 1696,
-      "record": "20261225T045725Z-a63a9e59",
-      "commit": "93c926288e4cad066331694037387c75f7fd424d",
+      "record": "20261225T052846Z-3670cf41",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/herdr-say-resume.sh"
       ]
@@ -271,8 +268,8 @@
     "acceptance-report-review-notes": {
       "status": "built",
       "pr": 1604,
-      "record": "20261225T045730Z-c53b6f4d",
-      "commit": "93c926288e4cad066331694037387c75f7fd424d",
+      "record": "20261225T052851Z-33bd5c68",
+      "commit": "ae23d55524aac5d7e172062478af639e1ade15ce",
       "tests": [
         "tests/gate/kit/lane_report.py"
       ]
