@@ -9458,7 +9458,7 @@ def drive_scratch_lanes(f: Feature, sc: Path, env: dict[str, str]) -> None:
     then the same roots in a factory dir under /dev/shm, a tmpfs, `memory` (`memory-held`) names the scratch held in
     memory, its total and each lane's share. Each root closed after, the /dev/shm dir removed: it is memory."""
     top = sc / "state" / "octo-feather"
-    shm = Path(tempfile.mkdtemp(prefix="of-verify-", dir="/dev/shm"))  # noqa: S108  a real tmpfs: memory-held
+    shm = Path(tempfile.mkdtemp(prefix="of-verify-", dir="/dev/shm"))  # a real tmpfs: memory-held
     logs = (top / "lanes" / "gh1.handoffs.jsonl", top / "sessions" / "other" / "lanes" / "gh1.handoffs.jsonl")
     agents = (("v1", logs[0], 2), ("v2", logs[1], 1), ("v3", None, 1))
     for sid, log, _ in agents:
@@ -9469,7 +9469,7 @@ def drive_scratch_lanes(f: Feature, sc: Path, env: dict[str, str]) -> None:
             log.write_text(json.dumps(line) + "\n")
 
     def totals(c: Case) -> list[list[str]]:
-        return [re.split(r" {2,}", x) for x in (c.out.split("\n\n") + ["", ""])[1].splitlines()]
+        return [re.split(r" {2,}", x) for x in [*c.out.split("\n\n"), "", ""][1].splitlines()]
 
     try:
         for fac in (Path(f.env["OCTO_FEATHER_SCRATCH"]), shm):
