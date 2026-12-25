@@ -197,6 +197,29 @@ def kit(name: str) -> str:
     return str(ROOT / "scripts" / name)
 
 
+def proved(
+    s: Scratch, kit_dir: Path, role: str, log: Path | None = None, *, overlaid: bool = False
+) -> None:
+    """S's box holding the reach proof of ROLE's role file model (scripts/reach.py), the
+    precondition of a scenario counting what its own launch sends: one `pi-role --json
+    agents/ROLE.md` of KIT_DIR in an empty dir with no role overlay (an empty config home), so
+    no overlay line of it reaches the scenario's director log; then LOG, the model provider's
+    request log, emptied of the probe's request; no LOG (no provider): the probe answered by the
+    probe's stub pi (tests/fixtures/pi-probe) first on that launch's PATH. OVERLAID: the model
+    S's box overlay sets instead, that launch under S's config home."""
+    cwd = s.root / "proof-cwd"
+    cwd.mkdir(exist_ok=True)
+    cmd = [str(kit_dir / "scripts" / "pi-role"), "--json", str(kit_dir / "agents" / f"{role}.md")]
+    env = s.env if overlaid else {**s.env, "XDG_CONFIG_HOME": str(cwd)}
+    if log is None:
+        env = {**env}
+        env["PATH"] = os.pathsep.join([str(FIXTURES / "pi-probe"), env["PATH"]])
+    r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+    assert r.returncode == 0, f"no reach proof of {role}'s model: {r.stderr}"
+    if log is not None:
+        log.write_text("")
+
+
 def real_pi() -> str:
     """Pi as the box installs it, at the kit's pin (pi-version), found on the caller's PATH (a
     scratch PATH's first pi is the classifier stand-in, FAKES); fails naming the install command,

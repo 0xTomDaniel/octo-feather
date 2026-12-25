@@ -85,7 +85,7 @@ for role in ROLES:
     # {tracker} is the default tracker's skill, github-issues). Its config dir empty too: the committed role file
     # judged alone, no box's role overlay merged (spec roles#role-overlay).
     with tempfile.TemporaryDirectory() as empty:
-        r = subprocess.run([os.path.join(ROOT, "scripts/pi-role"), "--json", path], capture_output=True, text=True, cwd=empty,
+        r = subprocess.run([os.path.join(ROOT, "scripts/pi-role"), "--args", path], capture_output=True, text=True, cwd=empty,
                            env={**os.environ, "XDG_CONFIG_HOME": empty})
     if r.returncode != 0:
         err(f"{rel}: pi-role failed: {r.stderr.strip()}")

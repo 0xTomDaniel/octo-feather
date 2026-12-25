@@ -140,6 +140,10 @@ provider() {
   [[ -s "$t/port" ]] || fail "fake provider did not start"
   printf '{"providers":{"fake":{"baseUrl":"http://127.0.0.1:%s/v1","api":"openai-completions","apiKey":"x","models":[{"id":"fake"}]}}}\n' \
     "$(cat "$t/port")" > "$t/agent/models.json"
+  # The box's reach proof of fake/fake for this models file (scripts/reach.py), its probe answered by the probe's
+  # stub pi (tests/fixtures/pi-probe), never this provider, whose requests the cases count.
+  (cd "$t/repo" && pienv PATH="$kit/tests/fixtures/pi-probe:$t/bin:$PATH" "$kit/scripts/pi-role" --json \
+    "$kit/agents/implementer.md" --model fake/fake >/dev/null 2>&1) || fail "no reach proof of fake/fake"
 }
 # Pi's environment: nothing inherited but PATH (the fake herdr-say first), as a pane launch has it
 # (parent route set) unless ROUTE is emptied.

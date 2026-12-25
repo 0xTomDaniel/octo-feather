@@ -419,6 +419,7 @@ class Qa:
         for n in ("pi", "gh"):
             (b / n).unlink()
         shutil.copy(HERE / "pi_agent.py", b / "pi")
+        shutil.copy(HERE / "pi_probe.py", b / "pi_probe.py")  # the copy's reach probe answer
         node = pinned("node", shutil.which("mise"))
         registry = FIXTURES / "qa-bench" / "registry.mjs"
         self.stub("pi-extension", f'exec "{node}" "{registry}" "$@"')

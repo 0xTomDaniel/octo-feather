@@ -5,21 +5,23 @@ set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 export XDG_STATE_HOME="$t/state"; "$kit/scripts/pi-role" --set-identity t t@t >/dev/null   # the commit identity a role launch needs (#665)
+export PI_CODING_AGENT_DIR="$t/agent"   # the box's reach proofs a launch keeps (scripts/reach.py): this test's own
 g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
 mkdir -p "$t/home/.agents/skills/spec-chat-review" "$t/repo"
 echo "# home" > "$t/home/.agents/skills/spec-chat-review/SKILL.md"
 g init -q "$t/repo"; echo '.agents/skills/spec-chat-*' > "$t/repo/.gitignore"
 g -C "$t/repo" add -A; g -C "$t/repo" commit -qm init; g -C "$t/repo" worktree add -q -b gh1 "$t/gh1"
 mkdir -p "$t/repo/.agents/skills/spec-chat-shape"; echo "# repo" > "$t/repo/.agents/skills/spec-chat-shape/SKILL.md"
-args="$(cd "$t/gh1" && HOME="$t/home" "$kit/scripts/pi-role" --json "$kit/agents/supervisor.md" 2>"$t/err")"
+args="$(cd "$t/gh1" && HOME="$t/home" "$kit/scripts/pi-role" --args "$kit/agents/supervisor.md" 2>"$t/err")"
 grep -q "\"$t/repo/.agents/skills/spec-chat-shape\"" <<<"$args" || { echo "pi-role test: repo skill not found from the lane worktree: $args" >&2; exit 1; }
 ! grep -q "$t/home/.agents" <<<"$args" || { echo "pi-role test: a home skill loaded" >&2; exit 1; }
 grep -q "external skill spec-chat-review not installed" "$t/err" || { echo "pi-role test: no warning for the missing skill" >&2; exit 1; }
 
 # #77: a headless run (-p or --print) drops the parent route and Herdr ids; a pane launch keeps them.
-# A fake pi on PATH writes the env it was exec'd with.
+# A fake pi on PATH writes the env it was exec'd with; a launch's reach probe it answers (testkit/pi_probe.py).
 mkdir -p "$t/bin"
-printf '#!/usr/bin/env bash\nenv > "$PI_ENV_OUT"\n' > "$t/bin/pi"; chmod +x "$t/bin/pi"
+probe="$kit/tests/gate/kit/testkit/pi_probe.py"
+printf '#!/usr/bin/env bash\ncase " $* " in *" --no-context-files "*) exec %s %s "$@" ;; esac\nenv > "$PI_ENV_OUT"\n' "$(command -v python3)" "$probe" > "$t/bin/pi"; chmod +x "$t/bin/pi"
 route=(OCTO_FEATHER_PARENT=fake:p1 HERDR_PANE_ID=fake:p0 HERDR_TAB_ID=fake:t0 HERDR_WORKSPACE_ID=fake)
 child() { local out="$t/env.$1"; shift
   (cd "$t/gh1" && env PATH="$t/bin:$PATH" PI_ENV_OUT="$out" "${route[@]}" "$kit/scripts/pi-role" "$kit/agents/implementer.md" "$@" 2>/dev/null); }
@@ -57,7 +59,7 @@ web=',mcp__parallel__*,mcp__exa__*;web'
 every="resume-on-error.ts spend-ledger.ts skills-loaded.ts compaction-point.ts"
 # One launch per role, read by one python3 for both facts (the CPU budget, #1323): its tools;mcp and its extensions.
 roles=(director supervisor implementer code-reviewer corrector general-worker reflector shaper prototyper)
-for role in "${roles[@]}"; do (cd "$t/gh1" && "$kit/scripts/pi-role" --json "$kit/agents/$role.md" 2>/dev/null >"$t/json.$role"); done
+for role in "${roles[@]}"; do (cd "$t/gh1" && "$kit/scripts/pi-role" --args "$kit/agents/$role.md" 2>/dev/null >"$t/json.$role"); done
 python3 - "$t" "${roles[@]}" >"$t/launch" <<'PY'
 import json, os, sys
 for role in sys.argv[2:]:

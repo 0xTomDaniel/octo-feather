@@ -15,6 +15,10 @@ ident() {
   mkdir -p "$1/octo-feather"; cp "$t/ident/octo-feather/onboarding.toml" "$1/octo-feather/"
 }
 export XDG_STATE_HOME="$t/state"; ident "$t/state"
+# The box's reach proof of the implementer's model (scripts/reach.py), made once by one launch on the probe's stub pi
+# (tests/fixtures/pi-probe), in this test's own Pi agent dir: every later launch here uses it.
+export PI_CODING_AGENT_DIR="$t/agent"
+(cd "$t" && PATH="$kit/tests/fixtures/pi-probe:$PATH" "$kit/scripts/pi-role" --json "$kit/agents/implementer.md" >/dev/null 2>&1)
 mkdir -p "$t/bin" "$t/cwd" "$t/cache"
 # mise's state its own, also run bare outside the gate: mise in $t/cwd's mise.toml records it there, never in the caller's (#664).
 export MISE_STATE_DIR="$t/mise-state"

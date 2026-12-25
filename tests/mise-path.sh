@@ -64,8 +64,8 @@ for repo in "$t/kit" "$t/ts"; do
 done
 # A pane: herdr-spawn's tab PATH is pi-role's "path" (shims placed before the system dirs).
 for repo in "$t/kit" "$t/ts"; do
-  p="$(cd "$repo" && PATH="$caller" "$kit/scripts/pi-role" --json "$kit/agents/implementer.md" | jq -r '.path // empty')"
-  [[ -n "$p" ]] || fail "$repo: pi-role --json gave no path in a mise.toml repo"
+  p="$(cd "$repo" && PATH="$caller" "$kit/scripts/pi-role" --args "$kit/agents/implementer.md" | jq -r '.path // empty')"
+  [[ -n "$p" ]] || fail "$repo: pi-role --args gave no path in a mise.toml repo"
   out="$(PATH="$p" command -v pi)"; [[ "$out" == "$t/stub/pi" ]] || fail "$repo: pane PATH finds pi at $out, not the stub"
   out="$(PATH="$p" command -v node)"; [[ "$out" == "$t/mise/shims/node" ]] || fail "$repo: pane PATH finds node at $out, not mise's shim"
 done

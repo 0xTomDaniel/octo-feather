@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pi-role [--json | --print-env] AGENT_FILE [extra pi args...]
+"""pi-role [--json | --args | --print-env] AGENT_FILE [extra pi args...]
 pi-role --launch-set AGENT_FILE [pi args...] | --record SESSION AGENT_FILE [pi args...]
 pi-role --set-identity NAME EMAIL
 pi-role --show ROLE
@@ -99,6 +99,13 @@ over it, key by key (box.template.toml; scripts/box_config.py box_setting). A mo
 vendor/id entry, else its vendor's; box file before kit list for the same key. A table the launch
 cannot use refuses it, naming the file and the fix. pi-role says, where it says overlay values, the
 role's model's point and its source (the kit's list or that file), or that it has none.
+Reach proof (spec roles#launch-reach: what a proof is, when it is current, what a launch says or refuses, and what
+a proof cannot show): a --json or headless launch's, after the lines above, for the model it starts on (the last
+--model of its args, yours given after AGENT_FILE included); --args, --launch-set, --record, --print-env and --show
+never probe. Where proofs are kept, the probe's command and what it reads: scripts/reach.py.
+  --args           print --json's output, from the same launch, with no proof, no overlay value said and nothing
+                   logged: for a reader of a launch's args that starts nothing (scripts/check-roles, check-skills,
+                   tests, `just install-check`'s model check)
 Pi always gets --extension for the kit's extensions/skills-loaded.ts with
 --octo-feather-skills-loaded: every --skill folder and each other `Repo skills:`
 entry of the target's AGENTS.md (declared_skills), checked, never offered.
@@ -433,6 +440,35 @@ def overlaid(path: str, *, say: bool) -> tuple[dict[str, Any], str]:
     """The role file at PATH, parsed, its frontmatter with the box's role overlay merged (overlay, SAY), and its body."""
     fm, body = parse(path)
     return fm | overlay(path, fm, say=say, log=say), body
+
+
+def reached(path: str, args: list[str], pi_path: str) -> None:
+    """The launch of the role file at PATH with ARGS starts only on a model the box has proved (pi-role --help, Reach
+    proof): says the proof it used, or refuses naming the model, what the record showed and the fix. PI_PATH: the
+    PATH the agent's Pi is found on."""
+    fm, _ = parse(path)
+    name = fm.get("name", path)
+    model = next((args[i + 1] for i in range(len(args) - 2, -1, -1) if args[i] == "--model"), "")
+    own, values, _ = overlay_read(path)
+    given = args.count("--model") > (1 if fm.get("model") or values.get("model") else 0)
+    source = "the launch's --model" if given else str(own) if values.get("model") else path
+    if not model:
+        sys.exit(f"pi-role: {name} not started: no model to prove; fix: set model: vendor/id in {path}")
+
+    def setting() -> dict[str, str]:
+        """Each box role overlay file setting MODEL, by its digest."""
+        out: dict[str, str] = {}
+        for f in sorted(own.parent.glob("*.md")):
+            _, sets, why = overlay_read(os.path.join(os.path.dirname(path), f.name))
+            if not why and sets.get("model") == model:
+                out[str(f)] = hashlib.sha256(f.read_bytes()).hexdigest()
+        return out
+
+    reach = scripts_module("reach")
+    got = reach.prove(model, source, reach.Own(own, values.get("model") == model, setting), {**os.environ, "PATH": pi_path})
+    if isinstance(got, str):
+        sys.exit(f"pi-role: {name} not started: {got}")
+    print(f"pi-role: {name}: {got.said}", file=sys.stderr)
 
 
 def show(role: str) -> str:
@@ -779,10 +815,6 @@ def mise_path():
     return with_mise(path, shims) if shims else path
 
 
-def mise_shims_first():
-    os.environ["PATH"] = mise_path()
-
-
 def main(argv: list[str]):
     match argv:
         case ["--set-identity", name, email]:
@@ -806,7 +838,8 @@ def main(argv: list[str]):
         case _:
             pass
     print_env = argv[:1] == ["--print-env"]
-    as_json = argv[:1] == ["--json"]
+    unproved = argv[:1] == ["--args"]
+    as_json = argv[:1] in (["--json"], ["--args"])
     if as_json or print_env:
         argv = argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
@@ -815,19 +848,22 @@ def main(argv: list[str]):
     if print_env:
         sys.stdout.writelines(f"{k}={v}\n" for k, v in launch_env(argv[0]).items())
         return
-    args = launch(argv[0], to_file=as_json, say=True) + argv[1:]
+    args = launch(argv[0], to_file=as_json, say=not unproved) + argv[1:]
+    env = {} if as_json else launch_env(argv[0])
+    path = mise_path()
+    if not unproved:
+        reached(argv[0], args, path)
     if as_json:
-        path = mise_path()
         print(json.dumps({"args": args, "path": path}))
         return
-    os.environ.update(launch_env(argv[0]))
+    os.environ.update(env)
     flags = argv[1:argv.index("--")] if "--" in argv else argv[1:]
     if "-p" in flags or "--print" in flags:
         if os.environ.get("HERDR_WORKSPACE_ID"):
             os.environ["OCTO_FEATHER_SPEND_SPACE"] = os.environ["HERDR_WORKSPACE_ID"]
         for v in HEADLESS_UNSET:
             os.environ.pop(v, None)
-    mise_shims_first()
+    os.environ["PATH"] = path
     os.execvp("pi", ["pi", *args])
 
 

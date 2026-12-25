@@ -38,7 +38,17 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, cast
 
-from testkit import HERE, ROOT, Scratch, main, pi_integration, real_pi, small_kit, unroute
+from testkit import (
+    HERE,
+    ROOT,
+    Scratch,
+    main,
+    pi_integration,
+    proved,
+    real_pi,
+    small_kit,
+    unroute,
+)
 from testkit.edge import PiRequest, first_request
 
 ROLE = "code-reviewer"
@@ -113,6 +123,7 @@ def provider(
     agent = Path(s.env["PI_CODING_AGENT_DIR"])
     agent.mkdir(parents=True, exist_ok=True)
     (agent / "models.json").write_text(json.dumps({"providers": {name: at}}))
+    proved(s, k, role, log)  # its model's reach proof, the probe's request out of the log
     return p
 
 
