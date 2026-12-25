@@ -2,6 +2,7 @@
 """Existing handoff JSONL encoding and line-isolated reading, using kit stdlib json."""
 
 import json
+import re
 from pathlib import Path
 from typing import cast
 
@@ -34,6 +35,41 @@ def lane_log(state: Path, pane: str) -> Path | None:
     records = sorted((state / "lanes").glob("*.toml"))
     lane = next((r for r in records if supervisor(r) == pane), None)
     return lane.with_suffix(".handoffs.jsonl") if lane is not None else None
+
+
+def results_dir(log: Path) -> Path:
+    """The result files' dir beside hand-off LOG: `<its stem>.results`."""
+    return log.with_name(log.name.removesuffix(".handoffs.jsonl") + ".results")
+
+
+# A result file's entry (octo-feather-handoff --help, report): its heading, then the line naming
+# the review report's form it was kept under (lane_review.REPORT_FORMS; an entry kept before #1900
+# has none), then the report.
+HEADING = re.compile(r"^## \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \S.* \(\S+\)$")
+FORM_LINE = "<!-- octo-feather report form: {} -->"
+FORM = re.compile(r"^<!-- octo-feather report form: (\S+) -->$")
+
+
+def entry(heading: str, form: str, report: str) -> str:
+    """A result file's entry for REPORT under HEADING, kept under FORM."""
+    return f"{heading}\n{FORM_LINE.format(form)}\n\n{report.rstrip()}\n\n"
+
+
+def entries(text: str) -> list[tuple[str, str, str]]:
+    """Each entry of result file TEXT, in order: (the form it records, '' for none; the entry
+    whole, heading on; its report alone)."""
+    out: list[list[str]] = []
+    for ln in text.split("\n"):
+        if HEADING.match(ln):
+            out.append([ln])
+        elif out:
+            out[-1].append(ln)
+    found: list[tuple[str, str, str]] = []
+    for lines in out:
+        m = FORM.match(lines[1]) if len(lines) > 1 else None
+        report = "\n".join(lines[2 if m else 1 :])
+        found.append((m.group(1) if m else "", "\n".join(lines), report))
+    return found
 
 
 def lane_logs(state: Path) -> list[Path]:

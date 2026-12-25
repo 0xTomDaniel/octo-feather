@@ -20,7 +20,15 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
-from handoff_log import MalformedLineError, encode, lane_log, lane_logs, read_log
+from handoff_log import (
+    MalformedLineError,
+    encode,
+    entries,
+    lane_log,
+    lane_logs,
+    read_log,
+    results_dir,
+)
 from kit_env import kit_python
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
@@ -429,6 +437,41 @@ def cmd_fields(args: list[str]) -> int:
 pr_base = merge_ask.pr_base   # the base a PR's commits are read against (its docstring)
 
 
+def unnamed_blocks(verdict: str, findings: list[dict[str, str | None]], fwhy: list[str]) -> list[str]:
+    """Why a blocking report names no `Finding: block` line (FINDINGS, FWHY: finding_lines), else none."""
+    if verdict == "blocking" and not fwhy and not any(f["mark"] == "block" for f in findings):
+        return [f"report says `Verdict: blocking` with no `Finding: block` line: name each finding on its own line {FINDING_FORM}"]
+    return []
+
+
+# The review report's forms, oldest first, each with the refusals it added (the rule: issue-lifecycle
+# #lanes-review-record). A form change is made here alone: its entry, last, holding each refusal it adds.
+# `octo-feather-handoff report` records the last form's name in each result it keeps; verdict asks a report kept under
+# an earlier one only the refusals of its form and those before it (report_form).
+REPORT_FORMS: "dict[str, tuple[Callable[[str, list[dict[str, str | None]], list[str]], list[str]], ...]]" = {
+    "": (),                             # a result kept before forms were recorded
+    "finding-lines": (unnamed_blocks,),   # #1604
+}
+
+
+def report_form(report: str) -> str:
+    """The form of REPORT (a key of REPORT_FORMS): as the result files of the lane HERDR_PANE_ID supervises record it,
+    REPORT found there whole (a file, one entry with its heading, or one entry's report alone; found more than once,
+    the latest form; a name REPORT_FORMS lacks, the last); found in none, the last."""
+    names, pane = list(REPORT_FORMS), os.environ.get("HERDR_PANE_ID", "")
+    log = lane_log(lane_cli.state_dir(), pane) if pane else None
+    found: list[int] = []
+    for f in sorted(results_dir(log).glob("*.md")) if log else []:
+        try:
+            text = f.read_text()
+        except (OSError, UnicodeDecodeError):
+            continue
+        whole = text.strip() == report.strip()
+        found += [names.index(form) if form in names else len(names) - 1
+                  for form, e, r in entries(text) if whole or report.strip() in (e.strip(), r.strip())]
+    return names[max(found, default=len(names) - 1)]
+
+
 @no_traceback
 def cmd_verdict(args: list[str]) -> int:
     from merge_ask import pr_commits
@@ -461,8 +504,13 @@ def cmd_verdict(args: list[str]) -> int:
     why += fwhy
     withdrawn, wwhy = merge_ask.withdrawn_lines(report)
     why += wwhy
-    if verdict == "blocking" and not fwhy and not any(f["mark"] == "block" for f in findings):
-        why.append(f"report says `Verdict: blocking` with no `Finding: block` line: name each finding on its own line {FINDING_FORM}")
+    form = report_form(report)   # issue-lifecycle #lanes-review-record
+    names = list(REPORT_FORMS)
+    why += [w for f in names[: names.index(form) + 1] for added in REPORT_FORMS[f] for w in added(verdict, findings, fwhy)]
+    earlier = form != names[-1]
+    if earlier:
+        print(f"verdict: the report's kept result records an earlier form ({form or 'none recorded'}): its round is "
+              "posted labelled as of it (issue-lifecycle #lanes-review-record)", file=sys.stderr)
     why += [f"finding `{f['class']}` at {f['at']} is severe ({f['severe']}) and not shown reachable ({unreachable(f)}) "
             f"but asks `fix: {f['fix']}`: only a refusal of its starting state, with its test, closes it in this round "
             "(issue-lifecycle #lanes-review-findings); write `fix: refuse` (where a refusal cannot close it, the "
@@ -513,8 +561,8 @@ def cmd_verdict(args: list[str]) -> int:
     posted = mine[0]["body"] if len(mine) == 1 else ""
     robust = tuple(dict.fromkeys(cast("str", f["class"]) for f in findings if f["mark"] == "block"
                                  and f["kind"] == "robustness")) if verdict == "blocking" else ()
-    rounds, k = review_rounds(report, judged, base, posted, verdict, tuple(cls), robust,
-                              None if prior is None else tuple(prior), tuple(decided))
+    rounds, k = review_rounds(report, judged, base, posted, verdict, tuple(cls), robust, earlier=earlier,
+                              prior=None if prior is None else tuple(prior), decisions=tuple(decided))
     rounds[k] = answered(merge_ask.posted_rounds(posted)[0], rounds, k, withdrawn)
     standing = [(n, c) for n, c in merge_ask.recorded_checks(rounds) if c.endswith("| class: proxy")]
     if rounds[-1].verdict == "clear" and standing:   # issue-lifecycle #lanes-review-record
@@ -712,11 +760,12 @@ RANGE = re.compile(r"`?([0-9a-fA-F]{7,40})\.\.([0-9a-fA-F]{7,40})`?")
 
 
 def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str, checks: tuple[str, ...],
-                  robust: tuple[str, ...] = (), prior: tuple[str, ...] | None = None,
+                  robust: tuple[str, ...] = (), *, earlier: bool = False, prior: tuple[str, ...] | None = None,
                   decisions: tuple[str, ...] = ()) -> tuple[list[merge_ask.Round], int]:
     """(the rounds of POSTED (the PR's verdict comment, '' for none) with the review REPORT of JUDGED (its VERDICT,
-    CHECKS, ROBUST block classes, PRIOR criteria and owner DECISIONS) added, its Range checked against git
-    and BASE, the PR's base branch, the new round's index) (#1220; the rules: --help, verdict, Review rounds)."""
+    CHECKS, ROBUST block classes, PRIOR criteria and owner DECISIONS; EARLIER: kept under an earlier form) added, its
+    Range checked against git and BASE, the PR's base branch, the new round's index) (#1220; the rules: --help,
+    verdict, Review rounds)."""
     said = [m.group(1) for l in outside(report) if (m := RANGE_LINE.match(l))]
     form = "`Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step))"
     if not said:
@@ -749,7 +798,7 @@ def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str
     same = [k for k, r in enumerate(rounds) if (r.start, r.end) == (start, end)]
     if same:   # the report superseding a posted round, replaced in place (issue-lifecycle #lanes-review-record)
         k = same[-1]
-        new = merge_ask.Round(start, end, rounds[k].kind, verdict, checks, robust, prior, decisions)
+        new = merge_ask.Round(start, end, rounds[k].kind, verdict, checks, robust, earlier, prior, decisions)
         return [*rounds[:k], new, *rounds[k + 1:]], k
     if last and start == last.end:
         kind = "delta"
@@ -761,7 +810,7 @@ def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str
         raise Refuse(f"Range {said[0]} starts neither on {base} (a full round: the lane from main) nor {at} (a delta "
                      f"round): post the round that reviewed up to {start[:12]} first, or review the lane from "
                      f"{fork} ({base}) and post that report")
-    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks, robust, prior, decisions)], len(rounds)
+    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks, robust, earlier, prior, decisions)], len(rounds)
 
 
 def answered(old: list[merge_ask.Round], rounds: list[merge_ask.Round], k: int,
@@ -1072,6 +1121,10 @@ line to write; nothing posted. A comment posted before #1899 held its prior crit
 decisions in its header only: those count as named by its last round. A comment posted before
 rounds counts as one round, the whole lane ending at its Head (`legacy`), so the next round may be a delta from
 it. --resolution comments take no Range.
+Earlier forms (rule: issue-lifecycle #lanes-review-record): REPORT's form is what its result file, among those of
+the lane the caller's HERDR_PANE_ID supervises, records (octo-feather-handoff --help, report; the forms and what each
+added: lane_review.REPORT_FORMS); a round of an earlier form reads `- Round N: <from>..<to>, full|delta (earlier
+form), verdict V`.
 With --resolution, HEAD is such a merge, the review covering what `resolution` prints for it alone: the PR's one
 comment for that merge names it (`Merge:`) and its resolution's files (`Files:`); refused for a commit that is no
 merge or a merge with nothing beyond git's automatic merge.
