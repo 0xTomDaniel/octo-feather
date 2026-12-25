@@ -5,7 +5,7 @@
   octo-feather-spec-status init SPEC COMMIT        write SPEC's status file, each criterion prior or planned
                                                    (below); over an existing one, an accepted revision
   octo-feather-spec-status built STATUS PR ID...   flip the named criteria to built in PR
-  octo-feather-spec-status built STATUS PR ID --record RECORD --commit SHA [--test TEST]...
+  octo-feather-spec-status built STATUS PR ID --record RECORD --commit SHA [--test TEST]... [--stale-by-model ROLE]...
                                                    flip ID to built in PR with its evidence link
   octo-feather-spec-status planned STATUS ID...    put the named built criteria back to planned (docs/adr/0035)
   octo-feather-spec-status show [DIR|STATUS...]    each criterion's status, each built one current or stale
@@ -32,6 +32,8 @@ once, by the file's first init, and never moved.
 A built criterion `just qc` passed also names its evidence link (quality #qc-results):
   "record": "<evidence record id>", "commit": "<sha it was captured at>",
   "tests": ["<each test its demo declares>"...]   (empty with no declared demo)
+and, stale by model (issue-lifecycle #spec-status-model; written by built --stale-by-model),
+  "stale_by_model": ["<role>"...]   (sorted, each once, never empty; built with a link only)
 A criterion id is the `data-anchor` of each `data-acceptance-criterion` element
 (Spec Chat's shaped-sections-v1 contract). `check` fails on a missing spec, a
 missing, extra or duplicate id, a status other than planned/prior/built, a planned
@@ -44,8 +46,10 @@ planned. Then, for a file with a prior row or prior_at, against the default bran
 base with the default branch
 (`octo-feather-gate base`, beside this script): a copy with prior_at must keep it unchanged in this file, and
 holds each prior row prior too (prior only falls); a copy with none (the set-once path) holds each prior row
-planned with pr null; no copy (a first file) any. No default branch readable: those rules are skipped, and
-check says so on stdout.
+planned with pr null; no copy (a first file) any. A row stale by model is judged against that same copy
+(issue-lifecycle #spec-status-model, #acceptance-status-model-falls), the error naming the file, the criterion and
+the role; the lane changed a role's model when agents/<role>.md's frontmatter model line differs between that
+merge base and HEAD. No default branch readable: those rules are skipped, and check says so on stdout.
 The spec HTML is never edited.
 
 `init` over an existing status file applies an owner-accepted revision as issue-lifecycle
@@ -70,7 +74,7 @@ failing the rules `check` applies to a row.
 built until a lane's just qc judges it again, quality #qc-stale). Per status file
 (default docs/specs/*.status.json) it prints each criterion: planned; prior (neither owed nor
 proven, naming prior_at); built with no evidence link; or built current or STALE, naming the record and the commit it was
-captured at. Stale: the criterion's element differs from the spec at that commit;
+captured at, then `stale by model: <role>, ...` on a row naming roles stale by model. Stale: the criterion's element differs from the spec at that commit;
 a path its demo covers (qc.toml at the repo root, at that commit) differs at HEAD,
 named with the commits that changed it; or the file of a test it names (a test
 id `path::name` by its path) differs at HEAD, edited or gone, named likewise, or is
@@ -81,8 +85,9 @@ planned, prior and built apart.
 `show --counts` is the one counter of a status file's rows (issue-lifecycle #spec-status-prior, #gates-digest;
 comms #report-prior): read-only, no git and no spec, so it counts a copy fetched from anywhere (the merge digest
 and the factory report count each spec's status file on a default branch, fetched from GitHub, so: `octo-feather-lane
---help`, digest, report). Per status file, in path order, one line `<path>: <n> planned, <n> prior, <n> built`;
-nothing more is printed, none with no status file. A file that is not JSON, or whose criteria is no object, or
+--help`, digest, report). Per status file, in path order, one line `<path>: <n> planned, <n> prior, <n> built`,
+then, when a row is stale by model (issue-lifecycle #spec-status-model), `; stale by model: <role> <n>, ...`, each
+role by name with its count of rows naming it; nothing more is printed, none with no status file. A file that is not JSON, or whose criteria is no object, or
 whose row fails the rules `check` applies to a row (status, pr, evidence link), is named with why on stderr, each
 other file still counted; exit 1 then, else 0. Prior is counted apart: neither owed nor proven.
 
@@ -179,6 +184,8 @@ from spec_anchors import anchors
 import prototype_compare as pc
 # the walkthrough steps of a spec's prototype mockups at a commit, as QC's picture comparison reads them
 from prototype_compare import steps as prototype_steps
+# a role file's model at a commit, as just qc's verdict reads it (role_text, named_model), found so too
+import eval_grading as eg
 
 STATUSES = ("planned", "prior", "built")
 
@@ -298,21 +305,24 @@ def base_errors(status: Path) -> tuple[list[str], str | None]:
     first prior set marks prior only rows planned there with pr null, prior_at never moves (issue-lifecycle
     #acceptance-status-prior-never-up, #acceptance-status-prior-set-built). The note: skipped, no default branch. A
     file with no prior row and no prior_at has nothing these rules judge: the default branch is not read (a subprocess
-    per check, quality #acceptance-test-cpu-budget)."""
+    per check, quality #acceptance-test-cpu-budget). Rows stale by model: model_falls."""
     rel = str(status)
     try:
         data: Entry = json.loads(status.read_text(encoding="utf-8"))
         rows = cast("dict[str, object]", data["criteria"])
         ids = priors(rows)
+        moved = {k: list(cast("list[str]", cast("Entry", v)[MODEL])) for k, v in rows.items()
+                 if isinstance(v, dict) and isinstance(cast("Entry", v).get(MODEL), list)}
     except (ValueError, KeyError, TypeError, AttributeError):
         return [], None   # check_file names what is wrong with it
-    if not ids and "prior_at" not in data:
+    if not ids and "prior_at" not in data and not moved:
         return [], None
     top = repo_top(status.parent)
     base = default_base(top) if top else None
     if base is None or top is None:
-        note = (f"spec-status: {rel}: no default branch readable, so its prior rows were not checked against the "
-                f"default branch's copy (prior only falls, prior set once)")
+        note = (f"spec-status: {rel}: no default branch readable, so its prior rows and rows stale by model were not "
+                f"checked against the default branch's copy (prior only falls, prior set once, the model count only "
+                f"falls)")
         return [], note
     rc, shown = _run(top, "show", f"{base}:{status.resolve().relative_to(top).as_posix()}")
     if rc:
@@ -323,17 +333,44 @@ def base_errors(status: Path) -> tuple[list[str], str | None]:
         was_rows = cast("dict[str, object]", copy.get("criteria") or {})
     except (ValueError, AttributeError) as e:
         return [f"{rel}: {where} cannot be read: {e}"], None
+    falls = model_falls(rel, top, base, moved, was_rows)
+    if not ids and "prior_at" not in data:
+        return falls, None
     was = copy.get("prior_at")
     if was is not None:
-        errs = [] if data.get("prior_at") == was else [
-            f"{rel}: prior_at is written once: {where} has {was}, this file {data.get('prior_at')}"]
+        errs = falls + ([] if data.get("prior_at") == was else [
+            f"{rel}: prior_at is written once: {where} has {was}, this file {data.get('prior_at')}"])
         return errs + [f"{rel}: {k}: prior only falls: {where} holds it {held(was_rows.get(k))}, not prior; fix: "
                        f"keep its row as that copy holds it, planned if it holds none (issue-lifecycle "
                        f"#spec-status-prior)"
                        for k in ids if held(was_rows.get(k)) != "prior"], None
-    return [f"{rel}: {k}: a first prior set marks prior only a row {where} holds planned with pr null; it holds it "
-            f"{held(was_rows.get(k))} (issue-lifecycle #spec-status-prior)"
-            for k in ids if held(was_rows.get(k)) != "planned"], None
+    return falls + [f"{rel}: {k}: a first prior set marks prior only a row {where} holds planned with pr null; it "
+                    f"holds it {held(was_rows.get(k))} (issue-lifecycle #spec-status-prior)"
+                    for k in ids if held(was_rows.get(k)) != "planned"], None
+
+
+def model_falls(rel: str, top: Path, base: str, moved: dict[str, list[str]], was_rows: dict[str, object]) -> list[str]:
+    """Each (row, role) of MOVED (a row's roles stale by model) that issue-lifecycle #acceptance-status-model-falls
+    fails against WAS_ROWS, the default branch's copy at BASE. A role's model changed: its role file's model line
+    differs between BASE and HEAD, as just qc's verdict reads it (scripts/eval_grading.py, named_model)."""
+    if not moved:
+        return []
+    where = f"the default branch's copy (at {base[:12]})"
+
+    def changed(role: str) -> bool:
+        was, now = (eg.role_text(str(top), rev, role) for rev in (base, "HEAD"))
+        return (eg.named_model(was) if was is not None else None) != (
+            eg.named_model(now) if now is not None else None)
+
+    errs: list[str] = []
+    for k, roles in moved.items():
+        old = was_rows.get(k)
+        had = cast("Entry", old).get(MODEL) if isinstance(old, dict) else None
+        errs += [f"{rel}: {k}: stale by model for {r}: {where} holds it {held(was_rows.get(k))}, not stale by model for {r}, and "
+                 f"this lane did not change agents/{r}.md's model; fix: keep its row as that copy holds it "
+                 f"(issue-lifecycle #spec-status-model)"
+                 for r in roles if not (isinstance(had, list) and r in had) and not changed(r)]
+    return errs
 
 
 def unrecorded(rel: str, got: dict[str, object]) -> list[str]:
@@ -399,9 +436,26 @@ def link_errors(rel: str, got: dict[str, object]) -> list[str]:
         e = cast("Entry", v) if isinstance(v, dict) else {}
         if e.get("status") in ("planned", "prior") and any(f in e for f in LINK):
             errs.append(f"{rel}: {k}: a {e['status']} criterion names no evidence ({', '.join(LINK)})")
-        elif e.get("status") == "built" and (bad := link_error(e)):
+        elif (e.get("status") == "built" and (bad := link_error(e))) or (MODEL in e and (bad := model_error(e))):
             errs.append(f"{rel}: {k}: {bad}")
     return errs
+
+
+MODEL = "stale_by_model"   # a built row's roles whose model differs from its eval runs' (issue-lifecycle #spec-status-model)
+
+
+def model_error(v: Entry) -> str | None:
+    """What is wrong with an entry's stale_by_model: only a built row with an evidence link carries it, a sorted list
+    of role names, each once, never empty."""
+    roles: object = v[MODEL]
+    if v.get("status") != "built" or "record" not in v:
+        return f"only a built criterion with an evidence link names roles {MODEL}, as just qc writes it"
+    if not (isinstance(roles, list) and roles and all(isinstance(r, str) and re.fullmatch(r"[\w.-]+", r)
+                                                       for r in cast("list[object]", roles))):
+        return f"{MODEL} must be a non-empty list of role names"
+    if roles != sorted(set(cast("list[str]", roles))):
+        return f"{MODEL} must name each role once, sorted"
+    return None
 
 
 def link_error(v: Entry) -> str | None:
@@ -1036,7 +1090,7 @@ def show(status: Path) -> tuple[list[str], list[str]]:
             kind, line = "no evidence link", f"built (PR #{v['pr']}), no evidence link (built before just qc linked records)"
         else:
             kind, line = stale(spec, k, v, Path(top.strip()).resolve(), now)
-            line = f"built (PR #{v['pr']}), {line}"
+            line = f"built (PR #{v['pr']}), {line}" + (f", stale by model: {', '.join(v[MODEL])}" if MODEL in v else "")
         n[kind] = n.get(kind, 0) + 1
         lines.append(f"  {k}: {line}")
     built = sum(x for kind, x in n.items() if kind not in ("planned", "prior"))
@@ -1069,7 +1123,9 @@ def counts_cmd(args: list[str]) -> int:
         if e:
             errs += e; continue
         n = Counter(str(cast("Entry", v)["status"]) for v in rows.values())
-        print(f"{f}: {n['planned']} planned, {n['prior']} prior, {n['built']} built")
+        m = Counter(r for v in rows.values() for r in cast("list[str]", cast("Entry", v).get(MODEL, [])))
+        by = "; stale by model: " + ", ".join(f"{r} {m[r]}" for r in sorted(m)) if m else ""
+        print(f"{f}: {n['planned']} planned, {n['prior']} prior, {n['built']} built{by}")
     if errs:
         print("\n".join(errs), file=sys.stderr); return 1
     return 0
@@ -1079,17 +1135,19 @@ def built_link(args: list[str]) -> tuple[list[str], Entry | None, str | None]:
     """(the other args, the evidence link of --record, --commit and each --test or None without them, error)."""
     ap = argparse.ArgumentParser(add_help=False, exit_on_error=False)
     ap.add_argument("--record"); ap.add_argument("--commit"); ap.add_argument("--test", action="append", default=[])
+    ap.add_argument("--stale-by-model", action="append", default=[])
     try:
         ns, rest = ap.parse_known_args(args)
     except argparse.ArgumentError as e:
         return args, None, f"built: {e}"
     record, commit, tests = cast("str | None", ns.record), cast("str | None", ns.commit), cast("list[str]", ns.test)
-    if record is None and commit is None and not tests:
+    if record is None and commit is None and not tests and not ns.stale_by_model:
         return rest, None, None
     if record is None or commit is None or len(rest) != 3:
         return rest, None, "built: an evidence link is --record and --commit (and each --test) for exactly one criterion"
-    link: Entry = {"record": record, "commit": commit, "tests": tests}
-    bad = link_error(link)
+    moved = sorted(set(cast("list[str]", ns.stale_by_model)))
+    link: Entry = {"record": record, "commit": commit, "tests": tests} | ({MODEL: moved} if moved else {})
+    bad = link_error(link) or (model_error({"status": "built"} | link) if moved else None)
     return rest, link, f"built: {bad}" if bad else None
 
 

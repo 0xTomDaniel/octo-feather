@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""octo-feather-qa [--suite NAME]... [--case ID]... [--classifier P/ID]... [--sample N] [--runs N] [--model MODEL] [--evals DIR] [--kit-ref COMMIT] [--baseline COMMIT] [--fixture-baseline COMMIT] [--capture-filter home]   factory evals (`just qa`)
+"""octo-feather-qa [--suite NAME]... [--case ID]... [--classifier P/ID]... [--sample N] [--runs N] [--model MODEL] [--evals DIR] [--kit-ref COMMIT] [--baseline COMMIT] [--fixture-baseline COMMIT] [--capture-filter home] [--role-default]   factory evals (`just qa`)
 octo-feather-qa --analyze RUN_DIR [--evidence]   the analysis of a stored run (Analysis, below), or its evidence block (Evidence)
 octo-feather-qa --review RUN_DIR SUITE/CASE [pass|fail NOTE]   show or record a maintainer's verdict (Review, below)
 octo-feather-qa --verdict [--json] RUN_ID/SUITE/CASE...   a qc verdict from pinned stored runs (Verdict, below)
@@ -60,7 +60,8 @@ and result.json `role_overlay` {file, sets: each value it sets}, null when it se
 the file is bound read-only at its own path (octo-feather-qc sandboxed, binds; its env keeps XDG_CONFIG_HOME and HOME), so
 the role's launch inside merges it as any launch does. result.json `model` and `thinking` are the ones the role ran
 with: the session's own record, its first assistant message's provider/model and thinkingLevel; with no assistant
-message, the launch's (--model, else the overlay's, else the role file's). A thinkingLevel that is no level of the
+message, the launch's (--model, else the overlay's, else the role file's). input.json and result.json `role_mode`:
+`box` (the box's overlay, as above) or `default` (--role-default: none). A thinkingLevel that is no level of the
 role overlay schema's thinking enum (schemas/role-overlay.schema.json) is not recorded (thinking null) and FAILs the
 run, naming the value.
 Each case's result.json (and its entry in summary.json `cases`) also holds `runs` (one entry per run: run, dir,
@@ -82,6 +83,13 @@ runs, stddev as for the pass rate; summary.json `runs` is the runs per case.
                             +/- stddev. A judgment bench runs once. Without it: one run, artifacts in
                             <case>/, no run lines
   --model MODEL             pi --model override (default: the role's frontmatter model; a bench runs no chat model)
+  --role-default            a run to prove each role file's default (spec roles#role-overlay): every role launched with
+                            no box role overlay, whatever the box holds: the launch inside the sandbox reads a config
+                            home of the run's own, bound read-only, the box's (${XDG_CONFIG_HOME:-~/.config}) with
+                            octo-feather/agents an empty dir and every other entry a link to the box's, so input.json
+                            and result.json `role_overlay` is null, `model` and `thinking` the role file's (or
+                            --model's) and `role_mode` `default`; the run's first line says it. The box's overlay
+                            files are never moved or written: every other launch on the box still gets them.
   --classifier P/ID         a judgment bench benches only this classifier (repeatable; default every available one)
   --evals DIR               eval suites dir (default: the kit's evals/)
   --kit-ref COMMIT          run the cases against the kit at COMMIT: its role files, skills (its committed
@@ -202,7 +210,14 @@ holding the run's input.json, grading.json and result.json) passed when its resu
 case is PASS when every run passed, else FAIL; a review case takes the latest maintainer verdict recorded for that
 run id (Review: REVIEWS/SUITE/CASE.jsonl), pass PASS, fail FAIL. Freshness (the rule and its file list: spec quality#qc-fallback): the run
 is stale when, between K (the run's kit_sha) and HEAD, git diff names one of those files, or the case's own entry (by
-id) in evals/SUITE/cases.json or reference/expectations.json differs, each named. The files a role launches with
+id) in evals/SUITE/cases.json or reference/expectations.json differs, each named. The launcher, scripts/pi-role, is
+compared by what it produces for the run's role (the rule: spec quality#qc-fallback; how it is asked: scripts/eval_grading.py
+launch_change), named `scripts/pi-role changed (<how its launch differs, or why it cannot answer>)`. Stale by model (the rule: spec
+quality#qc-fallback): a role file whose only change is its frontmatter's `model:` line is not named stale; a run's
+model is result.json's, else input.json's, the role file's its `model:` line at HEAD; each distinct one adds
+`; stale by model: ran <model>, agents/<role>.md at HEAD <h> names <model>` to the line, --json its `stale_by_model`,
+one {role, ran, named} each, else []. Run by a qc demo ($QC_SCREENSHOTS set: octo-feather-qc --help), it also
+appends each pin's --json record, one JSON line, to $QC_SCREENSHOTS/qa-verdict.jsonl, which just qc reads. The files a role launches with
 are asked of the launcher at HEAD, `scripts/pi-role --launch-set agents/<role>.md` (its launch set's files: spec
 roles#launch-set), run from an empty dir, so a skill a case's fixture selects is compared as a fixture file; a path
 outside the repo (an external skill) is not compared, and a launcher that lists no launch is insufficient evidence,
@@ -217,7 +232,12 @@ the run id, kit sha, runs passed/total, and its freshness against HEAD, each sta
 default (spec roles#role-overlay: its result.json model or thinking not its input.json role_default's) adds, once
 per distinct wording, `; ran <model> thinking <thinking>, off its role file's default (<key> <default>, ...)`, then
 ` by role overlay <file>` when an overlay set values; a run on its defaults, or stored before they were recorded,
-adds nothing. Open record (owner
+adds nothing. A run whose record names a role overlay that set the model or thinking (input.json, else result.json,
+`role_overlay` sets) is insufficient evidence (the rule: spec roles#role-overlay): the
+line adds, once per distinct wording, after those words, `; did not prove its role file's default: made under role
+overlay <file>, which set <key> <value>, ...`, and the case is insufficient evidence, that reason (`run RUN_ID
+SUITE/CASE/<run dir>: ` and the same words) in --json's `insufficient` and the stderr line; prove the default with
+a run made with --role-default. Open record (owner
 ruling on #1229, 2026-12-02; information only, the input of #1383: it never changes a verdict, an exit, a pin or qc's
 carry; stdout stays one line per argument): when the repo holds K, stderr gets, before any insufficient-evidence
 line, `open record (information, #1383) RUN_ID/SUITE/CASE: ` and its parts, `; `-joined. First, once the rule above
@@ -237,7 +257,8 @@ fake gh or fake octo-feather-qa of the case aside), against the record, the kit 
 line; else `cross-check: ok`. With --json, stdout is instead one JSON array, an object per argument: pin, verdict,
 stored (the stored verdict), run, kit, runs, ran (one {dir, model, thinking, role_overlay: its file or null, off_default:
 {key: the role file's default} for each that differs} per run read), insufficient (each reason it cannot be judged,
-the stale ones aside), stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
+the stale ones aside), freshness (`fresh`, `stale`, or `missing` when a run is missing or unreadable: no freshness judged; its one reader,
+eval_grading.Freshness), stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
 null and []), and info, the open record's information (null when it has no information line): would_stale (null
 when not compared), one {path, reason, dir, windows} per path (dir the listed dir of a listed entry, else null; windows the
 open-record windows that opened the path or listed its dir, a listed dir's outside window aside, each {run, call,
@@ -248,7 +269,7 @@ stderr only its insufficient-evidence line. Insufficient
 evidence (exit 77, schemas/qc.v2.schema.json demo command: did not run to its end) when any run is missing or
 unreadable (no result.json, a run's input.json, grading.json or result.json, a kit sha the repo does not hold, a
 run made with --kit-ref, whose fixtures' commit it does not record, a review case with no verdict recorded for the
-run) or stale; the last stderr line names each. Not refused inside a `just check` run, as --analyze and --review are
+run), stale, or made under a role overlay that set its role's model or thinking; the last stderr line names each. Not refused inside a `just check` run, as --analyze and --review are
 not: it calls no model, runs no eval and decides from stored data only, so the gate stays deterministic and free.
 Exit: 0 every named case PASS and fresh, 1 any FAIL (none insufficient), 77 any insufficient, 64 usage (no
 argument, one not RUN_ID/SUITE/CASE, an option other than a first --json, or not in a git repo).
@@ -550,11 +571,13 @@ def fixture_src(evals: Path, fixture: object, scratch: Path) -> Path:
 
 def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: list[Result], model: str | None, runid: str,
              n: int | str, out: Path, reviews: Path, kit: Path = KIT, kit_ref: str | None = None, kit_sha: str | None = None,
-             rep: tuple[int, int, str] | None = None, capture: tuple[str, ...] = (), fixture_commit: str | None = None) -> Result:
+             rep: tuple[int, int, str] | None = None, capture: tuple[str, ...] = (), fixture_commit: str | None = None,
+             *, role_default: bool = False) -> Result:
     """One run of a case; rep: (k, N, config), run k of N (--runs) on config ("" alone, else --baseline's baseline or
     current), recorded in its input.json and result.json; reviews: the reviews dir (--help, Review); capture: the
     capture filter its record is written under (--help, --capture-filter); fixture_commit: the commit its history
-    fixture runs at, recorded (--fixture-baseline; None: the case's own, not recorded)."""
+    fixture runs at, recorded (--fixture-baseline; None: the case's own, not recorded); role_default: the role
+    launched with the box's role overlay withheld (--help, --role-default)."""
     kits = {"kit_ref": kit_ref or "HEAD", "kit_sha": kit_sha, **({"fixture_commit": fixture_commit} if fixture_commit else {}),
             **({"run": rep[0], "of": rep[1], "config": rep[2]} if rep else {})}
 
@@ -578,17 +601,19 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
             src = fixture_src(*cast("tuple[Path, object, Path]", (evals, fx, scratch)))
             repo, head = cast("tuple[Path, str]", fixture_copy(src, scratch, case, evals))
             # pi-role refusing the case's skills fails it here; launch: its defaults, the box's role overlay, as launched (--help, Launch record)
-            planned, launch = grading.plan(suite, case, facts, (repo, head), kit=kit), grading.role_launch(kit, case["role"], model)
+            # --role-default: the box's overlay withheld (--help), from the plan's own launch questions too
+            planned = grading.plan(suite, case, facts, (repo, head), kit=kit, config=(
+                launch := grading.role_launch(kit, case["role"], model, withhold=scratch if role_default else None))["config"])
         except (RuntimeError, subprocess.CalledProcessError, OSError) as e:
             why = e.stderr.strip()[-200:] if isinstance(e, subprocess.CalledProcessError) and e.stderr else str(e)
             return recorded(grading.Run("FAIL", [f"fixture: {why}; case not run"], role_model), {"suite": suite["suite"], **case, **kits})
         task = case["task"].replace("{repo}", str(repo)).replace("{head}", head)
         inputs = {"suite": suite["suite"], **case, "model": launch["model"], "role_default": launch["default"],
-                  "role_overlay": launch["overlay"], "fixture_head": head,
+                  "role_overlay": launch["overlay"], "role_mode": launch["mode"], "fixture_head": head,
                   "max_tool_calls": planned.max_tool_calls, "timeout_s": planned.timeout_s, **kits}
         # the plan (its facts name the case's paths) in the env, never the watcher's argv: a run's `pkill -f` on a path
         # of its own work then stops what it started, never the grader (#1498)
-        cmd = [str(SELF), "--watch", "--",
+        cmd = [str(SELF), "--watch", "--", *launch["env"],
                str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{case['role']}.md"),
                *(["--model", model] if model else []), "--mode", "json", "--session-dir", "/tmp/qa-session", "-p", task]
         here = os.getcwd(); os.chdir(repo)
@@ -601,9 +626,8 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         os.environ["QC_SKILLS"] = "eval"   # no host skill copy readable, the sandbox's sweep proving it (quality #acceptance-eval-no-host-skill)
         os.environ["QA_WATCH"] = planned.watch_env
         try:
-            # the box's role overlay bound read-only at its own path, so the role's launch in the sandbox reads it
-            run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit,
-                                    binds=[launch["overlay"]["file"]] if launch["overlay"] else None)
+            # what the role's launch reads of the box's overlay, bound read-only (role_launch)
+            run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit, binds=launch["binds"])
         except SystemExit as e:   # unshare missing or unusable: never run unsandboxed
             run, rec = None, {"error": f"sandbox unavailable (exit {e.code})"}
         finally:
@@ -634,9 +658,10 @@ Config = tuple[str, Path, "str | None", "str | None", "str | None"]
 
 
 def run_runs(qc: object, evals: Path, suite: Result, case: Result, facts: list[Result], model: str | None, runid: str, n: int,
-             out: Path, runs: int, configs: list[Config], reviews: Path, capture: tuple[str, ...] = ()) -> Result:
-    """A case run RUNS times on each config, interleaved, and its result (--runs, --baseline, --fixture-baseline and the
-    result fields: --help)."""
+             out: Path, runs: int, configs: list[Config], reviews: Path, capture: tuple[str, ...] = (),
+             *, role_default: bool = False) -> Result:
+    """A case run RUNS times on each config, interleaved, and its result (--runs, --baseline, --fixture-baseline,
+    --role-default and the result fields: --help)."""
     one = cast("Callable[..., Result]", run_case)
     alone = len(configs) == 1
     done: dict[str, list[tuple[str, Result]]] = {c[0]: [] for c in configs}
@@ -644,12 +669,12 @@ def run_runs(qc: object, evals: Path, suite: Result, case: Result, facts: list[R
         for name, kit, ref, sha, fx in configs:   # run k on each config before run k + 1
             if alone and runs == 1:
                 done[name].append((".", one(qc, evals, suite, case, facts, model, runid, n, out, reviews, kit, ref, sha,
-                                            capture=capture)))
+                                            capture=capture, role_default=role_default)))
                 continue
             d = f"{name}/run-{k}" if name else f"run-{k}"
             done[name].append((d, one(qc, evals, suite, case, facts, model, runid, f"{n}r{k}" + (f"-{name[0]}" if name else ""),
                                       out / d, reviews, kit, ref, sha, rep=(k, runs, name), capture=capture,
-                                      fixture_commit=fx)))
+                                      fixture_commit=fx, role_default=role_default)))
     b = configs[0]
     baseline = {"kit_ref": b[2] or "HEAD", "kit_sha": b[3], **({"fixture_commit": b[4]} if b[4] else {})}
     res, lines = grading.combine(out, done, runs=runs, baseline=None if alone else baseline)
@@ -1052,11 +1077,14 @@ def eval_slot():
 
 def parse(argv):
     opts = {"suite": [], "case": [], "classifier": [], "model": None, "evals": None, "sample": None, "runs": None, "kit-ref": None, "baseline": None,
-            "fixture-baseline": None, "capture-filter": None}
+            "fixture-baseline": None, "capture-filter": None, "role-default": []}
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
             print(__doc__.strip()); sys.exit(0)
+        if a == "--role-default":   # a flag, no value: [the flag] when given
+            opts["role-default"] = [a]
+            continue
         k = a[2:] if a in ("--suite", "--case", "--classifier", "--model", "--evals", "--sample", "--runs", "--kit-ref", "--baseline",
                            "--fixture-baseline", "--capture-filter") else None
         if k is None:
@@ -1126,6 +1154,9 @@ def qa_root() -> Path:
 def verdicts(argv: list[str]) -> int:
     """--verdict [--json] RUN_ID/SUITE/CASE...: each case's stored verdict and its freshness against HEAD (--help, Verdict)."""
     judged = grading.verdict(argv, cwd=os.getcwd(), qa_dir=qa_root())
+    if os.environ.get("QC_SCREENSHOTS"):   # a qc demo's capture dir: its records for qc to read (--help, Verdict)
+        with Path(os.environ["QC_SCREENSHOTS"], grading.VERDICT_RECORDS).open("a") as f:
+            f.writelines(json.dumps(r) + "\n" for r in judged.records)
     if argv[:1] == ["--json"]:
         print(json.dumps(judged.records, indent=2), flush=True)
     for line in [] if argv[:1] == ["--json"] else judged.lines:
@@ -1210,6 +1241,7 @@ def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" =
     print(f"qa: run {runid}: {len(picked)} case(s)" + (f", {runs} runs each" if runs > 1 else "") + f"; kit {sha}" + (f" (--kit-ref {o['kit-ref']})" if o["kit-ref"] else "")
           + (f"; baseline kit {base[1]} (--baseline {o['baseline']}), runs interleaved" if base else "")
           + (f"; baseline fixture commit {fbase} (--fixture-baseline {o['fixture-baseline']}), runs interleaved" if fbase else "")
+          + ("; role default: each role launched with no box role overlay (--role-default)" if o["role-default"] else "")
           + f"; artifacts {run_dir}", flush=True)
 
     def configs(c: Result) -> "list[Config]":   # the case's: --help, --baseline and --fixture-baseline
@@ -1222,7 +1254,7 @@ def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" =
     cf = cast("str | None", o["capture-filter"])
     capture: tuple[str, ...] = (cf,) if cf else ()
     results = [run_runs(qc, evals, s, c, f, o["model"], runid.split("-")[-1], n, run_dir / s["suite"] / c["id"], runs,
-                        configs(cast("Result", c)), root / "reviews", capture)
+                        configs(cast("Result", c)), root / "reviews", capture, role_default=bool(cast("list[str]", o["role-default"])))
                for n, (s, c, f) in enumerate(picked, 1) if s["kind"] != "judgment"]
     benches = []
     for name in dict.fromkeys(s["suite"] for s, _, _ in picked if s["kind"] == "judgment"):
