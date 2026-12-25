@@ -1037,7 +1037,9 @@ def drive_factory_report(f: Feature) -> None:
     # No open lane, so no gh call; Herdr points at no server. The director log: a note, no reflection line yet.
     dlog.write_text(json.dumps({"at": "2026-10-27T00:00:00Z", "kind": "note", "text": "status sent"}) + "\n")
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
-             "PI_CODING_AGENT_DIR": str(sc / "pi")}   # the box's own Pi sessions never read
+             "PI_CODING_AGENT_DIR": str(sc / "pi"),   # the box's own Pi sessions and route never read
+             # the brake (comms #report-usage) on the drive's ground: no kit settings, no box file but the drive's
+             "OCTO_FEATHER_KIT_INSTALL": str(sc / "kit-install"), "XDG_CONFIG_HOME": str(sc / "config")}
     f.run("reflection-never", "octo-feather-lane", "report")
     f.check("reflection-never", lambda c: c.code == 0
             and re.findall(r"(?m)^director reflection: .*$", c.out) == ["director reflection: never ran (director.handoffs.jsonl)"])
@@ -1146,9 +1148,53 @@ def drive_factory_report(f: Feature) -> None:
         "\nskill reach (Pi sessions active in the last 7 days; per role: skill read/offered, sessions):\n"
         "  code reviewer (1 session): code-review 0/1; read, not offered: tdd 1\n"
         "  implementer (4 sessions): commit 1/4, tdd 2/4\n") in c.out)
+    drive_report_usage(f, sc)
     drive_report_memory(f, sc)
     f.env = {}
     say(f"factory-report evidence: {f.d}")
+
+
+def drive_report_usage(f: Feature, sc: Path) -> None:
+    """usage-read, usage-unread (comms #report-usage): the brake on the drive's own ground (drive_factory_report's env:
+    its kit install, box config and readings in SC, its Pi config SC/pi), the route the testkit provider replaying the real route's recording: the
+    report's line after the headline is the lane start's bar and figures (LANE_CLEAR), the reading stored; then the
+    route at a closed port, OCTO_FEATHER_NOW the same week: the bar filled to that last reading, not carried, its time,
+    the usage not read now and named under unread:. The route removed after, so no later case reaches it."""
+    kit = Path(f.env["OCTO_FEATHER_KIT_INSTALL"])
+    readings = sc / "state" / "octo-feather" / "usage-readings.jsonl"
+    readings.unlink(missing_ok=True)
+    models = sc / "pi" / "models.json"
+    models.parent.mkdir(parents=True, exist_ok=True)
+
+    def route(host: str) -> None:
+        models.write_text(json.dumps({"providers": {"anthropic": {"baseUrl": f"http://{host}", "apiKey": LANE_KEY}}}))
+
+    replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
+                               "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
+    try:
+        host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+        route(host)
+        say(f"brake route {host}: the testkit provider replaying the real route's recording ({LANE_RECORDED})")
+        f.run("usage-read", "octo-feather-lane", "report")
+    finally:
+        replay.kill()
+        replay.wait()
+    f.obs("usage-read", "readings", readings.read_text() if readings.exists() else "")
+    clear = LANE_CLEAR.format(source=lane_unset(kit), host=host)
+    f.check("usage-read", lambda c: c.code == 0 and c.out.splitlines()[2:3] == [clear] and c.o["readings"] == LANE_STORED
+            and LANE_KEY not in c.out + c.err)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        down = f"127.0.0.1:{sock.getsockname()[1]}"
+    route(down)
+    say(f"brake route {down}, a closed port; OCTO_FEATHER_NOW={LANE_NOW}, an hour after the recorded Date")
+    f.run("usage-unread", "env", f"OCTO_FEATHER_NOW={LANE_NOW}", "octo-feather-lane", "report")
+    f.obs("usage-unread", "readings", readings.read_text() if readings.exists() else "")
+    models.unlink()
+    last = (f"clock overridden: OCTO_FEATHER_NOW={LANE_NOW}; usage: not read now (GET {down}/v1/models: [Errno 111] Connection"
+            " refused); last reading at 2026-11-28T06:19:36Z: " + clear.removeprefix("usage: ").split(", read at ")[0])
+    f.check("usage-unread", lambda c: c.code == 0 and c.out.splitlines()[2:3] == [last] and c.o["readings"] == LANE_STORED
+            and c.out.splitlines()[-1].startswith("unread: usage"))
 
 
 # The kernel stood in for a command (comms #report-memory's case): MemAvailable bound over /proc/meminfo and a cgroup

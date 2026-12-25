@@ -141,6 +141,15 @@ covers = ["schemas/gh-pr-merged.schema.json", "schemas/gh-repo-default-branch.sc
 [demo."comms#acceptance-report-prior-count"]
 covers = ["scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/lane_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/recordings/realcase-prior-1491.json"]
 
+# Proven by their tagged test, tests/gate/kit/test_lane_report.py::test_lane_report_usage (lane_report.py usage: the brake's
+# route testkit/provider.py replaying the real recording, then a closed port); the verify skill's factory-report drive
+# shows both (usage-read, usage-unread).
+[demo."comms#acceptance-report-usage"]
+covers = [".agents/skills/verify-octo-feather/features/factory-report.md", "scripts/box_config.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "tests/gate/kit/fixtures/lane-brake", "tests/gate/kit/lane_report.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+[demo."comms#acceptance-report-usage-unread"]
+covers = [".agents/skills/verify-octo-feather/features/factory-report.md", "scripts/box_config.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "tests/gate/kit/fixtures/lane-brake", "tests/gate/kit/lane_report.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test, tests/gate/kit/test_lane_report.py::test_lane_report_memory (the kernel stood in: lane_report.py memory).
 [demo."comms#acceptance-report-memory"]
 covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "gate-budget.toml", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "scripts/octo-feather-scratch", "tests/gate/kit/lane_report.py", "tests/gate/kit/run_scope.py", "tests/gate/kit/scratch_need.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/inbox_merge.py", "tests/gate/kit/testkit/merge_tier.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/lane-report.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
