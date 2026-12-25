@@ -82,7 +82,8 @@ and as its one foreground process the agent's `pi_pid` a scenario wrote (a real 
 in for its Pi: pid, name, argv and cwd read from its /proc, as Herdr does), else none; `tab close`
 and `workspace close` send each closed pane's shell and its Pi (`pi_pid`) SIGHUP, as Herdr's close
 hangs up the pane's terminal.
-`pane read` shows a ready Pi prompt; `pane send-keys|send-text` log only. `agent list` prints every
+`pane read P` shows a ready Pi prompt, above it each text submitted to P (its lines in `prompts`),
+as Pi shows a user message; `pane send-keys|send-text` log only. `agent list` prints every
 agent in Herdr's envelope ({"id", "result": {"agents"}}), as `agent get` shows one, with AgentInfo's
 other required fields (terminal_id, focused, revision) as `pane list` gives them; a file
 `list-answer` holding JSON is printed as its answer instead (a malformed Herdr). A file `down`
@@ -194,6 +195,21 @@ class World:
             g["compacting_reads"] = reads - 1  # one of the reads its compaction lasts, made
             self.save()
         sys.stdout.write("\n".join([" pi", "", *busy, *shown, " > "]) + "\n")
+        return 0
+
+    def pane_read(self, a: list[str]) -> int:
+        """`pane read P`: each text submitted to P, then Pi's prompt (the module docstring)."""
+        f = self.dir / "prompts"
+        texts, mine = list[str](), False
+        for x in f.read_text().splitlines() if f.exists() else []:
+            pane, tab, rest = x.partition("\t")
+            if tab and ":" in pane and " " not in pane:  # a submit's first line, PANE its pane
+                # id; a line past it continues it
+                mine = len(a) > 2 and pane == a[2]
+                x = rest  # noqa: PLW2901
+            if mine:
+                texts.append(x)
+        sys.stdout.write("\n".join([" pi", "", *texts, " > "]) + "\n")
         return 0
 
     def tab_create(self, a: list[str]) -> int:
@@ -500,8 +516,7 @@ class World:
             return self.agent_list()
         two = (a[0], a[1]) if len(a) > 1 else (" ".join(a), "")
         if two == ("pane", "read"):
-            sys.stdout.write(" pi\n\n > \n")
-            return 0
+            return self.pane_read(a)
         if two in (("pane", "send-keys"), ("pane", "send-text")):
             return 0
         verbs = {

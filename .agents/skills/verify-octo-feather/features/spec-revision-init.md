@@ -6,11 +6,13 @@ Criteria:
 - [issue-lifecycle#acceptance-revision-remove](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-revision-remove)
 - [issue-lifecycle#acceptance-revision-repeat](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-revision-repeat)
 - [issue-lifecycle#acceptance-revision-invalid](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-revision-invalid)
+- [issue-lifecycle#acceptance-status-model-falls](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-status-model-falls)
 
 Drive criterion: `issue-lifecycle#acceptance-revision-preserve`
 Drive criterion: `issue-lifecycle#acceptance-revision-remove`
 Drive criterion: `issue-lifecycle#acceptance-revision-repeat`
 Drive criterion: `issue-lifecycle#acceptance-revision-invalid`
+Drive criterion: `issue-lifecycle#acceptance-status-model-falls`
 
 ## Sub-features
 
@@ -19,6 +21,7 @@ Drive criterion: `issue-lifecycle#acceptance-revision-invalid`
 - `check` `octo-feather-spec-status check` after it, a call logged before the revision naming the dropped criterion.
 - `repeat` the same init again after a lane built the new criterion.
 - `invalid` the same init over a status file holding a partial evidence link.
+- `model-falls`, `model-changed`, `model-held` `octo-feather-spec-status check` on a lane row stale by model against the default branch's copy (the rule: issue-lifecycle spec `#spec-status-model`).
 
 ## How to get to it (user POV)
 
@@ -38,6 +41,7 @@ The drive makes a scratch git repo under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/s
 - **Check** (`check`). After the drive commits the status, `check docs/specs`. Observe exit 0, `spec-status: ok (1 status files)`: the call naming the dropped c was in the log at the accepted commit.
 - **Repeat** (`repeat`). The drive builds d with `--record`, `--commit` and `--test`; the same init. Observe exit 0 and the file byte-identical, d's evidence link in it.
 - **Invalid** (`invalid`). The drive strips a's `commit` and `tests`; the same init. Observe a non-zero exit, stderr naming `acceptance-a: names record without commit, tests`, and the file byte-identical.
+- **Stale by model** (`model-falls`, `model-changed`, `model-held`). The drive restores the file, fast-forwards main to the lane (a built, not stale by model) and branches `lane-model` off it, where `built ... --stale-by-model worker` marks a stale by model for worker, committed. `model-falls`: `check docs/specs`; observe exit 1 and a stderr line starting `docs/specs/demo.status.json: acceptance-a: stale by model for worker: `. The drive commits `agents/worker.md` with a `model: p/new` line. `model-changed`: the same check; observe exit 0, `spec-status: ok (1 status files)`. The drive marks the same row on main and branches `lane-held` off it. `model-held`: the same check; observe exit 0.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 
 ## Gotchas

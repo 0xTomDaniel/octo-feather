@@ -38,6 +38,7 @@ kit's `.agents/skills/herdr-comms/assets` and `scripts` on `PATH`.
 
 ```
 herdr-spawn --workspace ID --name NAME --label LABEL --cwd DIR --role ROLE [-- pi]
+herdr-spawn ... --role shaper --goal TEXT --brief-file FILE     # a fresh shaper only
 ```
 
 A lane worker spawns into its lane workspace, `--workspace "$HERDR_WORKSPACE_ID"`,
@@ -166,13 +167,16 @@ does both for you; see below.
 ### Start the shaper for the owner
 
 The director's spawn for an owner's shaping ask (roles spec `#role-shaper`):
-in its own workspace, at the target repo, bare.
+in its own workspace, at the target repo, with the shaper's goal and the
+hand-off file you wrote for it (what it holds: roles spec `#roles-shaper`).
 
 ```
-herdr-spawn --role shaper --workspace "$HERDR_WORKSPACE_ID" --name shaper --label shaper --cwd <target repo>
+herdr-spawn --role shaper --workspace "$HERDR_WORKSPACE_ID" --name shaper --label shaper --cwd <target repo> \
+  --goal TEXT --brief-file FILE
 ```
 
-Send it no brief; tell the owner its `tab=`, where the owner shapes with it.
+What it checks, sends and reads back: `assets/herdr_handoff.py`. Tell the
+owner its `tab=`, where the owner shapes with it.
 
 ## Close an agent or a lane space
 

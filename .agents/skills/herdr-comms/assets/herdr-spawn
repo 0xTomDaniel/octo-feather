@@ -19,6 +19,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "$0")")/../../../.." && pwd -P)"
 workspace=""; name=""; label=""; cwd="$PWD"; role=""; resume=""
+# A fresh shaper's goal and hand-off (herdr_handoff.py beside this script: checked before any tab, sent once ready).
+handoff=()
 # The parent is the pane that spawns: the only pane this agent may report to
 # (docs/adr/0015). A resume passes the parked parent back with --parent.
 parent="${HERDR_PANE_ID:-}"
@@ -31,8 +33,10 @@ usage() {
 usage:
   herdr-spawn --workspace ID --name NAME --label LABEL --cwd DIR --role ROLE \
     [--operating-model FILE] [--resume SESSION] [--parent PANE] [-- pi]
+  herdr-spawn --role shaper --goal TEXT --brief-file FILE ...   (a fresh shaper)
 
 Spawn bare, then send the brief with herdr-say. The runtime is always pi.
+A fresh shaper's --goal and --brief-file instead: herdr_handoff.py beside this script.
 --resume SESSION continues a parked Pi session (its --session-id).
 
 Prints: name= role= tab= pane= cwd= contract= provider_session_id=
@@ -52,12 +56,14 @@ while (($#)); do
     --operating-model) model="${2:?}"; shift 2 ;;
     --resume) resume="${2:?}"; shift 2 ;;
     --parent) parent="$2"; shift 2 ;;
+    --goal|--brief-file) handoff+=("$1" "${2-}"); shift; shift || true ;;
     --direct) shift ;;                 # accepted and ignored; kept for callers
     --) shift; break ;;
     *) echo "herdr-spawn: unknown option $1" >&2; exit 64 ;;
   esac
 done
 [[ -n "$workspace" && -n "$name" && -n "$role" ]] || { usage >&2; exit 64; }
+"$(dirname "$(readlink -f "$0")")/herdr_handoff.py" check "$role" ${resume:+--resume} "${handoff[@]}" || exit
 [[ -n "$label" ]] || label="$name"
 [[ -d "$cwd" ]] || { echo "herdr-spawn: no such worktree: $cwd" >&2; exit 66; }
 cwd="$(cd "$cwd" && pwd -P)"
@@ -259,6 +265,12 @@ fi
 # Readiness (#585, #666, #871): herdr_ready.py beside this script; what it waits for and the bound:
 # herdr-comms SKILL.md, Spawn an agent.
 if ! "$(dirname "$(readlink -f "$0")")/herdr_ready.py" "$pane" "$name"; then
+  echo "herdr-spawn: closing tab $tab" >&2
+  close_orphan_tab; exit 69
+fi
+
+# A fresh shaper's goal and hand-off, each seen in its pane (roles spec #roles-shaper).
+if ((${#handoff[@]})) && ! "$(dirname "$(readlink -f "$0")")/herdr_handoff.py" send "$pane" "${handoff[@]}"; then
   echo "herdr-spawn: closing tab $tab" >&2
   close_orphan_tab; exit 69
 fi

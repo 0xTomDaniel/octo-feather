@@ -4,7 +4,7 @@ OpenAI-compatible chat completions server on 127.0.0.1, for a models.json provid
 {"baseUrl": "http://127.0.0.1:PORT/v1", "api": "openai-completions", "apiKey": "x",
 "models": [{"id": "fake"}]} (a "cost" there prices its calls in Pi).
 
-  provider.py [--log FILE] [--answer TEXT] [--code CODE] [--per-message N]
+  provider.py [--log FILE] [--answer TEXT] [--code CODE] [--per-message N] [--hold FILE]
   provider.py --replay DIR [--truncated] [--header NAME=VALUE]... [--log FILE]
 
 With --replay, a recorded Anthropic route instead (scripts/lane_brake.py record DIR): each GET or
@@ -18,8 +18,10 @@ A POST that is no chat completions request as Pi sends it (request(): an unknown
 malformed message): 400, logged as {"refused": why}.
 
 Prints its port and a newline on stdout once it listens (the caller's readiness: wait for that
-line), then serves until killed. Each request body is appended to FILE as one JSON line. Every
-answer streams (text/event-stream) one delta, then the finish with its usage, then [DONE]:
+line), then serves until killed. Each request body is appended to FILE as one JSON line. With
+--hold FILE, each chat answer waits, after that line, until FILE exists (a test's probe while a
+request is in flight; given up after 120 s). Every answer streams (text/event-stream) one delta,
+then the finish with its usage, then [DONE]:
   a request whose messages ask to "use the tool" and hold no tool result yet: a nested_work tool
       call, usage 100 in, 20 out
   with --code, one offering tools and holding no tool result yet: a codemode tool call running
@@ -38,6 +40,7 @@ import http.server
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
@@ -49,6 +52,9 @@ class Asked(NamedTuple):
     tool_result: bool  # it holds a tool message: a tool's result is in
     tools: bool  # it offers tools
     messages: int  # its messages
+
+
+HOLD_S = 120  # --hold's bound
 
 
 def reply(
@@ -199,6 +205,13 @@ def append(log: str | None, rec: object) -> None:
             f.write(json.dumps(rec) + "\n")
 
 
+def held(hold: str | None) -> None:
+    """With --hold HOLD, wait until HOLD exists, at most HOLD_S."""
+    t0 = time.monotonic()
+    while hold and not Path(hold).exists() and time.monotonic() - t0 < HOLD_S:
+        time.sleep(0.05)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--log")
@@ -208,6 +221,7 @@ def main() -> None:
     ap.add_argument("--replay")
     ap.add_argument("--truncated", action="store_true")
     ap.add_argument("--header", action="append", default=[], metavar="NAME=VALUE")
+    ap.add_argument("--hold")
     a = ap.parse_args()
     log: str | None = a.log
     replay = recordings(a.replay)
@@ -247,6 +261,7 @@ def main() -> None:
                 self.wfile.write(out)
                 return
             append(log, json.loads(body))
+            held(a.hold)
             self.send_response(200)
             self.send_header("content-type", "text/event-stream")
             self.end_headers()

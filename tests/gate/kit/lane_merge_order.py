@@ -7,8 +7,9 @@ judged head then changes a skill that role launches. Three other open PRs on mai
 the lane's origin (a bare repo, refs/pull/N/head, as GitHub serves them) and not in the lane
 repo: #12 pins a stored run of the role in a qc.toml demo, #13 conflicts with the lane's head,
 #14's head is not on origin, #15 pins the same run in a qc.toml octo-feather-contract rejects;
-then #16, whose head gh pr list answers as null. The rule's own cases: test_merge_ask_order.py,
-in-process."""
+then #16, whose head gh pr list answers as null. Last, a head changing only the worker role
+file's model line, #12 the one PR open: its pin is not named and the ask waits for nobody. The
+rule's own cases: test_merge_ask_order.py, in-process."""
 
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ RUN = "20260101T000000Z-abc123"
 PIN = f"{RUN}/s1/c1"
 CASE = {"id": "c1", "role": "worker", "task": "Do it."}
 WORLD = {
-    "agents/worker.md": "the worker role\n",
+    "agents/worker.md": "---\nname: worker\nmodel: p/old-model\n---\nthe worker role\n",
     "scripts/pi-role": PI_ROLE,
     ".agents/skills/s/SKILL.md": "the skill\n",
     "evals/s1/cases.json": json.dumps([CASE]),
@@ -107,7 +108,7 @@ def lane(s: Scratch) -> tuple[Lane, str, str, str]:
     s13 = pr(13, ln.b, {"app.py": app, "qc.toml": QC_MAIN})  # main's qc.toml alike: no conflict
     s15 = pr(15, m1, {"qc.toml": QC_BAD})
     ln.git("remote", "add", "origin", str(origin))
-    store(s, s12, case=CASE)
+    store(s, s12, case=CASE, model="p/old-model")
     s.env["OCTO_FEATHER_QA_DIR"] = str(s.root / "qa")
     for n, oid in ((12, s12), (13, s13), (14, GONE), (15, s15)):
         pr_n = {"number": n, "baseRefName": "main", "headRefName": f"gh{n}", "headRefOid": oid}
@@ -170,6 +171,23 @@ def siblings(s: Scratch) -> None:
     assert items, fail_with
     assert items == [x for x in fail_alone.splitlines() if x.startswith("  - ")], fail_with
     assert block(fail_with)[:3] == order[:3], fail_with
+
+    def model() -> None:
+        put(ln.r, {"agents/worker.md": WORLD["agents/worker.md"].replace("old-model", "new-model")})
+        ln.commit("feat: worker model")
+        ln.record()
+
+    m = ln.on(ln.merge(ln.h, ln.git("rev-parse", "refs/remotes/origin/main")), model)
+    edits, lines = ln.at(m, "feat: worker model")
+    ln.setpr(*edits, **lines)
+    for n in (13, 14, 15):
+        s.gh.put(n, s.gh.pr(n) | {"state": "CLOSED"})
+    moved = ln.ask()
+    none = "none this merge would stale or conflict with"
+    assert block(moved.out) == [HEAD, f"- none: 1 other open pull request on main, {none}"], (
+        moved.out
+    )
+    assert "Waits for: nobody" in section(moved.out), moved.out
 
 
 if __name__ == "__main__":

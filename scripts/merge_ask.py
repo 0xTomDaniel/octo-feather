@@ -27,9 +27,10 @@ Interface:
         pull/N/head) when this repo lacks it, git merge-tree of the two heads, the
         octo-feather-qa --verdict pins its qc.toml demos name at its head (the qc.toml
         validated by octo-feather-contract; one that fails is not read), and that command's
-        lines for them at the base (pr_base: BASE, --base, else origin/<base branch>) and at the
-        base merged with the head (a commit-tree, no ref moved), each run in a scratch detached
-        worktree. The lane's git facts over the base (Git: each PR commit's parents, subject,
+        --json records for them (read by eval_grading.Freshness) at the base (pr_base: BASE,
+        --base, else origin/<base branch>) and at the base merged with the head (a
+        commit-tree, no ref moved), each run in a scratch detached worktree. The lane's git
+        facts over the base (Git: each PR commit's parents, subject,
         files or merge facts, its walk, the lane diff at each when the PR holds a merge), the
         full pass's (Gate: octo-feather-gate config and passed, read along the lane until one
         carries over), the gate time's (Trend: TREND, the state dir's check-runs.jsonl, the
@@ -136,6 +137,7 @@ import lane_cli
 import lane_commits
 import tomllib
 from correction_lanes import DIRECTOR_LOG, MARK, Refused, lane_logs, lane_record, quoted
+from eval_grading import Freshness
 from handoff_log import MalformedLineError, read_log
 from kit_env import kit_python
 from lane_cli import Refuse, lanes_dir, pr_number, pr_view, state_dir, take_repo
@@ -380,13 +382,13 @@ class Trend:
 
 @dataclass(frozen=True)
 class Pin:
-    """A stored eval run an open PR's qc.toml demo pins (RUN_ID/SUITE/CASE, RUN), and the line
-    octo-feather-qa --verdict printed for it at the base (MAIN) and at the base merged with this
-    lane's head (MERGED)."""
+    """A stored eval run an open PR's qc.toml demo pins (RUN_ID/SUITE/CASE, RUN), and its
+    freshness as octo-feather-qa --verdict --json judged it at the base (MAIN) and at the base
+    merged with this lane's head (MERGED)."""
 
     run: str
-    main: str
-    merged: str
+    main: Freshness
+    merged: Freshness
 
 
 @dataclass(frozen=True)
@@ -3554,21 +3556,6 @@ def replay(s: Snapshot) -> tuple[list[str], str]:
 
 # The merge-order rule, pure (spec #gates-merge-order)
 
-# The freshness tail of an octo-feather-qa --verdict line (its --help, Verdict): fresh, stale with
-# each stale item, or missing with why.
-FRESHNESS = re.compile(
-    r"^\S+ \S+: stored \S+, run \S+, kit \S+, [^;]*; "
-    r"(?:fresh at HEAD \w+|stale at HEAD \w+: (?P<stale>.*)|missing: .*)$"
-)
-
-
-def _stale(line: str) -> list[str] | None:
-    """The stale items LINE names (none when fresh); None when it judged no freshness."""
-    m = FRESHNESS.match(line)
-    if m is None or line.split("; ", 1)[1].startswith("missing: "):
-        return None
-    return m.group("stale").split("; ") if m.group("stale") else []
-
 
 def merge_order(o: Order) -> list[str]:
     """The merge-order lines for O: what they name and that they are never a gap, issue-lifecycle
@@ -3580,9 +3567,9 @@ def merge_order(o: Order) -> list[str]:
         if p.conflicts:
             out.append(f"- {who}: its head conflicts with this head in {', '.join(p.conflicts)}")
         for pin in p.pins:
-            was, now = _stale(pin.main), _stale(pin.merged)
+            was, now = pin.main.stale, pin.merged.stale
             if was is None or now is None:
-                said = pin.main if was is None else pin.merged
+                said = (pin.main if was is None else pin.merged).said
                 out.append(f"- not read: {who} pinned run {pin.run}: octo-feather-qa said {said}")
             elif new := [x for x in now if x not in was]:
                 out.append(f"- {who}: this merge stales its pinned run {pin.run}: {'; '.join(new)}")
@@ -3654,7 +3641,7 @@ def sets_back(o: Order) -> list[str]:
         files = ", ".join(p.conflicts)
         why = [f"its head conflicts with this head in {files}"] if files else []
         for pin in p.pins:
-            was, now = _stale(pin.main), _stale(pin.merged)
+            was, now = pin.main.stale, pin.merged.stale
             if was is None or now is None:
                 why.append(f"its pinned run {pin.run} not read")
             elif [x for x in now if x not in was]:
@@ -4681,18 +4668,27 @@ def _merged(base: str, head: str, name: str) -> str:
     ].strip()
 
 
-def _verdicts(rev: str, pins: list[str]) -> list[str]:
-    """octo-feather-qa --verdict PINS, run in a scratch detached worktree at REV: a line per pin."""
+def _verdicts(rev: str, pins: list[str]) -> list[Freshness]:
+    """octo-feather-qa --verdict --json PINS, run in a scratch detached worktree at REV: each pin's
+    freshness, its record read by eval_grading.Freshness, the format's one reader."""
     with tempfile.TemporaryDirectory(prefix="merge-ask-order-") as tmp:
         wt = str(Path(tmp) / "wt")
         _git("worktree", "add", "-q", "--detach", wt, rev)
         try:
             p = subprocess.run(
-                [str(QA), "--verdict", *pins], capture_output=True, text=True, cwd=wt, check=False
+                [str(QA), "--verdict", "--json", *pins],
+                capture_output=True,
+                text=True,
+                cwd=wt,
+                check=False,
             )
         finally:
             _git("worktree", "remove", "--force", wt, ok=(0, 128))
-    lines = p.stdout.splitlines()
+    try:
+        recs: object = json.loads(p.stdout)
+    except ValueError:
+        recs = None
+    lines = cast("list[object]", recs) if isinstance(recs, list) else []
     if p.returncode not in (0, 1, 77) or len(lines) != len(pins):
         said = p.stderr.strip().splitlines()
         msg = (
@@ -4700,7 +4696,7 @@ def _verdicts(rev: str, pins: list[str]) -> list[str]:
             f" ({said[-1][:200] if said else 'no error line'})"
         )
         raise _UnreadError(msg)
-    return lines
+    return [Freshness.read(x) for x in lines]
 
 
 class _GhPR(TypedDict):
@@ -4766,7 +4762,7 @@ def _order(pr: int, head: str, base_branch: str, base: str, repo: str | None) ->
     found = [x for x in read if not isinstance(x, str)]
     unread = [x for x in read if isinstance(x, str)]
     pins = list(dict.fromkeys(p for *_, ps in found for p in ps))
-    said: dict[str, tuple[str, str]] = {}
+    said: dict[str, tuple[Freshness, Freshness]] = {}
     if pins:
         try:
             main = _git("rev-parse", "--verify", f"{base}^{{commit}}")[1].strip()
@@ -5815,7 +5811,8 @@ head fetched (`git fetch origin pull/N/head`) when the repo lacks it, that this 
 (<branch>): this merge stales its pinned run RUN/SUITE/CASE: <items>` for each `octo-feather-qa --verdict` pin its
 qc.toml demos name at its head (none without a qc.toml), the items that command names stale for it at BASE merged
 with this head (a git commit-tree, no ref moved) and not at BASE, each run in a scratch detached worktree
-(freshness: octo-feather-qa --help, Verdict). A read that fails, or a pin that command judges no freshness for, is
+(its --json records, read by eval_grading.Freshness: octo-feather-qa --help, Verdict; a pin stale by model only names
+no stale item). A read that fails, or a pin that command judges no freshness for, is
 one `- not read: ...` line; nothing named prints `- none: <n> other open pull requests on <base>, none this merge
 would stale or conflict with`.
 

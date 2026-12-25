@@ -23,3 +23,6 @@ Prior criteria on the default branch (0xTomDaniel/octo-feather-realcase, docs/sp
   gh1491-prior-a: 2 prior
   gh1491-prior-b: 1 prior
   total: 3 prior in 2 of 6 specs
+
+Criteria stale by model on the default branch (0xTomDaniel/octo-feather-realcase, docs/specs/*.status.json):
+  none

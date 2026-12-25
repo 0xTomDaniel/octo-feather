@@ -53,6 +53,7 @@ def test_merge_ask_offline_gh(case: Case) -> None:
 @pytest.mark.criterion(
     "issue-lifecycle#acceptance-merge-ask-evidence",
     "issue-lifecycle#acceptance-one-head",
+    "quality#acceptance-qc-eval-stale-model",
     source=SOURCE,
 )
 def test_merge_ask_passes(case: Case) -> None:

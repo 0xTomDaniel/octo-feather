@@ -44,7 +44,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict, cast
 
@@ -134,7 +134,11 @@ Read from GitHub's default branch: `gh api repos/<O/R or {owner}/{repo}>/content
 file with `gh api repos/.../contents/docs/specs/<file> -H Accept: application/vnd.github.raw`,
 counted by the one counter, `octo-feather-spec-status show --counts`; a file it cannot count
 prints `  unread: docs/specs/<file>: <why>` and is not in the total. gh failing otherwise refuses,
-as above. No digest due: no such block.
+as above. Then a blank line and each role's count of criteria stale by model there (issue-lifecycle
+#spec-status-model, #acceptance-digest-stale-model-count), from the same files and the same
+counter: `Criteria stale by model on the default branch (<O/R or this repository>,
+docs/specs/*.status.json):`, then `  <role>: <n> stale by model` for each role with any, by
+name, or `  none`. No digest due: no such blocks.
 
 `--sent SHA12` (12 to 64 hex) runs only in the director's pane, by `relay`'s check (below),
 else refuses, `only the director records a digest sent`, nothing recorded and no gh call. It
@@ -504,8 +508,13 @@ def _made(
         blocks.append("\n".join(out))
         merged += prs
     where = f"{repo or 'this repository'}, {SPECS}/*.status.json; neither owed nor proven"
+    counted = prior(repo, err)
+    blocks.append("\n".join([f"Prior criteria on the default branch ({where}):", *counted.lines]))
+    by_model = f"{repo or 'this repository'}, {SPECS}/*.status.json"
     blocks.append(
-        "\n".join([f"Prior criteria on the default branch ({where}):", *prior(repo, err).lines])
+        "\n".join(
+            [f"Criteria stale by model on the default branch ({by_model}):", *counted.model_lines]
+        )
     )
     text = "\n\n".join(blocks)
     return text, days, merged, hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -515,10 +524,12 @@ def _made(
 class Prior:
     """Each spec's count of prior criteria on a default branch (its status file's): COUNTS by spec
     name, each status file counted; UNREAD (docs/specs/<file>, why) per file the counter could not
-    count."""
+    count; BY_MODEL each role's count of criteria stale by model over the counted files
+    (issue-lifecycle #spec-status-model)."""
 
     counts: dict[str, int]
     unread: tuple[tuple[str, str], ...]
+    by_model: dict[str, int] = field(default_factory=dict[str, int])
 
     @property
     def lines(self) -> list[str]:
@@ -529,6 +540,12 @@ class Prior:
         total = sum(n for _, n in some)
         return [*out, f"  total: {total} prior in {len(some)} of {len(self.counts)} specs"]
 
+    @property
+    def model_lines(self) -> list[str]:
+        """Each role with criteria stale by model and its count, by name; `  none` with none."""
+        some = [f"  {r}: {n} stale by model" for r, n in sorted(self.by_model.items())]
+        return some or ["  none"]
+
 
 SPECS = "docs/specs"
 RAW = ["-H", "Accept: application/vnd.github.raw"]
@@ -537,7 +554,10 @@ RAW = ["-H", "Accept: application/vnd.github.raw"]
 # schema spawn per read (the digest and report make this read on every run).
 STATUS_FILES = '.[] | select(.type == "file" and (.name | endswith(".status.json"))) | .name'
 NAME = re.compile(r"[\w.-]+\.status\.json")
-COUNTED = re.compile(r"(?P<file>[^/]+)\.status\.json: \d+ planned, (?P<prior>\d+) prior, \d+ built")
+COUNTED = re.compile(
+    r"(?P<file>[^/]+)\.status\.json: \d+ planned, (?P<prior>\d+) prior, \d+ built"
+    r"(?:; stale by model: (?P<model>[\w.-]+ \d+(?:, [\w.-]+ \d+)*))?"
+)
 
 
 def prior(repo: str | None, err: type[Exception]) -> Prior:
@@ -577,11 +597,14 @@ def _counted(d: str, names: Sequence[str], err: type[Exception]) -> Prior:
     except OSError as e:
         msg = f"cannot run octo-feather-spec-status ({e}); no prior count read"
         raise err(msg) from e
-    counts = {
-        m["file"]: int(m["prior"])
-        for x in p.stdout.splitlines()
-        if (m := COUNTED.fullmatch(x.removeprefix(f"{d}/")))
-    }
+    matched = [
+        m for x in p.stdout.splitlines() if (m := COUNTED.fullmatch(x.removeprefix(f"{d}/")))
+    ]
+    counts = {m["file"]: int(m["prior"]) for m in matched}
+    by_model: dict[str, int] = {}
+    for m in matched:
+        for role, n in (x.split(" ") for x in (m["model"] or "").split(", ") if x):
+            by_model[role] = by_model.get(role, 0) + int(n)
     unread: list[tuple[str, str]] = []
     for n in names:
         if n.removesuffix(".status.json") in counts:
@@ -594,7 +617,7 @@ def _counted(d: str, names: Sequence[str], err: type[Exception]) -> Prior:
         unread.append(
             (f"{SPECS}/{n}", "; ".join(said) or f"octo-feather-spec-status exit {p.returncode}")
         )
-    return Prior(counts, tuple(unread))
+    return Prior(counts, tuple(unread), by_model)
 
 
 def _due_days(
