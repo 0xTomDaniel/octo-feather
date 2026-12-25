@@ -4,11 +4,15 @@ Criteria:
 
 - [issue-lifecycle#acceptance-verdict-check-replaced](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-verdict-check-replaced)
 - [issue-lifecycle#acceptance-verdict-proxy-standing](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-verdict-proxy-standing)
+- [issue-lifecycle#acceptance-verdict-withdrawn](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-verdict-withdrawn)
+- [issue-lifecycle#acceptance-verdict-withdraw-refused](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-verdict-withdraw-refused)
 
 Drive criterion: `issue-lifecycle#acceptance-verdict-check-replaced`
 Drive criterion: `issue-lifecycle#acceptance-verdict-proxy-standing`
+Drive criterion: `issue-lifecycle#acceptance-verdict-withdrawn`
+Drive criterion: `issue-lifecycle#acceptance-verdict-withdraw-refused`
 
-Owners: the rule, [issue-lifecycle#lanes-review-record](../../../../docs/specs/issue-lifecycle.spec.html#lanes-review-record); the Check line's form, the code-review skill (Verdict step, Report fields); what verdict refuses and writes, and what merge-ask reads, `octo-feather-lane --help` (verdict, Review rounds; merge-ask).
+Owners: the rule, [issue-lifecycle#lanes-review-record](../../../../docs/specs/issue-lifecycle.spec.html#lanes-review-record); the Check and Withdrawn lines' form, the code-review skill (Verdict step, Report fields); what verdict refuses and writes, and what merge-ask reads, `octo-feather-lane --help` (verdict, Review rounds; merge-ask).
 
 ## Sub-features
 
@@ -19,6 +23,9 @@ Each case's expected output is what `octo-feather-lane --help` (verdict, merge-a
 - **clear round classing it again**: `verdict-round-2`, the report in `report-round-2` (clear, `Check: app.py: ... | class: exact`): the comment's header holds the check once, exact; its rounds keep each line as written.
 - **merge-ask reads the record**: `merge-ask`, the posted comment in the PR snapshot (`obs.comment`): passes, `Review check classes` the exact line alone.
 - **a comment posted before the rule**: `merge-ask-posted-before`, the same comment with both lines in its header, as the verdict before #1898 wrote it (`obs.comment`): the same.
+- **a criterion named by mistake**: `verdict-prior-named`, the report in `report-prior` (round 2's range, its check again, `Prior affected: demo#acceptance-add`): round 2 replaced, the header naming the criterion; `merge-ask-prior-named` on that comment: fails, naming it.
+- **the criterion withdrawn**: `verdict-prior-withdrawn`, the report in `report-withdrawn` (the same range, `Prior affected: none`, `Withdrawn: demo#acceptance-add | reason: ...`): the header's `Prior affected: none`, round 2 holding the withdrawal with its reason and the round that named it; `merge-ask-prior-withdrawn`: passes, its review rounds showing it.
+- **a withdrawal of what no round named**: `verdict-withdraw-refused`, the report in `report-withdraw-other`: verdict's exit and stderr (the entries the record holds, each with the line to write), and the store's comments, unchanged.
 
 ## How to get to it (user POV)
 
