@@ -36,6 +36,18 @@ lever) holds; `octo-feather-qa --verdict nosuch` runs to its usage refusal (exit
 cheaper run that judges nothing); `octo-feather-qc --covers HEAD HEAD` on integrate_covers.py's
 target passes (exit 0); `octo-feather-qc-sandbox -- true` by hand (no QC_SESSION) runs true in its
 sandbox (exit 0). Each run's root made by the installed copy, named: the same.
+shapes: a table, PATH shape by asking copy. The askers: the install (a clone on main); a
+maintainer's clone on main; a lane's worktree of the install's clone with a draft commit; a
+detached worktree at that draft commit; a lane's worktree mid rebase (its draft commit replayed,
+the next one stopped on a conflict); a clone whose octo-feather-scratch is edited in place; one
+whose handoff_log.py (a module it loads) is; a lone copy, no git. The shapes: herdr-spawn's (the
+install's assets and scripts dirs first, then the system's), no kit, a justfile's (the asker's
+scripts dir first, the install's last), uv's (the asker's .venv/bin, then its scripts, then the
+install's), the install's dir twice, last, and git failing (a git that exits 1 first). For each:
+`copy` names the install wherever it stands, else the asker itself, as the install only when it
+proves its code reviewed (the clones on main, unchanged), else as no installed copy found; `sweep`
+asked of the asker on the factory's folder runs only where `copy` names the asker as the install,
+else exits 77 (fails closed); the other agent's roots held throughout.
 item: the same copy asked to run a command with the PATH a gate's test item has (`uv run` in the
 worktree: its .venv/bin first, then its scripts dir, then the installed kit's): the same refusal,
 and its `copy` names the installed copy.
@@ -58,7 +70,12 @@ from run_scope import memory_line
 from testkit import ROOT, Scratch, main
 from testkit.own_box import private_tmp
 
-INSTALLED = ROOT / "scripts" / "octo-feather-scratch"
+SCRATCH = ROOT / "scripts" / "octo-feather-scratch"  # this kit's code, under test
+# What an install's copy runs and proves unchanged (octo-feather-scratch --help, Installed: RUNS),
+# and the budget its runs read: all an install needs here.
+RUNS = ("scripts", ".agents/skills/herdr-comms/assets")
+KIT_FILES = (*RUNS, "gate-budget.toml")
+SCRIPT = "scripts/octo-feather-scratch"  # the copy, in its kit
 TMP = Path("/tmp")  # noqa: S108  the box's own (private_tmp), never the machine's
 MARKER = ".octo-feather-scratch.json"  # a root's marker (octo-feather-scratch --help, Files)
 DRAFT = '''#!/usr/bin/env python3
@@ -100,6 +117,24 @@ def own_tmp() -> Path:
     return sentinel
 
 
+def install(s: Scratch, name: str = "installed") -> Path:
+    """S/NAME, a clone on main of S/origin (made once: this kit's KIT_FILES on main), as the box's
+    install is: it proves its code reviewed (--help, Installed). Its copy's path."""
+    origin = s.root / "origin"
+    if not origin.exists():
+        for f in KIT_FILES:
+            (origin / f).parent.mkdir(parents=True, exist_ok=True)
+            if (ROOT / f).is_dir():
+                shutil.copytree(ROOT / f, origin / f, ignore=shutil.ignore_patterns("__pycache__"))
+            else:
+                shutil.copy2(ROOT / f, origin / f)
+        s.git(s.root, "init", "-q", "-b", "main", str(origin))
+        s.git(origin, "add", "-A")
+        s.git(origin, "commit", "-qm", "the kit")
+    s.git(s.root, "clone", "-q", str(origin), str(s.root / name))
+    return s.root / name / SCRIPT
+
+
 class World:
     """S's world: the box's factory folder holding another agent's live and parked roots (the
     installed copy's), and the kit copy with the draft (module docstring)."""
@@ -112,14 +147,16 @@ class World:
         self.probe = s.root / "draft-probe"
         self.probe.write_text("")
         del s.env["OCTO_FEATHER_SCRATCH"]
-        s.env["PATH"] = os.pathsep.join([str(s.bin), str(INSTALLED.parent), s.env["PATH"]])
+        s.env.pop("OCTO_FEATHER_KIT_INSTALL", None)
+        self.installed = install(s)
+        s.env["PATH"] = os.pathsep.join([str(s.bin), str(self.installed.parent), s.env["PATH"]])
         s.env["XDG_STATE_HOME"] = str(s.root / "state")
         kinds = ("gate-fast", "gate", "integrate-wrap", "qc", "qa", "parity")
         for kind in kinds:  # small needs (docstring)
             memory_line(s, kind, 50 << 20)
         self.live = self.root("s-live", "w5:p2")
         self.parked = self.root("s-parked", "w5:p3")
-        s.run([str(INSTALLED), "park", "s-parked"])
+        s.run([str(self.installed), "park", "s-parked"])
         live = s.env | {"TMPDIR": str(self.live)}  # the live agent at work in its root
         self.user = subprocess.Popen(["sleep", "600"], cwd=self.live, env=live)  # noqa: S607
         (s.root / "user-mise").mkdir()
@@ -132,7 +169,7 @@ class World:
         (scripts / "octo-feather-scratch").chmod(0o755)
 
     def root(self, session: str, pane: str) -> Path:
-        r = Path(self.s.run([str(INSTALLED), "agent", session, "--pane", pane]).out)
+        r = Path(self.s.run([str(self.installed), "agent", session, "--pane", pane]).out)
         (r / "work").write_text(f"{session}'s work\n")
         return r
 
@@ -153,7 +190,8 @@ class World:
             assert work.read_text() == f"{session}'s work\n", f"{work} changed\n{out}"
         swept = self.probe.read_text()
         assert not swept, f"the worktree's draft ran on the factory's folder: {swept}\n{out}"
-        assert f"scratch by {INSTALLED} (the installed kit's) in {self.factory}" in out, out
+        said = f"scratch by {self.installed} (the installed kit's) in {self.factory}"
+        assert said in out, out
 
 
 def fast(s: Scratch) -> None:
@@ -185,7 +223,7 @@ def drive(s: Scratch) -> None:
         check=False,
     )
     sys.stdout.write(p.stdout)
-    said = f"verify-octo-feather: scratch by {INSTALLED} (the installed kit's)"
+    said = f"verify-octo-feather: scratch by {w.installed} (the installed kit's)"
     assert said in p.stdout, p.stdout
     checkouts = [r for r in w.factory.iterdir() if f'"checkout": "{w.kit}"' in marker_text(r)]
     assert checkouts, f"no checkout root of {w.kit} in {w.factory}\n{p.stdout}"
@@ -234,7 +272,7 @@ def nokit(s: Scratch) -> None:
     rc, out = fast_alone(s, k)
     assert rc == 0, f"just fast: exit {rc}\n{out}"
     copy = k / "scripts" / "octo-feather-scratch"
-    want = f"check-tests: scratch by {copy} (no kit installed: a folder made for its run)"
+    want = f"check-tests: scratch by {copy} (no installed copy found: a folder made for its run)"
     assert want in out, out
     left = {e.name for e in TMP.iterdir()} - before
     assert not left, f"left on /tmp: {sorted(left)}\n{out}"
@@ -328,7 +366,7 @@ def asked(s: Scratch, what: str) -> None:
     w = World(s)
     copy = s.root / "worktree" / "scripts"
     copy.mkdir(parents=True)
-    (copy / "octo-feather-scratch").write_bytes(INSTALLED.read_bytes())
+    (copy / "octo-feather-scratch").write_bytes(SCRATCH.read_bytes())
     (copy / "octo-feather-scratch").chmod(0o755)
     marks = {r: (r / MARKER).read_bytes() for r in (w.live, w.parked)}
     args = ASKED[what] + ([str(s.root / "ran")] if what == "run" else [])
@@ -336,11 +374,11 @@ def asked(s: Scratch, what: str) -> None:
     sys.stdout.write(ran.err + "\n")
     named = f"by {copy / 'octo-feather-scratch'}, not the installed kit's copy; the installed copy"
     assert named in ran.err, ran.err
-    assert f"does what that folder needs: {INSTALLED} (the one PATH names)" in ran.err, ran.err
+    assert f"does what that folder needs: {w.installed}; nothing removed" in ran.err, ran.err
     assert not (s.root / "ran").exists(), "the refused run ran its command"
     for r, mark in marks.items():
         assert (r / MARKER).read_bytes() == mark, f"{r}'s marker changed: {what}"
-    w.held(f"scratch by {INSTALLED} (the installed kit's) in {w.factory}")
+    w.held(f"scratch by {w.installed} (the installed kit's) in {w.factory}")
 
 
 def direct(w: World, cmd: list[str], cwd: Path, want: int) -> str:
@@ -365,7 +403,7 @@ def parity(s: Scratch) -> None:
     w = World(s)
     k = lever_kit(s, s.root / "lever")
     scripts = k / "scripts"
-    shutil.copy2(INSTALLED, scripts / "octo-feather-scratch.real")
+    shutil.copy2(SCRATCH, scripts / "octo-feather-scratch.real")
     (scripts / "octo-feather-scratch").write_text(DRAFT.format(sentinel=w.sentinel, probe=w.probe))
     (scripts / "octo-feather-scratch").chmod(0o755)
     lever = [sys.executable, str(k / "tests" / "parity" / "lever.py"), "needs"]
@@ -404,23 +442,127 @@ def sandbox(s: Scratch) -> None:
     w.held(direct(w, ["setpriv", "--inh-caps=-all", "--ambient-caps=-all", *box], w.kit, 0))
 
 
+def askers(w: World) -> dict[str, Path]:
+    """The table's askers (module docstring, shapes), each a copy of this kit's code."""
+    s, inst = w.s, w.installed.parents[1]
+    lane, detached, rebase = s.root / "lane", s.root / "detached", s.root / "rebase"
+    s.git(inst, "worktree", "add", "-q", "-b", "gh9", str(lane))
+    with (lane / SCRIPT).open("a") as f:
+        f.write("# a draft\n")
+    s.git(lane, "commit", "-qam", "a draft")
+    s.git(inst, "worktree", "add", "-q", "--detach", str(detached), "gh9")
+    s.git(inst, "branch", "onto", "main")
+    s.git(inst, "worktree", "add", "-q", "-b", "gh10", str(rebase), "gh9")
+    (rebase / "gate-budget.toml").write_text("# the lane's\n")
+    s.git(rebase, "commit", "-qam", "the lane's budget")
+    onto = s.root / "onto"
+    s.git(inst, "worktree", "add", "-q", str(onto), "onto")
+    (onto / "gate-budget.toml").write_text("# main's\n")
+    s.git(onto, "commit", "-qam", "main's budget")
+    stopped = subprocess.run(
+        ["git", "-C", str(rebase), "-c", "user.name=t", "-c", "user.email=t@t", "rebase", "onto"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert stopped.returncode, f"the rebase did not stop on its conflict: {stopped.stdout}"
+    edited, module = install(s, "edited"), install(s, "module")
+    with edited.open("a") as f:
+        f.write("# edited in place\n")
+    with (module.parent / "handoff_log.py").open("a") as f:
+        f.write("# a module it loads, edited in place\n")
+    lone = s.root / "lone" / "scripts" / "octo-feather-scratch"
+    lone.parent.mkdir(parents=True)
+    shutil.copy2(SCRATCH, lone)
+    copies = {"install": w.installed, "clone": install(s, "clone"), "lane": lane / SCRIPT}
+    copies |= {"detached": detached / SCRIPT, "rebase": rebase / SCRIPT, "edited": edited}
+    return copies | {"module": module, "lone": lone}
+
+
+def shapes(s: Scratch, *who: str) -> None:
+    """The shapes table (module docstring) for the askers WHO, each by name (askers); all when
+    none: an item's share of the table within its CPU budget."""
+    w = World(s)
+    k = w.installed.parent
+    assets = k.parent / ".agents" / "skills" / "herdr-comms" / "assets"
+    base = [
+        d
+        for d in w.s.env["PATH"].split(os.pathsep)
+        if d and not Path(d, "octo-feather-scratch").exists()
+    ]
+    bad = s.root / "badgit"
+    bad.mkdir()
+    (bad / "git").write_text("#!/bin/sh\nexit 1\n")
+    (bad / "git").chmod(0o755)
+    env = {k_: v for k_, v in w.s.env.items() if not k_.startswith("OCTO_FEATHER_SCRATCH")}
+    proves = {"install", "clone"}  # on main, unchanged (--help, Installed)
+    rows: list[str] = []
+    wrong: list[str] = []
+    them = askers(w)
+    good = {c for k_, c in them.items() if k_ in proves}
+    for asker, copy in them.items():
+        if who and asker not in who:
+            continue
+        own = copy.parent
+        (own.parent / ".venv" / "bin").mkdir(parents=True, exist_ok=True)
+        for shape, path in (
+            ("herdr-spawn", [assets, k, *base]),
+            ("no kit", base),
+            ("justfile", [own, *base, k]),
+            ("uv", [own.parent / ".venv" / "bin", own, k, *base]),
+            ("twice", [k, *base, k]),
+            ("last", [*base, k]),
+            ("git failing", [bad, assets, k, *base]),
+        ):
+            e = env | {"PATH": os.pathsep.join(map(str, path))}
+            said, swept = (
+                subprocess.run(
+                    [sys.executable, str(copy), *cmd],
+                    env=e,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                for cmd in (["copy", "--as", "t"], ["sweep"])
+            )
+            named = Path(said.stdout.strip())
+            # the first copy on PATH that proves it, else the asker if it does (no git: none does)
+            first = [c for c in (Path(d, "octo-feather-scratch") for d in path) if c in good]
+            first += [copy] if asker in proves else []
+            want = (first[0], "the installed kit's") if first and bad not in path else None
+            want = want or (copy, "no installed copy found")
+            got = (named, said.stderr.split(" (", 1)[-1].split(")", 1)[0].split(":")[0])
+            ok_sweep = 0 if (want[0] == copy and want[1] == "the installed kit's") else 77
+            rows.append(
+                f"{asker:9} {shape:12} copy: {named} ({got[1]})  sweep: exit {swept.returncode}"
+            )
+            if got != want or swept.returncode != ok_sweep:
+                wrong.append(f"{rows[-1]}; want {want[0]} ({want[1]}), sweep exit {ok_sweep}")
+    table = "\n".join(rows)
+    sys.stdout.write(table + "\n")
+    assert not wrong, "\n".join(wrong)
+    w.held(f"{table}\nscratch by {w.installed} (the installed kit's) in {w.factory}")
+
+
 def item(s: Scratch) -> None:
     w = World(s)
     wt = s.root / "worktree"
     (wt / "scripts").mkdir(parents=True)
     (wt / ".venv" / "bin").mkdir(parents=True)
     copy = wt / "scripts" / "octo-feather-scratch"
-    copy.write_bytes(INSTALLED.read_bytes())
+    copy.write_bytes(SCRATCH.read_bytes())
     copy.chmod(0o755)
     path = os.pathsep.join([str(wt / ".venv" / "bin"), str(wt / "scripts"), s.env["PATH"]])
     env = s.env | {"PATH": path}
     asked = s.run([str(copy), "copy", "--as", "item"], env=env)
-    assert f"item: scratch by {INSTALLED} (the installed kit's) in {w.factory}" in asked.err, asked
+    assert f"item: scratch by {w.installed} (the installed kit's) in {w.factory}" in asked.err, (
+        asked
+    )
     ran = s.run([str(copy), "run", "gate", "--", "touch", str(s.root / "ran")], env=env, want=77)
     sys.stdout.write(asked.err + ran.err + "\n")
-    assert f"does what that folder needs: {INSTALLED} (the one PATH names)" in ran.err, ran.err
+    assert f"does what that folder needs: {w.installed}; nothing removed" in ran.err, ran.err
     assert not (s.root / "ran").exists(), "the refused run ran its command"
-    w.held(f"scratch by {INSTALLED} (the installed kit's) in {w.factory}")
+    w.held(f"scratch by {w.installed} (the installed kit's) in {w.factory}")
 
 
 def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
@@ -430,5 +572,18 @@ def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
 
 
 if __name__ == "__main__":
-    scenarios = (fast, integrate, drive, nokit, nokit_red, asked, item, parity, qa, qc, sandbox)
+    scenarios = (
+        fast,
+        integrate,
+        drive,
+        nokit,
+        nokit_red,
+        asked,
+        item,
+        shapes,
+        parity,
+        qa,
+        qc,
+        sandbox,
+    )
     main(*scenarios, in_private_tmp)

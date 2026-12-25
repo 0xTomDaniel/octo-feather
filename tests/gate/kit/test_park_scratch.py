@@ -10,6 +10,7 @@ from park_scratch import (
     kept_whole,
     parked_bounded,
     swept_blind,
+    swept_damaged,
     swept_on_run,
     swept_open_unread,
     trim_unlogged,
@@ -47,6 +48,12 @@ def test_park_scratch_swept_on_run(case: Case) -> None:
 @pytest.mark.parametrize("what", ["torn", "bare", "gone"])
 def test_park_scratch_swept_open_unread(case: Case, what: str) -> None:
     case(swept_open_unread, what)
+
+
+@linux
+@pytest.mark.parametrize("which", ["open", "director", "archived"])
+def test_park_scratch_swept_damaged(case: Case, which: str) -> None:
+    case(swept_damaged, which)
 
 
 @own_box

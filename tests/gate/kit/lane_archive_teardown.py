@@ -558,6 +558,32 @@ def teardown_scratch_blind(s: Scratch) -> None:
     assert any(x.startswith("step 8 teardown: ok at ") for x in shown), shown
 
 
+def teardown_scratch_damaged(s: Scratch) -> None:
+    """comms#acceptance-teardown-scratch on the gh1255 remerge's real case (Merged): lane A's log
+    names its parked worker w7a, and open lane B's log names it too on a line cut short (no JSON
+    object): the teardown removes none of A's agents' roots, w7a's kept, B's log named unread in
+    the director's one message, and the teardown ends ok."""
+    roots: list[Path] = []
+
+    def logs(w: RealCase) -> None:
+        roots.append(agent_root(s, w.lanes / f"{REMERGE.lane}.handoffs.jsonl", "w7a", "zt1:p2"))
+        got = {"at": "2026-12-25T00:00:00Z", "kind": "spawn", "pane": "zt1:p2", "session": "w7a"}
+        with (w.lanes / f"{REMERGE.other}.handoffs.jsonl").open("a") as f:
+            f.write(json.dumps(got)[:-10] + "\n")
+
+    m = Merged(s, logs)
+    (m.w.herdr / "prompt-watch").write_text(str(m.wt))
+    m.archive()
+    assert roots[0].is_dir(), "root an open lane's damaged log names removed"
+    said = m.said()
+    assert len(said) == 1, said
+    other = m.w.lanes / f"{m.b}.handoffs.jsonl"
+    want = f"kept: scratch roots of lane {m.a}'s agents: a hand-off log unread ({other} line 1: "
+    assert want in said[0], said
+    shown = m.w.lane("post-merge", "--lane", m.a).out.split("\n")
+    assert any(x.startswith("step 8 teardown: ok at ") for x in shown), shown
+
+
 def in_own_box(s: Scratch, name: str) -> None:
     """Scenario NAME run in a box of its own (testkit.own_box boxed): a fresh /proc holding only
     its processes."""
@@ -835,5 +861,6 @@ if __name__ == "__main__":
         teardown_scratch,
         teardown_scratch_rerun,
         teardown_scratch_blind,
+        teardown_scratch_damaged,
         in_own_box,
     )

@@ -47,7 +47,7 @@ set -euo pipefail
 # Its kind is not integrate: those runs' recorded peaks held their gate, which now runs on its own (#1710, below).
 me="$(readlink -f "${BASH_SOURCE[0]}")"
 # Which copy of octo-feather-scratch runs each run here (#1896): on the factory's scratch folder the installed kit's,
-# never this copy's; no kit installed, this one in a folder made for the run (octo-feather-scratch --help, Installed,
+# never this copy's; none shown installed, this one in a folder made for the run (octo-feather-scratch --help, Installed,
 # copy). Sets scratch; said on stderr, one line.
 scratch_copy() { scratch="$(python3 "${me%/*}/octo-feather-scratch" copy --as octo-feather-integrate)"; }
 if [[ "${OCTO_FEATHER_SCRATCH_KIND:-}" != integrate-wrap ]]; then

@@ -12,9 +12,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       hand-off log names, LANE (unattributed), never guessed a lane; then the box's line: its
       roots, their size, how much of it parked agents', and the factory dir's filesystem type,
       memory (tmpfs, ramfs) or disk; then each hand-off log unread, named (its roots then
-      unattributed). A root's lane, read only, from the hand-off logs of every Herdr session's
-      state dir (${XDG_STATE_HOME:-~/.local/state}/octo-feather, session default, and each of
-      its sessions/KEY/), whatever the caller's session: an open or archived lane's log
+      unattributed; a line of it no JSON object, named by number, its other lines still read). A
+      root's lane, read only, from the hand-off logs of every Herdr session's state dir
+      (${XDG_STATE_HOME:-~/.local/state}/octo-feather, session default, and each of its
+      sessions/KEY/), whatever the caller's session: an open or archived lane's log
       (lanes/NAME.handoffs.jsonl, lanes/archive/): lane NAME; the director's log
       (director.handoffs.jsonl): a supervisor's line, its lane (its name), else lane director.
       An agent root goes by its Pi session on those logs' agent lines (spawn, worker-spawn,
@@ -130,10 +131,11 @@ removes one there (the stated limit).
       lane's roots to its teardown, which removes and counts them; a record unread leaves them,
       named. Each root removed is named with its lane. Nothing else proves a lane closed: not a
       working directory gone, nor an age. Another Herdr session's parked root is left to that
-      session (or PARKED_MAX); a hand-off log unread, or an open lane's record unread or naming
-      no supervisor, removes none on this ground, named (a record gone between the listing and
-      the read is no open lane); a blind sweep leaves it (Blind). Its line in the scratch log
-      names the closed-lane rule and the lane.
+      session (or PARKED_MAX); a hand-off log unread (an open lane's or the director's whole:
+      any line of it no JSON object; an archived lane's such line only names fewer), or an open
+      lane's record unread or naming no supervisor, removes none on this ground, named (a record
+      gone between the listing and the read is no open lane); a blind sweep leaves it (Blind).
+      Its line in the scratch log names the closed-lane rule and the lane.
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr, once no process uses it
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
@@ -159,28 +161,40 @@ root may refuse its path as too long.
 
 Installed (quality #recipes-installed-scratch, #1896): only the installed kit's copy changes the
 factory's scratch folder, /tmp/of-UID (OCTO_FEATHER_SCRATCH unset, or naming that folder): a
-worktree's copy may be a draft nobody has reviewed. The installed copy is the first on the
-caller's PATH past its leading entries that are in the kit of PATH's first copy (what a kit's
-justfile, or a drive's entry, puts first: its scripts and herdr-comms assets dirs; `uv run` in it:
-its .venv/bin, so a gate's test items see the same) or are the active virtualenv's bin
-(VIRTUAL_ENV), the same whichever copy asks. This is the one statement of that rule:
-the kit's gate (justfile check-tests), qc (justfile qc), octo-feather-integrate and the verify
-drive ask `copy` which copy to run (plain python3, no environment needed). Another copy asked
-there to sweep, run, agent, park, close or keep refuses, whoever asked: exit 77, naming the
-installed copy on stderr, nothing removed or made; list, need, memory, checkout, copy and
-agent-peak, which remove nothing, answer. With no copy on PATH (no kit installed: CI, a
-maintainer's clone) a run on that folder works in a scratch folder made for it, /tmp/ofXXXXXXXX
-(its length the budget's, below), set for CMD and all it runs (OCTO_FEATHER_SCRATCH); what the run
-records (its timings, reports, peaks and the scratch log) stays in the caller's own state dir. At
-its end the folder is removed when CMD exited 0, its line first in the scratch log (Removal log:
-its rule `the folder made for its KIND run, which exited 0`), else kept and named on stderr as its
-failure evidence. Other commands there answer on the folder itself. A
-folder of a run's or a test's own (OCTO_FEATHER_SCRATCH naming another folder) is any copy's. The
+worktree's copy may be a draft nobody has reviewed. A copy is the installed one only when it
+proves its code is reviewed code: it stands in a kit's scripts dir, that kit is the top of a git
+checkout whose HEAD is the kit's main or behind it (an ancestor of refs/remotes/origin/main, as
+the clone knows it), and every file it runs or loads there (the RUNS dirs: scripts/, where it
+and the kit modules it imports stand, and herdr_scope.py's) is tracked and unchanged from HEAD,
+byte-code caches aside. Anything not shown is a draft: no git checkout, no origin main, a HEAD
+not on main (a lane's commit, a rebase midway, a detached checkout of a draft), a file changed,
+staged, untracked or ignored, or git failing. The installed copy is OCTO_FEATHER_KIT_INSTALL's
+when that is set and it proves it (else none); else the first copy on the caller's PATH that
+proves it, wherever it stands (a justfile's own scripts dir, uv's .venv/bin or a drive's entry
+before it change nothing, nor the kit's dirs first, last or twice); else the asking copy, when it
+proves it (an install's copy called by its own path, no kit on PATH: herdr-close, the
+post-merge unit); else none. This is the one statement of that rule:
+the kit's gate (justfile check-tests), qc (justfile qc), octo-feather-integrate, octo-feather-qa,
+octo-feather-qc, the qc sandbox by hand, the parity lever and the verify drive ask `copy` which
+copy to run (plain python3, no environment needed). A copy not the installed one, asked there to
+sweep, run, agent, park, close or keep, refuses, whoever asked: exit 77, nothing removed or made,
+naming the installed copy on stderr, or that none is shown installed: it fails closed. The one
+exception is run with none shown installed (a worktree's run, no install found): it works in a
+scratch folder made for it, /tmp/ofXXXXXXXX (its length the budget's, below), set for CMD and all
+it runs (OCTO_FEATHER_SCRATCH); what the run records (its timings, reports, peaks and the scratch
+log) stays in the caller's own state dir. At its end the folder is removed when CMD exited 0, its
+line first in the scratch log (Removal log: its rule `the folder made for its KIND run, which
+exited 0`), else kept and named on stderr as its failure evidence. list, need, memory, checkout,
+copy and agent-peak, which remove nothing, answer. A maintainer's clone on main, unchanged,
+proves it: its own machine's install. CI's PR checkout proves nothing (no origin main, or a HEAD
+off it) and gets a made folder. While a refresh moves the install (post-merge's step 3, a fetch
+then a checkout) its files may read changed for a moment: a sweep then refuses, closed. A folder
+of a run's or a test's own (OCTO_FEATHER_SCRATCH naming another folder) is any copy's. The
 stated limit: a factory that sets OCTO_FEATHER_SCRATCH to a folder of its own (Length budget) is
 not told from a test's.
   octo-feather-scratch copy [--as WHO]
       The copy that handles the caller's scratch folder, its path on stdout: this one on a folder
-      of its own or with no kit installed, else the installed one; one line on stderr, as WHO:
+      of its own or with none shown installed, else the installed one; one line on stderr, as WHO:
       `WHO: scratch by COPY (WHY) in FOLDER`. Reads only; exit 0.
 
 Removal log (quality #acceptance-scratch-removal-logged): every removal of a root, or of part of
@@ -513,23 +527,64 @@ NOT_MINE = 77  # EX_NOPERM (sysexits.h): the factory's folder is the installed c
 CHANGES = ("sweep", "run", "agent", "park", "close", "keep")  # each changes the factory's roots
 
 
+# The files a copy runs on the factory's folder: itself and the module it loads (herdr_scope).
+# The dirs of every file a command loads or runs: itself, the kit modules it imports
+# (handoff_log, post_merge and theirs), octo-feather-state, herdr_scope.py.
+RUNS = ("scripts", ".agents/skills/herdr-comms/assets")
+
+
+@functools.cache
+def proven(copy: Path) -> bool:
+    """Whether COPY (resolved) shows its code is reviewed code (docstring, Installed): it stands
+    in a kit's scripts dir, that kit is the top of a git checkout whose HEAD is the kit's main or
+    behind it (an ancestor of origin's main as the clone knows it), and the files it runs (RUNS'
+    dirs) are tracked and unchanged from HEAD. Anything not shown (no git, no origin main, a file
+    changed, staged, untracked or ignored, git failing) is a draft."""
+    if copy.parent.name != "scripts":
+        return False
+    kit = copy.parents[1]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # no hook's repo
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-C", str(kit), *args],  # noqa: S607  git from PATH
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            env=env,
+            check=False,
+        )
+
+    try:
+        top = git("rev-parse", "--show-toplevel")
+        if top.returncode or Path(top.stdout.strip()).resolve() != kit.resolve():
+            return False
+        if git("merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main").returncode:
+            return False
+        if git("ls-files", "--error-unmatch", "--", *RUNS).returncode:
+            return False
+        changed = ("--porcelain", "--untracked-files=all", "--ignored=matching", "--", *RUNS)
+        st = git("status", *changed)
+    except OSError:
+        return False
+    # Python's byte-code caches aside: each is checked against its source, which is checked here.
+    seen = [x for x in st.stdout.splitlines() if "__pycache__" not in Path(x[3:]).parts]
+    return st.returncode == 0 and not seen
+
+
 def installed() -> Path | None:
-    """The installed kit's copy: the first on the caller's PATH past its leading entries that are
-    in the kit of PATH's first copy (what a kit's justfile or a drive's entry puts first: its
-    scripts and herdr-comms assets dirs; uv's run in it: its .venv/bin) or the active virtualenv's
-    bin (VIRTUAL_ENV, as `uv run` puts it first), the same whichever copy asks; None if none
-    (docstring, Installed)."""
-    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
-    first = shutil.which(ME, path=os.pathsep.join(dirs))
-    if first:
-        real = Path(first).resolve()
-        kit = real.parents[1] if real.parent.name == "scripts" else None  # a lone copy: no kit
-        venv = os.environ.get("VIRTUAL_ENV")
-        venv_bin = Path(venv, "bin").resolve() if venv else None
-        while dirs and ((d := Path(dirs[0]).resolve()) == venv_bin or (kit and kit in d.parents)):
-            dirs.pop(0)
-    found = shutil.which(ME, path=os.pathsep.join(dirs))
-    return Path(found).resolve() if found else None
+    """The installed kit's copy (docstring, Installed): OCTO_FEATHER_KIT_INSTALL's when that is
+    set (and only if proven); else the first copy on the caller's PATH, wherever it stands, that
+    is proven; else this copy, when proven (an install's copy called by its own path with no kit
+    on PATH); else None: none shown installed."""
+    if named := os.environ.get("OCTO_FEATHER_KIT_INSTALL"):
+        c = Path(named, "scripts", ME).resolve()
+        return c if c.is_file() and proven(c) else None
+    for d in [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]:
+        c = Path(d, ME)
+        if c.is_file() and os.access(c, os.X_OK) and proven(c.resolve()):
+            return c.resolve()
+    return COPY if proven(COPY) else None
 
 
 def the_factorys(f: str | Path) -> bool:
@@ -550,7 +605,7 @@ def handler() -> tuple[Path, str]:
         return COPY, "a folder of its own"
     other = installed()
     if other is None:
-        return COPY, "no kit installed: a folder made for its run"
+        return COPY, "no installed copy found: a folder made for its run"
     return other, "the installed kit's"
 
 
@@ -565,18 +620,24 @@ def copy_cmd(who: str) -> int:
 
 
 def mine(f: Path, cmd: str) -> None:
-    """CMD refused, exit NOT_MINE, when F is the factory's folder and the installed copy is another
-    copy than this one (docstring, Installed)."""
+    """CMD refused, exit NOT_MINE, when F is the factory's folder and this copy is not shown the
+    installed one: another is, or none is (fails closed; docstring, Installed)."""
     if not the_factorys(f):
         return
     other = installed()
-    if other is None or other == COPY:
+    if other == COPY:
         return
-    say(
-        f"refused: {cmd} on the factory's scratch folder {f} by {COPY}, not the installed kit's"
-        f" copy; the installed copy does what that folder needs: {other} (the one PATH names);"
-        " nothing removed"
-    )
+    if other is None:
+        say(
+            f"refused: {cmd} on the factory's scratch folder {f} by {COPY}: no copy is shown the"
+            " installed kit's (none on PATH or in OCTO_FEATHER_KIT_INSTALL is an install's, nor is"
+            " this one: --help, Installed); nothing removed"
+        )
+    else:
+        say(
+            f"refused: {cmd} on the factory's scratch folder {f} by {COPY}, not the installed kit's"
+            f" copy; the installed copy does what that folder needs: {other}; nothing removed"
+        )
     sys.exit(NOT_MINE)
 
 
@@ -990,7 +1051,7 @@ def closed_lanes(parked: list[Root]) -> tuple[dict[str, str], list[str]]:
             for s in sessions(log) & wanted:
                 closed.setdefault(s, log.name.removesuffix(".handoffs.jsonl"))
         for log in [*sorted(lanes.glob("*.handoffs.jsonl")), top / "director.handoffs.jsonl"]:
-            for s in sessions(log) & set(closed):
+            for s in sessions(log, whole=True) & set(closed):  # each protects: read whole
                 del closed[s]
     except (OSError, MalformedLineError) as e:
         return {}, [f"no parked root removed for its closed lane: a hand-off log unread ({e})"]
@@ -1152,7 +1213,11 @@ def namers() -> tuple[dict[str, set[Lane]], dict[str, set[Lane]], list[str]]:
         ]
         for p, lane in [*logs, (st / "director.handoffs.jsonl", None)]:
             try:
-                lines = handoff_log.agent_lines(p)
+                try:
+                    lines = handoff_log.agent_lines(p, whole=True)
+                except handoff_log.UnreadLineError as e:  # named; its other lines still read
+                    unread.append(f"unread: {e}: the roots those lines name are unattributed")
+                    lines = handoff_log.agent_lines(p)
             except (OSError, ValueError) as e:
                 unread.append(f"unread: {p} ({e}): the roots it names are unattributed")
                 continue
@@ -2969,8 +3034,8 @@ def selection(v: str) -> int:
 
 
 def no_kit() -> bool:
-    """Whether a run here works in a folder made for it: on the factory's folder, no kit installed
-    (docstring, Installed)."""
+    """Whether a run here works in a folder made for it: on the factory's folder, none shown
+    installed (docstring, Installed)."""
     own = os.environ.get(ENV)
     return not (own and not the_factorys(own)) and installed() is None
 

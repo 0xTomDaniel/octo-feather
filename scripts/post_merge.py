@@ -2725,9 +2725,9 @@ def _scratch(lanes: Path, lane: str, kept: str | None) -> list[str]:
     what = f"scratch roots of lane {lane}'s agents"
     try:
         log = lanes / "archive" / f"{lane}.handoffs.jsonl"
-        mine = sessions(log) - (sessions(log, kept) if kept else set())
+        mine = sessions(log) - (sessions(log, kept, whole=True) if kept else set())
         for other in sorted(lanes.glob("*.handoffs.jsonl")):
-            mine -= sessions(other)
+            mine -= sessions(other, whole=True)  # an open lane's protects: read whole
     except (OSError, MalformedLineError) as e:
         return [f"kept: {what}: a hand-off log unread ({e}), none removed"]
     if not mine:
@@ -4576,7 +4576,10 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    names by Pi session id on a spawn, parked or close line, parked ones included, is
                    removed with `octo-feather-scratch close` (a root picked by that session, never by
                    its pane: pane ids repeat across Herdr sessions); never one an open lane's log
-                   names, nor the kept supervisor's (its pane's lines there): `scratch roots of lane <lane>'s agents: <n>
+                   names, nor the kept supervisor's (its pane's lines there); those logs read
+                   whole: one unread, or any line of it no JSON object, removes none, `kept:
+                   scratch roots of lane <lane>'s agents: a hand-off log unread (<why>), none
+                   removed`: `scratch roots of lane <lane>'s agents: <n>
                    removed (<size>)`, `... already removed` with none left, nothing said when the
                    log names no such agent. A root it cannot remove (a live process uses it, a
                    mount, a blind /proc scan) stays, `kept: scratch root <path> (session <id>):
