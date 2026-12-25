@@ -269,7 +269,7 @@ def redone(s: Scratch) -> None:
     assert f"showed provider anthropic, model {SERVED}" in got.err, got.err
 
 
-ABOVE = "compaction point 367,000 tokens for anthropic/{} is above the context window Pi uses for it"
+ABOVE = "compaction point 367,000 tokens for anthropic/{} is above the context window Pi uses"
 
 
 @box_untouched

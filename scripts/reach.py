@@ -137,10 +137,11 @@ def window(model: str, env: Mapping[str, str]) -> int | None:
     """The context window Pi uses for MODEL, in tokens, as Pi lists it (the header, The window);
     None when Pi lists no row or no context cell for it."""
     vendor, _, mid = model.partition("/")
+    cmd = ["pi", *PROBE_FLAGS, "--list-models", mid]  # pi as the probe finds it: env's PATH
     with tempfile.TemporaryDirectory(prefix="pi-role-reach-") as d:
         try:
             r = subprocess.run(
-                ["pi", *PROBE_FLAGS, "--list-models", mid], cwd=d, env=dict(env),
+                cmd, cwd=d, env=dict(env),
                 capture_output=True, text=True, timeout=PROBE_TIMEOUT_S,
                 stdin=subprocess.DEVNULL, check=False,
             )  # fmt: skip
