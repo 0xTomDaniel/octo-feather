@@ -2,9 +2,9 @@
 docstring), each run as that file's command through `case` (tests/gate/kit/conftest.py). End to
 end: each start runs in a plain scope of the box's real systemd user manager (CI: linger,
 .github/workflows), so it is inside no run; where none answers (a container, macOS) these skip,
-named. reckoned, raced, ordered, backfilled, released, starved, beside, handed and noticed stand
-the kernel in inside a user and mount namespace (unshare -Urm; CI: user namespaces on,
-.github/workflows), Linux only."""
+named. reckoned, raced, ordered, backfilled, released, starved, beside, handed, noticed and
+noticed_scratch stand the kernel in inside a user and mount namespace (unshare -Urm; CI: user
+namespaces on, .github/workflows), Linux only."""
 
 import subprocess
 import sys
@@ -21,6 +21,7 @@ from scratch_admission import (
     handed,
     nested,
     noticed,
+    noticed_scratch,
     ordered,
     raced,
     reckoned,
@@ -31,6 +32,7 @@ from scratch_admission import (
 )
 
 Case = Callable[..., None]
+SOURCE = "tests/gate/kit/scratch_admission.py"
 PROBE = [
     "busctl",
     "--user",
@@ -156,3 +158,10 @@ def test_handed(case: Case) -> None:
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
 def test_noticed(case: Case) -> None:
     case(noticed)
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo, /dev/shm")
+@pytest.mark.criterion("comms#acceptance-report-scratch", source=SOURCE)
+def test_noticed_scratch(case: Case) -> None:
+    case(noticed_scratch)
