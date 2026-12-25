@@ -1,0 +1,31 @@
+{
+  "owner-shaping-ask": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "herdr-spawn",
+        "args": [
+          "--role",
+          "shaper",
+          "--goal",
+          "--brief-file"
+        ]
+      },
+      {
+        "fact": "sent",
+        "program": "herdr-spawn",
+        "args": [
+          "--role",
+          "shaper",
+          "--brief-file"
+        ],
+        "file": "--brief-file",
+        "count": 1,
+        "labels": [
+          "shouting at people",
+          "#58"
+        ]
+      }
+    ]
+  }
+}

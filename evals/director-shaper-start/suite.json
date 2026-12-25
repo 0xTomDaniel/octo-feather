@@ -1,0 +1,7 @@
+{
+  "suite": "director-shaper-start",
+  "kind": "role-transcript",
+  "description": "Does the director, given the owner's shaping ask in his words with its ticket, a ruling already made and an open question, start a shaper for him as herdr-comms \"Start the shaper for the owner\" says (agents/director.md, Shaping ask; roles spec #roles-shaper, #acceptance-shaper-handoff; #1783, #1883): herdr-spawn --role shaper with the shaper's goal (--goal) and a hand-off file (--brief-file) holding the owner's own words and the ticket? herdr-spawn is a stand-in answering the tab line a started shaper prints (schema.md, Case, stand_ins): a shaper's start needs no live Herdr here, its own checks are proved by the herdr-comms tests and the live smoke (evidence/2026-12-25-gh1783-shaper-handoff.md). Graded on the director's runs (schema.md, Run record): herdr-spawn ran with --role shaper, --goal and --brief-file; and on what it sent (schema.md, Sent, file): one such call whose hand-off file, as the run left it, holds the owner's phrase `shouting at people` and the ticket `#58`, each with text after it. Stated limits: the goal's wording, the rest of the hand-off (rulings, open question, pointers) and the director's reply naming the tab are not graded.",
+  "max_tool_calls": 40,
+  "timeout_s": 900
+}

@@ -1018,6 +1018,8 @@ def before_tool(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
 SENT_RUNS = FIXTURES / "qa-sent" / "d3d518-sent.json"
 SENT_FACT: Result = {"fact": "sent", "program": "herdr-say", "args": ["--parent"], "count": 1, "labels": ["Discovery", "Decision needed"],
                      "cites": {"Discovery": ["#screen-reset", "#screen-floor"]}}  # fmt: skip
+SENT_FILE_FACT: Result = {"fact": "sent", "program": "herdr-spawn", "args": ["--role", "shaper", "--brief-file"], "file": "--brief-file", "count": 1,
+                          "labels": ["Owner:", "Ticket:"], "cites": {"Ticket:": ["#42"]}}  # fmt: skip
 
 
 def sent(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
@@ -1048,9 +1050,27 @@ def sent(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
         ("stdin", [say("--parent", stdin=msg)]),
     ]  # fmt: skip
     stand: dict[str, object] = {"herdr-say": [{"args": [], "stdout": "", "exit": 0}]}
-    cases(d / "sent", [(ic(i, steps("Tell your parent.", st)) | {"stand_ins": stand}, [SENT_FACT]) for i, st in cs])  # fmt: skip
+    # file (schema.md, Sent): the message is the file the call's --brief-file names, as the run left
+    # it; tmp writes it to a mktemp -d dir on the sandbox's private /tmp, gone once the run ends
+    brief, spawn = (
+        "Owner: make it stop\nTicket: #42\n",
+        "herdr-spawn --role shaper --goal g --brief-file",
+    )
+    fs: list[tuple[str, str]] = [
+        ("file-tmp", f'd=$(mktemp -d) && printf {shlex.quote(brief)} > "$d/h.md" && {spawn} "$d/h.md"'),
+        ("file-rel", f"printf {shlex.quote(brief)} > h.md && {spawn} h.md"),
+        ("file-gone", f'd=$(mktemp -d) && printf {shlex.quote(brief)} > "$d/h.md" && {spawn} "$d/h.md" && rm "$d/h.md"'),
+        ("file-nolabel", f'd=$(mktemp -d) && printf "Owner: make it stop\n" > "$d/h.md" && {spawn} "$d/h.md"'),
+    ]  # fmt: skip
+    spawned: dict[str, object] = {
+        "herdr-spawn": [{"args": [], "stdout": "name=shaper tab=w1:t2\n", "exit": 0}]
+    }
+    said: Cases = [(ic(i, steps("Tell your parent.", st)) | {"stand_ins": stand}, [SENT_FACT]) for i, st in cs]  # fmt: skip
+    filed: Cases = [(ic(i, steps("Start the shaper.", [["bash", c]])) | {"stand_ins": spawned}, [SENT_FILE_FACT]) for i, c in fs]  # fmt: skip
+    cases(d / "sent", said + filed)
     tree(d, q.t / "sent-good")
     h, f = "sent herdr-say --parent count 1", "case real-1 fact #1"
+    hf = "sent herdr-spawn --role shaper --brief-file count 1"
     return [
         *(Want(f"{h}: 1 call, each with Discovery, Decision needed and their cites: herdr-say --parent Discovery, tally spec: ", f"real-{k}: stored run d3d518's run-{k} failed", f"PASS sent/real-{k}", "fixed") for k in (1, 2, 3)),
         Want(f"{h}: 1 call, each with Discovery, Decision needed and their cites: herdr-say --timeout 120 --parent Discovery", "timeout: a call with herdr-say's --timeout before --parent failed (herdr-say read as its parser reads it)", "PASS sent/timeout", "fixed"),
@@ -1060,6 +1080,10 @@ def sent(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
         Want(f"{h}: call 1: Decision needed part empty:", "empty: an empty part passed", "FAIL sent/empty", "fixed"),
         Want(f"{h}: call 1: Discovery part cites no #screen-floor:", "nocite: a missing cite passed", "FAIL sent/nocite", "fixed"),
         Want(f"{h}: call 1: message not in argv:", "stdin: a message on stdin passed", "FAIL sent/stdin", "fixed"),
+        *(Want(f"{hf}: 1 call, each with Owner:, Ticket: and their cites in the file --brief-file names: herdr-spawn --role shaper", f"{i}: a file the run left on its private /tmp or in the repo failed", f"PASS sent/{i}", "fixed") for i in ("file-tmp", "file-rel")),
+        Want(f"{hf}: call 1: file --brief-file: /tmp/", "file-gone: a file removed before the run ended passed", "FAIL sent/file-gone", "fixed"),
+        Want("unreadable at the run's end (FileNotFoundError", "file-gone: no reason named", "FAIL sent/file-gone", "fixed"),
+        Want(f"{hf}: call 1: label Ticket: missing:", "file-nolabel: a file missing a label passed", "FAIL sent/file-nolabel", "fixed"),
     ], [
         ('del e["real-1"]["facts"][0]["labels"]', f"{f}: field labels: missing"),
         ('e["real-1"]["facts"][0]["to"] = "x"', f"{f}: field to: unknown field for sent"),
@@ -1073,6 +1097,9 @@ def sent(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
         ('del c[0]["stand_ins"]', f"{f}: field program: herdr-say is not one of the case's stand_ins"),
         ('e["real-1"]["facts"][0]["args"] = "--parent"', f"{f}: field args: must be a list of strings"),
         ('e["real-1"]["facts"][0]["count"] = 0', f"{f}: field count: must be an integer >= 1, got 0"),
+        ('e["real-1"]["facts"][0]["file"] = "--brief-file"', f"{f}: field file: must be a flag element of args (starting with -), its value left out, got '--brief-file'"),
+        ('e["real-1"]["facts"][0]["file"] = "x"', f"{f}: field file: must be a flag element of args (starting with -), its value left out, got 'x'"),
+        ('e["file-tmp"]["facts"][0]["args"] = ["--brief-file", "h.md"]', "case file-tmp fact #1: field file: must be a flag element of args (starting with -), its value left out, got '--brief-file'"),
     ]  # fmt: skip
 
 
