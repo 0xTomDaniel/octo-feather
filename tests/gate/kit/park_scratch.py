@@ -12,6 +12,8 @@ resumed, the agent's TMPDIR is that same root, its notes there, a new file writt
 and `list` shows it live.
 kept_whole: a root under the bound is kept whole, said; a root a process outside the agent still
 uses is kept whole, named with that user, the agent parked all the same (its tab closed, exit 0).
+trim_unlogged: the scratch log read-only, a park over the bound drops nothing, says so, and is
+a park all the same.
 swept_on_run (the run's sweep's demo): the sweep `octo-feather-scratch run gate -- true` starts
 with removes the parked root of an archived lane whose teardown ended ok and of one with no
 post-merge record, each named with its lane; keeps one whose lane's teardown is pending, stopped
@@ -53,6 +55,13 @@ def fill(p: Path, mib: int) -> None:
             out.write(b"\1" * MB)
 
 
+def removals(s: Scratch) -> list[str]:
+    """The removal lines of S's own scratch log (octo-feather-scratch --help, Removal log)."""
+    log = s.root / "state" / "octo-feather" / "scratch-memory.log"
+    got = log.read_text().splitlines() if log.is_file() else []
+    return [x for x in got if " removal: octo-feather-scratch: removes " in x]
+
+
 def du(root: Path) -> int:
     """ROOT's disk use in bytes, as du counts it."""
     got = subprocess.run(["du", "-skx", str(root)], capture_output=True, text=True, check=True)  # noqa: S607
@@ -81,6 +90,12 @@ def parked_bounded(s: Scratch) -> None:
         assert du(root) <= BOUND, f"{root} holds {du(root)} bytes after park, over {BOUND}"
         assert not (root / "repo-copy").exists(), f"{root}/repo-copy kept"
         assert not (root / "build").exists(), f"{root}/build kept"
+        logged = removals(s)
+        show("scratch log removal lines:\n" + "\n".join(logged))
+        for entry in ("repo-copy", "build"):
+            got = [x for x in logged if f"removes {root / entry} (" in x]
+            assert len(got) == 1, f"want one line for {entry} before its drop: {logged}"
+            assert "park --trim" in got[0], f"want the rule named: {got[0]}"
         assert (root / "pi-out" / "bash-1.log").read_text() == "tool output\n"
         assert (root / "todo.txt").is_file(), f"{root}/todo.txt dropped"
         assert "parked" in row(listed, root), listed
@@ -124,6 +139,32 @@ def kept_whole(s: Scratch) -> None:
         if user is not None:
             user.kill()
             user.wait()
+        f.close()
+
+
+def trim_unlogged(s: Scratch) -> None:
+    """The scratch log read-only: a park drops nothing of a root over the bound, says so, and is
+    a park all the same (exit 0, its tab closed, its root parked)."""
+    s.env["XDG_STATE_HOME"] = str(s.root / "state")
+    f = Factory(s)
+    log = s.root / "state" / "octo-feather" / "scratch-memory.log"
+    try:
+        a = f.launch("implementer-a")
+        root = tmpdir(f, a)
+        fill(root / "repo-copy" / "pack", 20)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("")
+        log.chmod(0o444)
+        close = str(f.kit / ".agents/skills/herdr-comms/assets/herdr-close")
+        err = s.run([close, "--park", a]).err
+        assert (root / "repo-copy" / "pack").is_file(), f"dropped unlogged: {err}"
+        assert "unwritable" in err, f"want the unlogged drop said: {err}"
+        assert a not in f.agents(), f"{a} not parked: its tab still open"
+        assert "parked" in row(scratch(f, "list"), root)
+        assert log.read_text() == "", log.read_text()
+    finally:
+        if log.exists():
+            log.chmod(0o644)
         f.close()
 
 
@@ -214,6 +255,11 @@ def swept_on_run(s: Scratch) -> None:
     for session, root in roots.items():
         assert (root / "notes.md").is_file(), f"{session}'s root {root} swept: {err}"
     assert "gh1" in err, f"want lane gh1's unreadable post-merge record named: {err}"
+    logged = removals(s)
+    for session in SWEPT:
+        lane = ROOTS[session][1]
+        got = [x for x in logged if f" (closed lane {lane}" in x or f"closed lane {lane}:" in x]
+        assert got, f"want {session}'s removal logged with the closed-lane rule, lane {lane}: {logged}"
 
 
 def swept_blind(s: Scratch) -> None:
@@ -232,4 +278,4 @@ def in_own_box(s: Scratch, name: str) -> None:
 
 
 if __name__ == "__main__":
-    main(parked_bounded, kept_whole, swept_on_run, swept_blind, in_own_box)
+    main(parked_bounded, kept_whole, trim_unlogged, swept_on_run, swept_blind, in_own_box)
