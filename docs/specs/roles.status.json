@@ -92,6 +92,14 @@
       "status": "planned",
       "pr": null
     },
+    "acceptance-shaper-handoff": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shaper-handoff-refused": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-web-roles": {
       "status": "planned",
       "pr": null
