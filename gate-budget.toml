@@ -39,14 +39,16 @@ eval_slots = 1
 slot_grace_seconds = 60
 # slot_bound_seconds: the slot queue's bound for a holder's first run (#977), what it means: octo-feather-slot --help.
 slot_bound_seconds = 1200
-# usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; lane_limit: the box's
+# usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; usage_head_start: the share
+# it allows at the weekly reset (#1903); lane_limit: the box's
 # working lanes at most, a lane whose supervisor is parked taking no place (#1667). What reads them and what each
-# means (working and parked): octo-feather-lane --help (start); issue-lifecycle #lanes-start. These two and
+# means (working and parked): octo-feather-lane --help (start); issue-lifecycle #lanes-start. These three and
 # usage_brake_off_until (below) are the kit's defaults only: the box's own values go in its settings file,
 # ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml, read over them with no commit (#1682; its template and setup
 # step: box.template.toml, whose commented values match these).
 # lane_limit 10: the owner's stopgap (#1664, 2026-12-10), raised from 7 while parked lanes still took a place.
 usage_reserve = 0.1
+usage_head_start = 0.1
 lane_limit = 10
 # usage_brake_off_until: the owner's dated switch-off of the lane start's usage refusal; what it means and what reads
 # it: octo-feather-lane --help (start); issue-lifecycle #lanes-start. Owner ruling 2026-12-04 (#1450, #1456): the

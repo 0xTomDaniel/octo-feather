@@ -53,7 +53,7 @@ BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merg
 BOX = box_config.BOX  # a box config file (box_config.path)
 TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
-HEAD = 0.1  # the spec's head start, the share allowed at the weekly reset (#lanes-start-pace)
+HEAD = 0.1  # the spec's default head start, the share allowed at the reset (#lanes-start-pace)
 CELLS = 50  # the week's bar, reset to reset (#lanes-start-shown): 2% of the week a cell
 LIMIT = 10  # the spec's default lane limit (#lanes-start)
 WEEK = dt.timedelta(days=7)
@@ -398,15 +398,16 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
 
 
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
-LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
+LIMIT_KEY, RESERVE_KEY, HEAD_KEY = "lane_limit", "usage_reserve", "usage_head_start"
 POINTS = "compaction_points"  # read by scripts/pi-role (box_config.box_setting), not the start
-KEYS = (RESERVE_KEY, LIMIT_KEY, OFF, POINTS)  # the box's settings, the template's order (TEMPLATE)
+KEYS = (RESERVE_KEY, HEAD_KEY, LIMIT_KEY, OFF, POINTS)  # the box's settings, the template's order
 # The box file's schema (quality spec #acceptance-edge-validated), checked by the box config
 # files' one loader (box_config.fault).
 BOX_SCHEMA = box_config.BOX_SCHEMA
 # What each setting must be, and the fix's example, as a refusal says them.
 FIX = {
     RESERVE_KEY: ("is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
+    HEAD_KEY: ("is no share (a number from 0 to below 1)", f"{HEAD_KEY} = {HEAD}"),
     LIMIT_KEY: ("is no count (a whole number, 0 or more)", f"{LIMIT_KEY} = {LIMIT}"),
     OFF: (
         "is no time (an ISO 8601 string or a TOML date-time, in UTC's range)",
@@ -425,7 +426,7 @@ def shown(v: object) -> str:
 
 
 def share(v: object) -> bool:
-    """Whether V is a usage_reserve: a share of the weekly limit from 0 to below 1."""
+    """Whether V is a usage_reserve or a usage_head_start: a share of the limit, 0 to below 1."""
     return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1
 
 
@@ -457,6 +458,7 @@ class Box:
 
     path: Path
     usage_reserve: float | None = None
+    usage_head_start: float | None = None
     lane_limit: int | None = None
     off: dt.datetime | None = None
     compaction_points: dict[str, int] | None = None  # read by pi-role, here only logged
@@ -470,6 +472,7 @@ class Box:
         off = stamp(self.off) if self.off else None
         v: dict[str, object] = {
             RESERVE_KEY: self.usage_reserve,
+            HEAD_KEY: self.usage_head_start,
             LIMIT_KEY: self.lane_limit,
             OFF: off,
         }
@@ -575,10 +578,12 @@ def box(path: Path, keys: str) -> Box | Refused:
     if OFF in given and off is None:
         return bad(OFF)
     reserve_ = cast("float | None", given.get(RESERVE_KEY))  # valid above
+    head = cast("float | None", given.get(HEAD_KEY))
     limit = cast("float | None", given.get(LIMIT_KEY))  # an integer above, 12.0 as 12
     return Box(
         path,
         None if reserve_ is None else float(reserve_),
+        None if head is None else float(head),
         None if limit is None else int(limit),
         off,
         cast("dict[str, int] | None", given.get(POINTS)),  # valid above
@@ -602,12 +607,13 @@ def settings(env: Mapping[str, str]) -> Settings | Refused:
     if isinstance(b, Refused):
         return b
     s = Settings(b, Kit(kit, values, unread))
-    keep, source = reserve(s)
-    if keep + HEAD >= 1:  # no pace line (#lanes-start-pace): a setting out of range
+    (keep, source), (head, from_) = reserve(s), head_start(s)
+    if keep + head >= 1:  # no pace line (#lanes-start-pace): a setting out of range
         return Refused(
-            f"refused (settings): usage_reserve {shown(keep)} from {source} with the head start"
-            f" {shown(HEAD)} leaves no pace line, the two together under 1; nothing made: set it"
-            f" under {shown(round(1 - HEAD, 6))} in {b.path}, then rerun ({keys})"
+            f"refused (settings): {HEAD_KEY} {shown(head)} from {from_} and {RESERVE_KEY}"
+            f" {shown(keep)} from {source} leave no pace line, the two together under 1; nothing"
+            f" made: set {HEAD_KEY} under {shown(round(1 - keep, 6))} or {RESERVE_KEY} under"
+            f" {shown(round(1 - head, 6))} in {b.path}, then rerun ({keys})"
         )
     return s
 
@@ -618,6 +624,20 @@ def reserve(s: Settings) -> tuple[float, str]:
         return s.box.usage_reserve, s.box.source
     v, source = s.kit.default(RESERVE_KEY, share)
     return (RESERVE if v is None else float(cast("float", v))), source
+
+
+def head_start(s: Settings) -> tuple[float, str]:
+    """usage_head_start from the box's settings S, and where it came from."""
+    if s.box.usage_head_start is not None:
+        return s.box.usage_head_start, s.box.source
+    v, source = s.kit.default(HEAD_KEY, share)
+    return (HEAD if v is None else float(cast("float", v))), source
+
+
+def pace_settings(s: Settings) -> tuple[float, float, str]:
+    """The head start and the reserve from the box's settings S, and where each came from."""
+    (head, from_), (keep, source) = head_start(s), reserve(s)
+    return head, keep, f"{HEAD_KEY} from {from_}, {RESERVE_KEY} from {source}"
 
 
 def lane_limit(s: Settings) -> tuple[int, str]:
@@ -679,6 +699,8 @@ def default(s: Settings, key: str) -> object:
     if key == OFF:
         t = off_until(kit)[0]
         return stamp(t) if t else None
+    if key == HEAD_KEY:
+        return head_start(kit)[0]
     return reserve(kit)[0] if key == RESERVE_KEY else lane_limit(kit)[0]
 
 
@@ -742,7 +764,8 @@ class Pace:
         return "".join(cells)
 
     def said(self, source: str) -> str:
-        """The bar and its figures (#lanes-start-shown), usage_reserve from SOURCE."""
+        """The bar and its figures (#lanes-start-shown), SOURCE where the head start and the
+        reserve came from (pace_settings)."""
         if self.room > 0:
             room = f"{points(self.room)} points of room under it"
         else:
@@ -750,8 +773,8 @@ class Pace:
         return (
             f"{self.window.name} [{self.bar()}] (= used, | time, ^ pace line) {points(self.used)}%"
             f" used, {points(self.elapsed)}% of the week elapsed, pace line {points(self.line)}%"
-            f" (head start {points(self.head)}%, reserve {points(self.keep)}%, usage_reserve from"
-            f" {source}), {room}, reset {stamp(self.window.reset)}"
+            f" (head start {points(self.head)}%, reserve {points(self.keep)}%, {source}), {room},"
+            f" reset {stamp(self.window.reset)}"
         )
 
 
@@ -781,13 +804,15 @@ def wait(paces: list[Pace], s: Settings) -> str | None:
     over = [p for p in paces if p.room <= 0]
     if not over:
         return None
-    when = stamp(max(p.reach() or p.window.reset for p in over))
+    last = max(over, key=lambda p: p.reach() or p.window.reset)
+    when = stamp(last.reach() or last.window.reset)
     change = f"or change usage_reserve in {s.box.path}"
     if any(p.reach() is None for p in over):
         top = points(1 - over[0].keep)
+        until = f"until {when}" if last.reach() else f"for the reset at {when}"  # the latest
         return (
             f"the use is over {top}% (1 less the reserve), which no pace line reaches before the"
-            f" reset; no lane started, nothing made: wait for the reset at {when}, {change}"
+            f" reset; no lane started, nothing made: wait {until}, {change}"
         )
     return (
         f"the pace line reaches the use at {when}; no lane started, nothing made: wait until"
@@ -799,8 +824,8 @@ def standing(r: Reading, s: Settings, *, off: bool) -> Read | Refused:
     """R against each window's pace line; the window with the least room said (Pace.said),
     Refused when one is at or over its line (wait), unless the refusal is OFF. The rate of use
     takes no part (#lanes-start-pace)."""
-    keep, source = reserve(s)
-    paces = [Pace(w, r.at, w.used, HEAD, keep) for w in r.windows]
+    head, keep, source = pace_settings(s)
+    paces = [Pace(w, r.at, w.used, head, keep) for w in r.windows]
     figures = f"{min(paces, key=lambda p: p.room).said(source)}, read at {stamp(r.at)} ({r.host})"
     end = wait(paces, s)
     if end and not off:
@@ -818,7 +843,7 @@ def unread(why: str, past: Past, now: dt.datetime, s: Settings, *, off: bool) ->
         return Unread(
             f"usage: not read ({why}); no reading this week: the brake did not stop this start"
         )
-    keep, source = reserve(s)
+    head, keep, source = pace_settings(s)
     said: list[tuple[Pace, str]] = []
     for (name, reset), (at, used) in last.items():
         w = Window(name, used, reset)
@@ -827,7 +852,7 @@ def unread(why: str, past: Past, now: dt.datetime, s: Settings, *, off: bool) ->
         then = (
             f"last reading {name} {points(used)}% at {stamp(at)}, carried to now at its {figures}"
         )
-        said.append((Pace(w, now, now_used, HEAD, keep), then))
+        said.append((Pace(w, now, now_used, head, keep), then))
     p, then = min(said, key=lambda x: x[0].room)
     figures = f"{then}: {p.said(source)}"
     end = wait([x[0] for x in said], s)
@@ -967,8 +992,8 @@ def fetched(env: Mapping[str, str]) -> tuple[Reading | NotRead, str]:
 def usage(env: Mapping[str, str], s: Settings) -> Verdict:
     """The usage verdict on ENV (judged), S the box's settings; what each says:
     `octo-feather-lane --help`, start. Fails open by construction: anything raised past fetched's
-    own handling (the stored readings, the projection) is Unread naming only its type, so no key
-    reaches it."""
+    own handling (the stored readings, the use carried to now) is Unread naming only its type, so
+    no key reaches it."""
     try:
         return judged(env, s)
     except Exception as e:  # noqa: BLE001 (a failed reading never stops a start: #lanes-start)
