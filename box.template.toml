@@ -11,8 +11,9 @@
 # file that is no TOML refuses the start, naming the file, the setting and the fix. What reads each and what the start
 # says of it (its value and whether it came from this file or the kit's default): octo-feather-lane start --help.
 
-# usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; a start whose course
-# passes 1 less it before the weekly reset is refused (a number from 0 to below 1).
+# usage_reserve: the share of the Claude account's weekly limit the lane start keeps back at the weekly reset: the
+# pace line rises from the head start (0.1) at the reset to 1 less it at the next, and a start whose use is at or
+# over the line is refused (a number from 0 to below 1, under 1 with the head start).
 # usage_reserve = 0.1
 
 # lane_limit: the box's working lanes at most; at it a new lane start is refused, a parked lane taking no place (a
