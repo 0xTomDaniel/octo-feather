@@ -49,17 +49,23 @@ def lane_logs(state: Path) -> list[Path]:
 AGENT_KINDS = ("spawn", "worker-spawn", "parked", "close")
 
 
+def agent_lines(path: Path) -> list[dict[str, object]]:
+    """The hand-off log at PATH's AGENT_KINDS lines that name a Pi session id (`session`, a
+    non-empty string); none when it is absent. MalformedLineError as read_log; OSError on a log
+    not read."""
+    if not path.exists():
+        return []
+    return [x for x in read_log(path)[0] if x.get("kind") in AGENT_KINDS and x.get("session")]
+
+
 def sessions(path: Path, pane: str | None = None) -> set[str]:
     """The Pi session ids the hand-off log at PATH names on its AGENT_KINDS lines (only those of
     PANE's lines, when given); none when it is absent. MalformedLineError as read_log; OSError on
     a log not read."""
-    if not path.exists():
-        return set()
     return {
-        s
-        for x in read_log(path)[0]
-        if x.get("kind") in AGENT_KINDS and (pane is None or x.get("pane") == pane)
-        if isinstance(s := x.get("session"), str) and s
+        cast("str", x["session"])
+        for x in agent_lines(path)
+        if pane is None or x.get("pane") == pane
     }
 
 

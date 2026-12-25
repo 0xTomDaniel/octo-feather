@@ -37,7 +37,8 @@ table's (oom_adj). None is recorded, the pane and why named on stderr, for a mem
 Pi with a role, or a line the scratch command refused; nor for an unowned pane (unowned=).
 
 park PANE (herdr-close --park): close's report (its memory peaks recorded ended park) on stderr,
-nothing on stdout, and exits close's
+then, the close ok, the scratch root's bound (`octo-feather-scratch park --trim SESSION`: what the
+root held, dropped and keeps), nothing on stdout, and exits close's
 status; it hands the parked line to `octo-feather-handoff park --caller HERDR_PANE_ID` (when:
 comms spec #roles-park; which log takes it: its --help), and names on stderr, with the line, a
 park no log takes; what it reads and its refusals: herdr-comms SKILL.md, Park an idle agent.
@@ -741,6 +742,9 @@ def park(pane: str) -> int:
     rc = close(workspace if only else me.tab_id, sys.stderr, parked=True)
     if rc != 0:
         return rc
+    # Its processes ended by the close: the root bounded, its line on stderr; a park all the same
+    # whatever the trim did (octo-feather-scratch --help, park).
+    subprocess.run([*scratch[:2], "--trim", session], stdout=subprocess.DEVNULL, check=False)
     caller = os.environ.get("HERDR_PANE_ID", "")
     log = [encode[0], "park", "--caller", caller]
     rc_log = subprocess.run(log, input=line, text=True, check=False).returncode

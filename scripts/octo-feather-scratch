@@ -6,12 +6,27 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       Each factory root under the factory dir, one line: kind, owner (the dir the run started in,
       its pid; an agent root's pane), age, size, state and path. State: live (a process uses it:
       Liveness below), stale (none does: its run was killed), kept (failure evidence, below) or
-      parked (an agent root, Agent roots below).
+      parked (an agent root, Agent roots below). Then, after a blank line, its totals (comms spec
+      #acceptance-scratch-by-lane, #session-state): one line per Herdr session and lane, largest
+      first (SESSION, LANE, ROOTS, SIZE, PARKED: how much of it parked agents'), then the roots no
+      hand-off log names, LANE (unattributed), never guessed a lane; then the box's line: its
+      roots, their size, how much of it parked agents', and the factory dir's filesystem type,
+      memory (tmpfs, ramfs) or disk; then each hand-off log unread, named (its roots then
+      unattributed). A root's lane, read only, from the hand-off logs of every Herdr session's
+      state dir (${XDG_STATE_HOME:-~/.local/state}/octo-feather, session default, and each of
+      its sessions/KEY/), whatever the caller's session: an open or archived lane's log
+      (lanes/NAME.handoffs.jsonl, lanes/archive/): lane NAME; the director's log
+      (director.handoffs.jsonl): a supervisor's line, its lane (its name), else lane director.
+      An agent root goes by its Pi session on those logs' agent lines (spawn, worker-spawn,
+      parked, close: never by pane id, which repeats across sessions); a run's, kept or checkout
+      root by the dir it started in (a checkout root's checkout), at or under an agent's cwd on
+      those lines, the deepest such cwd. Named by no lane, or by more than one: unattributed.
   octo-feather-scratch sweep
-      Removes each stale root older than MIN_AGE (10 minutes) and each kept root over the bound,
-      one line each naming it with its size; leaves live roots, younger ones, and every dir
-      without the marker, whatever its age or name. Where its scan is blind (Liveness, Blind) it
-      removes only kept roots over the bound and leaves the rest, one line naming why.
+      Removes each stale root older than MIN_AGE (10 minutes), each kept root over the bound, and
+      each parked agent root of a closed lane (Agent roots, park), one line each naming it with
+      its size; leaves live roots, younger ones, and every dir without the marker, whatever its
+      age or name. Where its scan is blind (Liveness, Blind) it removes only kept roots over the
+      bound and leaves the rest, one line naming why.
   octo-feather-scratch need KIND [--items N]
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
@@ -31,7 +46,17 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       waiting for memory, in arrival order, with its need and how long it has waited, as
       MEMORY_LOG records the waits: a wait's start line with no end line, its process alive. Exit
       0; 74, each part read still printed, when a part is unread, named with its reason on stdout
-      and stderr.
+      and stderr. Where the factory dir is on a filesystem in memory (tmpfs, ramfs, read from
+      findmnt; never on macOS), after the reckoning (comms spec #report-memory,
+      #acceptance-report-scratch): `scratch held in memory:` its total, its roots, how much of it
+      parked agents' and the factory dir, then each lane's share, largest first, as list totals
+      it, the unattributed apart. It is named, never subtracted: MemAvailable already leaves out
+      what a tmpfs holds, so the available memory is reckoned the same on a disk, where no such
+      line is (nor with no root). need's and a refusal's holders end with the same lines, and
+      each director notice (Memory admission) with `; scratch held in memory: TOTAL (factory dir
+      F on TYPE; named, not reserved), largest by lane:` and the three largest, from the same
+      reading, read after the check (never under ADMISSION_LOCK); unreadable, the notice is sent
+      as without it.
   octo-feather-scratch run [--own] [--items N] KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
       when the free space is below KIND's need; then, unless inside a run (--own: even there),
@@ -75,10 +100,40 @@ removes one there (the stated limit).
       root (Files); PANE, when given, recorded as its pane. With ROLE (herdr-spawn's, once its tab
       exists, before the agent's scope and Pi), first waits for ROLE's memory need as run does
       (Memory admission; exit 75, nothing printed or recorded).
-  octo-feather-scratch park SESSION [SESSION...]
+  octo-feather-scratch park [--trim] SESSION [SESSION...]
       Marks each SESSION's root parked: list shows it parked, and sweep leaves it until a resume's
       agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
       named; a resume after that gets a new root (TMPDIR is scratch). No root: nothing done.
+      herdr-close --park marks it before the agent's processes end, then, once its close ended
+      them, runs park --trim, which bounds it: once no process uses the root (as close judges it,
+      waiting up to CLOSE_WAIT for the parked agent's to end; Liveness), its largest top level
+      entries are dropped first until it is at or under PARK_BOUND (16 MB, set in this script:
+      a resume needs only its path and its small files, Pi's tool output and its notes; a
+      parked agent's bulk, a repo copy or a build, held 600 MB to 1.5 GB each, in RAM where /tmp
+      is a tmpfs, #1891), the root and its marker always kept. One line on stderr per root: what
+      it held, each entry dropped with its size, and what it keeps (its size, at most SHOWN, 10,
+      of its entries by name). A root at or under the bound is kept whole; one a process still
+      uses (or a blind scan, or a mount under it) is kept whole, named with why; an entry not
+      removed is named with why. Each entry's drop is first its line in the scratch log (Removal
+      log; its rule park --trim of the root); one whose line cannot be written is not dropped,
+      nor any after it, named. Whatever the trim did, the root stays parked and the exit is 0:
+      a trim that fails is still a park.
+      Every sweep (the sweep command's, and the one each run and agent spawn starts with)
+      removes a parked root whose SESSION an archived lane's hand-off log of the sweep's own
+      Herdr session names (octo-feather-state's lanes/archive/; handoff_log.sessions), no open
+      lane's log or the director's log there does, and whose pane no open lane's record names
+      its supervisor (a shared supervisor's, kept as the teardown keeps it): no agent of a
+      closed lane is resumed (comms spec #roles-park). Only once that lane's teardown is no
+      longer to come: its post-merge record (octo-feather-lane --help, post-merge; read by
+      post_merge.read) holds step 8 teardown ok, or the lane has none (closed before the
+      routine, or never merged). A record without that step (pending, stopped) leaves the
+      lane's roots to its teardown, which removes and counts them; a record unread leaves them,
+      named. Each root removed is named with its lane. Nothing else proves a lane closed: not a
+      working directory gone, nor an age. Another Herdr session's parked root is left to that
+      session (or PARKED_MAX); a hand-off log unread, or an open lane's record unread or naming
+      no supervisor, removes none on this ground, named (a record gone between the listing and
+      the read is no open lane); a blind sweep leaves it (Blind). Its line in the scratch log
+      names the closed-lane rule and the lane.
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr, once no process uses it
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
@@ -374,7 +429,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar, cast
 
+import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
+
 if TYPE_CHECKING:
+    import types
     from collections.abc import Callable, Generator, Mapping
 
 ENV = "OCTO_FEATHER_SCRATCH"
@@ -384,6 +442,9 @@ MIN_AGE = 600  # seconds: a stale root younger than this stays (docstring, Liven
 END_WAIT = 2  # seconds a run's end waits for its stopped group's last processes (run)
 CLOSE_WAIT = 5  # seconds close waits for a closed agent's processes to end (Agent roots)
 PARKED_MAX = 14 * 86400  # seconds: a parked agent root older than this is swept (Agent roots)
+# Bytes a parked agent root keeps (docstring, park): its small files, never a large copy (#1891).
+PARK_BOUND = 16 << 20
+SHOWN = 10  # a park's line names at most this many of the entries a root keeps
 KIND = re.compile(r"[a-z][a-z0-9-]*")
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 ME = "octo-feather-scratch"
@@ -845,20 +906,26 @@ def over_bound(rs: list[Root], kind: str | None = None) -> list[Root]:
 
 
 def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # noqa: C901  a skip per root kind
-    """Stale roots (STALE) and kept ones over the bound (of KIND, if given) removed, each named."""
+    """Stale roots (STALE) and kept ones over the bound (of KIND, if given) removed, each named;
+    with STALE, parked agent roots of closed lanes too (docstring, park)."""
     rs = roots(f)
     extra = set(over_bound(rs, kind))
     removed, unseen, why_blind = 0, 0, blind()
+    parked = [r for r in rs if r.parked and r.kind == AGENT] if stale else []
+    closed, notes = closed_lanes(parked) if parked else ({}, [])
+    for note in notes:
+        say(f"sweep: {note}")
     for r in rs:
         expired = r.parked and time.time() - r.start >= PARKED_MAX
-        if (r.kept and r not in extra) or (r.parked and not expired):
+        lane = closed.get(r.session, "") if r.parked and r.kind == AGENT else ""
+        if (r.kept and r not in extra) or (r.parked and not expired and not lane):
             continue
         if r.kind == AGENT and not PROC.is_dir() and not expired:
             continue
         if r.checkout is not None:
             if not stale or Path(r.checkout).is_dir():
                 continue  # its checkout is still there; once gone, exact: no MIN_AGE wait
-        elif not r.kept and (not stale or time.time() - r.start < MIN_AGE):
+        elif not r.kept and not lane and (not stale or time.time() - r.start < MIN_AGE):
             continue
         if why_blind and not r.kept:
             unseen += 1  # only a lock proves anything here (docstring, Blind)
@@ -873,7 +940,11 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # no
                 else f"its checkout {r.checkout} is gone, {age(r.start)} old"
                 if r.checkout is not None
                 else f"parked {age(r.start)} ago, never resumed (bound {PARKED_MAX // 86400} days)"
-                if r.parked
+                if expired
+                else f"closed lane {lane} (the closed-lane rule, --help park): parked, session"
+                f" {r.session} in lane {lane}'s archived hand-off log, in no open lane's or the"
+                " director's, no teardown of it to come"
+                if lane
                 else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
             )
             if left := remove(r.path, n, why):
@@ -887,6 +958,77 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # no
             " roots unjudged (their users unseen); only kept roots over the bound removed"
         )
     return removed
+
+
+def closed_lanes(parked: list[Root]) -> tuple[dict[str, str], list[str]]:
+    """Of the PARKED agent roots, each one's session whose lane is closed, with that lane
+    (docstring, park): an archived lane's hand-off log of this Herdr session names it, no open
+    lane's or the director's log there does, no open lane's record names its pane its supervisor,
+    and the lane's teardown is no longer to come (its post-merge record holds step teardown ok, or
+    it has no record). Then why any is left unjudged: a lane's record unread, or (none judged)
+    the state dir or a hand-off log."""
+    try:  # beside this script in the kit; a copy of it alone (a verify drive's) has none
+        import post_merge  # noqa: PLC0415
+        from handoff_log import MalformedLineError, sessions  # noqa: PLC0415
+    except ImportError as e:
+        return {}, [f"no parked root removed for its closed lane: a kit module unread ({e})"]
+    got = subprocess.run(
+        [str(KIT / "scripts" / "octo-feather-state")], capture_output=True, text=True, check=False
+    )
+    if got.returncode or not got.stdout.strip():
+        why = f"octo-feather-state failed (exit {got.returncode}: {got.stderr.strip()})"
+        return {}, [f"no parked root removed for its closed lane: {why}"]
+    top = Path(got.stdout.strip())
+    lanes = top / "lanes"
+    supervised, unread = open_supervisors(lanes)
+    if unread:
+        return {}, [f"no parked root removed for its closed lane: {unread}"]
+    wanted = {r.session for r in parked if r.pane not in supervised}
+    closed: dict[str, str] = {}
+    try:
+        for log in sorted((lanes / "archive").glob("*.handoffs.jsonl")):
+            for s in sessions(log) & wanted:
+                closed.setdefault(s, log.name.removesuffix(".handoffs.jsonl"))
+        for log in [*sorted(lanes.glob("*.handoffs.jsonl")), top / "director.handoffs.jsonl"]:
+            for s in sessions(log) & set(closed):
+                del closed[s]
+    except (OSError, MalformedLineError) as e:
+        return {}, [f"no parked root removed for its closed lane: a hand-off log unread ({e})"]
+    done, notes = torn_down(post_merge, lanes, set(closed.values()))
+    return {s: lane for s, lane in closed.items() if lane in done}, notes
+
+
+def open_supervisors(lanes: Path) -> tuple[set[str], str | None]:
+    """The pane each open lane's record in LANES names its supervisor; none, and why, when a
+    record cannot be read or names none (a shared supervisor's root is then not known to be
+    kept). A record gone between the listing and the read (archived meanwhile) is no open lane."""
+    panes: set[str] = set()
+    for rec in sorted(lanes.glob("*.toml")):
+        try:
+            pane = tomllib.loads(rec.read_text()).get("supervisor")
+        except FileNotFoundError:
+            continue
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+            return set(), f"an open lane's record {rec} unread ({e})"
+        if not isinstance(pane, str) or not pane:
+            return set(), f"an open lane's record {rec} names no supervisor"
+        panes.add(pane)
+    return panes, None
+
+
+def torn_down(pm: types.ModuleType, lanes: Path, names: set[str]) -> tuple[set[str], list[str]]:
+    """Of lanes NAMES, those whose teardown is no longer to come (docstring, park), read by PM
+    (scripts/post_merge.py) from the post-merge records beside LANES; and each record unread."""
+    teardown, done, notes = pm.STEPS[-1], set[str](), list[str]()
+    for lane in sorted(names):
+        try:
+            rec = pm.read(pm.records(lanes), lane)
+        except pm.Unreadable as e:
+            notes.append(f"lane {lane}'s parked roots left: {e}")
+            continue
+        if rec is None or any(x.name == teardown and x.outcome == "ok" for x in rec.steps):
+            done.add(lane)
+    return done, notes
 
 
 def state(r: Root, used: dict[Path, list[str]]) -> str:
@@ -906,23 +1048,219 @@ def listing(f: Path) -> int:
         sys.stdout.write(f"no factory scratch roots in {f}\n")
         return 0
     used = users([r.path for r in rs])
+    sized = [(r, size(r.path)) for r in rs]
     rows = [
         (
             r.kind,
             owner(r),
             age(r.start),
-            readable(size(r.path)),
+            readable(n),
             state(r, used),
             str(r.path),
         )
-        for r in rs
+        for r, n in sized
     ]
     head = ("KIND", "OWNER", "AGE", "SIZE", "STATE", "PATH")
+    table(head, rows)
+    sys.stdout.write("\n")
+    by, apart, unread = shares(sized)
+    head = ("SESSION", "LANE", "ROOTS", "SIZE", "PARKED")
+    per = [(ln.session, ln.lane, *share_cells(s)) for ln, s in by]
+    table(head, per + ([("-", UNATTRIBUTED, *share_cells(apart))] if apart.roots else []))
+    box = Share(len(sized), sum(n for _, n in sized), sum(n for r, n in sized if r.parked))
+    t = fstype(f)
+    held = f"on {t} ({'memory' if t in MEMORY_FS else 'disk'})" if t else "on an unread filesystem"
+    sys.stdout.write(
+        f"box: {box.roots} root{'s' * (box.roots != 1)}, {readable(box.size)},"
+        f" {readable(box.parked)} of it parked agents'; factory dir {f} {held}\n"
+    )
+    sys.stdout.write("".join(f"{x}\n" for x in unread))
+    return 0
+
+
+def table(head: tuple[str, ...], rows: list[tuple[str, ...]]) -> None:
+    """HEAD and ROWS on stdout, each column as wide as its widest cell, two blanks apart."""
     widths = [max(len(x[i]) for x in [head, *rows]) for i in range(len(head))]
     for row in [head, *rows]:
         line = "  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True))
         sys.stdout.write(line.rstrip() + "\n")
-    return 0
+
+
+MEMORY_FS = ("tmpfs", "ramfs")  # a factory dir on one of these holds its scratch in memory
+UNATTRIBUTED = "(unattributed)"  # the roots no hand-off log names (docstring, list)
+
+
+@dataclass(frozen=True)
+class Lane:
+    """A lane of a Herdr session: the session's key (default: the top state dir) and its name."""
+
+    session: str
+    lane: str
+
+
+@dataclass
+class Share:
+    """What some roots hold: how many, their bytes, the bytes of the parked agents' among them."""
+
+    roots: int = 0
+    size: int = 0
+    parked: int = 0
+
+
+def share_cells(s: Share) -> tuple[str, str, str]:
+    return str(s.roots), readable(s.size), readable(s.parked)
+
+
+def fstype(d: Path) -> str | None:
+    """The type of the filesystem holding D, as util-linux findmnt --target reads it from this
+    namespace's mount table; None where it cannot say (no findmnt: macOS)."""
+    try:
+        p = subprocess.run(
+            ["findmnt", "-n", "-o", "FSTYPE", "--target", str(d)],  # noqa: S607
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    # the last line: the mount on top where several are stacked there (findmnt lists them all)
+    types = p.stdout.split()
+    return types[-1] if p.returncode == 0 and types else None
+
+
+def namers() -> tuple[dict[str, set[Lane]], dict[str, set[Lane]], list[str]]:
+    """The lanes each Pi session id and each agent's dir are named by (docstring, list): the
+    hand-off logs of every Herdr session's state dir, read only; then each log unread, named."""
+    # Here, not at the top: a copy of this script alone (a test's or drive's partial kit) still
+    # runs every command, its roots then unattributed, the logs named unread. Beside it in
+    # scripts/, its dir on sys.path.
+    try:
+        import handoff_log  # noqa: PLC0415
+    except ImportError as e:
+        return {}, {}, [f"unread: every hand-off log ({e}): the roots are unattributed"]
+
+    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    top = Path(base) / "octo-feather"  # octo-feather-state's, whatever the caller's session
+    states = [("default", top)]
+    states += [(d.name, d) for d in sorted(top.glob("sessions/*")) if d.is_dir()]
+    by_session: dict[str, set[Lane]] = {}
+    by_dir: dict[str, set[Lane]] = {}
+    unread: list[str] = []
+    for key, st in states:
+        logs: list[tuple[Path, str | None]] = [
+            (p, p.name.removesuffix(".handoffs.jsonl")) for p in handoff_log.lane_logs(st)
+        ]
+        for p, lane in [*logs, (st / "director.handoffs.jsonl", None)]:
+            try:
+                lines = handoff_log.agent_lines(p)
+            except (OSError, ValueError) as e:
+                unread.append(f"unread: {p} ({e}): the roots it names are unattributed")
+                continue
+            for x in lines:
+                name = x.get("name") if x.get("role") == "supervisor" else None
+                at = Lane(key, lane or (name if isinstance(name, str) and name else "director"))
+                by_session.setdefault(cast("str", x["session"]), set()).add(at)
+                if isinstance(cwd := x.get("cwd"), str) and cwd:
+                    by_dir.setdefault(os.path.normpath(cwd), set()).add(at)
+    return by_session, by_dir, unread
+
+
+def shares(sized: list[tuple[Root, int]]) -> tuple[list[tuple[Lane, Share]], Share, list[str]]:
+    """SIZED's roots totalled by lane (docstring, list), largest first; the unattributed ones'
+    total; each hand-off log unread, named."""
+    by_session, by_dir, unread = namers()
+    by: dict[Lane, Share] = {}
+    apart = Share()
+    none: set[Lane] = set()
+    for r, n in sized:
+        if r.kind == AGENT:
+            named = by_session.get(r.session, none)
+        else:
+            d = os.path.normpath(r.checkout or r.cwd)
+            over = [c for c in by_dir if d == c or d.startswith(c.rstrip("/") + "/")]
+            named = by_dir[max(over, key=len)] if over else none
+        s = by.setdefault(next(iter(named)), Share()) if len(named) == 1 else apart
+        s.roots += 1
+        s.size += n
+        s.parked += n if r.parked else 0
+    ranked = sorted(by.items(), key=lambda x: (-x[1].size, x[0].session, x[0].lane))
+    return ranked, apart, unread
+
+
+@dataclass(frozen=True)
+class InMemory:
+    """The scratch factory dir F holds on memory filesystem T: its roots sized, their total and
+    parked agents' share, by lane as shares() totals them."""
+
+    f: Path
+    t: str
+    sized: list[tuple[Root, int]]
+    by: list[tuple[Lane, Share]]
+    apart: Share
+    unread: list[str]
+
+    @property
+    def total(self) -> int:
+        return sum(n for _, n in self.sized)
+
+    @property
+    def parked(self) -> int:
+        return sum(n for r, n in self.sized if r.parked)
+
+    def rows(self) -> list[tuple[str, Share]]:
+        """Each lane's share, largest first, then the unattributed."""
+        rows = [(f"session {ln.session} lane {ln.lane}", s) for ln, s in self.by]
+        return rows + ([(UNATTRIBUTED, self.apart)] if self.apart.roots else [])
+
+
+def held_in_memory() -> InMemory | None:
+    """The scratch the factory dir holds in memory (docstring, memory); None when it is on a disk,
+    absent, or holds no root. Read only."""
+    f = Path(os.environ.get(ENV) or f"/tmp/of-{os.getuid()}")  # noqa: S108  factory()'s, unmade
+    t = fstype(f) if f.is_dir() else None
+    if t not in MEMORY_FS or not (rs := roots(f)):
+        return None
+    sized = [(r, size(r.path)) for r in rs]
+    by, apart, unread = shares(sized)
+    return InMemory(f, cast("str", t), sized, by, apart, unread)
+
+
+def in_memory() -> list[str]:
+    """memory's lines for the scratch held in memory, in total and by lane; none when there is
+    none (held_in_memory)."""
+    if (m := held_in_memory()) is None:
+        return []
+    n = len(m.sized)
+    head = (
+        f"scratch held in memory: {readable(m.total)} in {n} root{'s' * (n != 1)},"
+        f" {readable(m.parked)} of it parked agents' (factory dir {m.f} on {m.t}; named, not"
+        " reserved: MemAvailable already leaves it out), by lane, largest first:"
+    )
+    shown = [
+        f"  {readable(s.size):>9}  {what}{': no hand-off log names them' * (what == UNATTRIBUTED)}:"
+        f" {s.roots} root{'s' * (s.roots != 1)}, {readable(s.parked)} parked"
+        for what, s in m.rows()
+    ]
+    return [head, *shown, *(f"  {x}" for x in m.unread)]
+
+
+def in_memory_brief() -> str:
+    """The director's notice's ending for the scratch held in memory: its total and its largest
+    holders by lane (at most three, as Check.brief's holders), from held_in_memory's one reading;
+    '' when there is none, or when it cannot be read (the notice is sent whatever this reads)."""
+    try:
+        m = held_in_memory()
+    except (OSError, ValueError, ImportError, subprocess.SubprocessError):
+        return ""
+    if m is None:
+        return ""
+    top = sorted(m.rows(), key=lambda x: -x[1].size)[:3]
+    held = "; ".join(f"{what} {readable(s.size)}" for what, s in top)
+    unread = f"; {len(m.unread)} hand-off log(s) unread" if m.unread else ""
+    return (
+        f"; scratch held in memory: {readable(m.total)} (factory dir {m.f} on {m.t}; named, not"
+        f" reserved), largest by lane: {held}{unread}"
+    )
 
 
 def state_dir() -> Path:
@@ -1714,7 +2052,7 @@ class Check:
         out += [f"  {readable(h.cg.current):>9}  {h.what}; {h.state}  {h.cg.path}" for h in hs]
         out.append(f"the largest other cgroups by memory.current (of {CGROUP}):")
         out += [f"  {readable(c.current):>9}  {c.path}" for c in self.others[:OTHERS]]
-        return out
+        return out + in_memory()
 
     def report(self, what: str) -> list[str]:
         """The reckoning, and whether WHAT would start now; the holders when not."""
@@ -1910,7 +2248,8 @@ class Waiter:
         """The director told of CAUSE (TEXT), once in this wait."""
         if cause not in self.told:
             self.told.add(cause)
-            notify(lane_of(), cause, f"{self.me.what} {text}: {c.brief()}", self.bound)
+            held = in_memory_brief()  # after the check: never under ADMISSION_LOCK
+            notify(lane_of(), cause, f"{self.me.what} {text}: {c.brief()}{held}", self.bound)
 
 
 def admit(
@@ -2026,6 +2365,7 @@ def memory_cmd() -> int:
         lines = unread[-1:]
     else:
         lines = c.reckoning()
+    lines += in_memory()
     try:
         lines += waits()
     except (OSError, UnicodeDecodeError) as e:
@@ -2525,10 +2865,84 @@ def agent(f: Path, session: str, pane: str | None, role: str | None) -> int:
     return 0
 
 
-def park(f: Path, sessions: list[str]) -> int:
-    for r in (r for s in sessions for r in agent_roots(f, s)):
+def park(f: Path, ids: list[str], *, trim: bool = False) -> int:
+    for r in (r for s in ids for r in agent_roots(f, s)):
         write_marker(r.path, AGENT, session=r.session, pane=r.pane, parked=True)
+        if trim:
+            say(f"parked {r.path} (session {r.session}): {trimmed(r.path)}")
     return 0
+
+
+def trimmed(d: Path) -> str:
+    """Parked root D bounded at PARK_BOUND once no process uses it (docstring, park): what it
+    held, dropped and keeps, or why it is kept whole."""
+    if why := blind():
+        return f"kept whole: the /proc scan is blind, {why}"
+    end = time.monotonic() + CLOSE_WAIT
+    while True:
+        with locked(d) as free:
+            who = users([d])[d] if free else ["its lock held"]
+            if not who:
+                if m := mounted(d):
+                    return f"kept whole: a mount under it ({', '.join(m)})"
+                return bounded(d)
+        if time.monotonic() >= end:
+            return f"kept whole ({readable(size(d))}): in use ({'; '.join(who)})"
+        time.sleep(0.5)
+
+
+def bounded(d: Path) -> str:
+    """D's top level entries but its marker dropped, largest first, until D is at or under
+    PARK_BOUND; what it held, dropped (each with its size) and keeps."""
+    held = size(d)
+    bound = f"the bound {readable(PARK_BOUND)}"
+    if held <= PARK_BOUND:
+        return f"held {readable(held)}, at or under {bound}: kept whole"
+    entries = [e for e in d.iterdir() if not e.name.startswith(MARKER)]
+    sized = sorted(((entry_size(e), e) for e in entries), key=lambda x: (-x[0], x[1].name))
+    left, dropped, failed = held, list[str](), list[str]()
+    r = marker(d)
+    rule = f"park --trim of parked root {d} (session {r.session if r else '?'}): its largest"
+    rule += f" entries dropped to {bound}"
+    for n, e in sized:
+        if left <= PARK_BOUND:
+            break
+        try:
+            if e.is_dir() and not e.is_symlink():
+                why = remove(e, n, rule)  # its line in the scratch log first
+            elif why := removal_logged(e, n, rule):
+                why = f"left: {why}"
+            else:
+                e.unlink()
+        except OSError as err:
+            failed.append(f"{e.name} ({err.strerror or err})")
+            continue
+        if why:
+            failed.append(f"{e.name} ({why.removeprefix('left: ')})")
+            if "scratch log" in why:
+                break  # unlogged: nothing more is dropped
+            continue
+        dropped.append(f"{e.name} ({readable(n)})")
+        left -= n
+    kept = sorted(e.name for e in d.iterdir() if not e.name.startswith(MARKER))
+    more = len(kept) - SHOWN
+    shown = ", ".join(kept[:SHOWN]) + (f" and {more} more" if more > 0 else "")
+    now = size(d)
+    said = f"held {readable(held)}; dropped {', '.join(dropped) or 'nothing'}"
+    said += f"; keeps {readable(now)}: {shown or 'its marker only'}"
+    if failed:
+        said += f"; not dropped: {', '.join(failed)}"
+    return said + (f"; still over {bound}" if now > PARK_BOUND else "")
+
+
+def entry_size(e: Path) -> int:
+    """Top level entry E's disk use in bytes: a dir's as du counts it, else its own blocks."""
+    if e.is_dir() and not e.is_symlink():
+        return size(e)
+    try:
+        return e.lstat().st_blocks * 512
+    except OSError:
+        return 0
 
 
 def close(f: Path, sessions: list[str]) -> int:
@@ -2592,7 +3006,9 @@ def main() -> int:  # noqa: C901, PLR0911, PLR0915  a branch per command
     g.add_argument("session")
     g.add_argument("--pane")
     g.add_argument("--role")
-    sub.add_parser("park").add_argument("sessions", nargs="+")
+    pk = sub.add_parser("park")
+    pk.add_argument("--trim", action="store_true")
+    pk.add_argument("sessions", nargs="+")
     sub.add_parser("close").add_argument("sessions", nargs="+")
     c = sub.add_parser("checkout")
     c.add_argument("kind")
@@ -2622,7 +3038,7 @@ def main() -> int:  # noqa: C901, PLR0911, PLR0915  a branch per command
         "agent": lambda: agent(
             f, cast("str", a.session), cast("str | None", a.pane), cast("str | None", a.role)
         ),
-        "park": lambda: park(f, cast("list[str]", a.sessions)),
+        "park": lambda: park(f, cast("list[str]", a.sessions), trim=cast("bool", a.trim)),
         "close": lambda: close(f, cast("list[str]", a.sessions)),
         "checkout": lambda: checkout(f, cast("str", a.kind), cast("Path", a.dir)),
         "agent-peak": lambda: agent_peak(a),
