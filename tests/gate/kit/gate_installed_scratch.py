@@ -5,22 +5,36 @@ Each scenario runs in a box of its own on a /tmp of its own (testkit.own_box pri
 factory's folder, /tmp/of-UID, is the box's, empty at its start, never the machine's. In it,
 another agent's two roots, made by the installed copy (`octo-feather-scratch agent`, each holding
 a file): one live (a process works in it), one parked. Each run kind's memory need small (a
-recorded peak of 50 MiB), so no run here waits for the machine's memory. The installed kit is this kit's scripts
-dir, first on PATH. The worktree is a throwaway copy of the kit (gate_recipes_first.py's) whose
-octo-feather-scratch is a draft (DRAFT): before it runs the copy's real script, its sweep removes
-every root in its factory folder and logs that it ran, and it does so only where this box's
-sentinel is (a random name on the box's /tmp, made once the box's /tmp is checked a tmpfs of its
-own), so outside the box it removes nothing.
+recorded peak of 50 MiB), so no run here waits for the machine's memory. The installed kit is
+this kit's scripts dir, first on PATH. The worktree is a throwaway copy of the kit
+(gate_recipes_first.py's) whose octo-feather-scratch is a draft (DRAFT): before it runs the
+copy's real script, its sweep (any command that sweeps or removes; `copy`, which reads only, runs
+as the real one) removes every root in its factory folder and logs that it ran, and it does so
+only where this box's sentinel is (a random name on the box's /tmp, made once the box's /tmp is
+checked a tmpfs of its own), so outside the box it removes nothing.
 
 fast: `just fast` in the copy, OCTO_FEATHER_SCRATCH unset. Both roots stay with their files, the
 draft never ran, and the run's line names the installed copy.
 integrate: the copy's own `scripts/octo-feather-integrate --full 7 w1` integrating worker branch
 w1 onto lane gh7 of a target whose full gate passes: the same.
+drive: the copy's own verify drive (`verify-octo-feather drive scratch-roots`, before any launch):
+its checkout root (made, in the factory's folder) and its run go through the installed copy: the
+same.
+nokit, nokit_red: no kit installed (no octo-feather-scratch on PATH), the copy's own code, no
+draft: `just fast` green works in a scratch and state folder made for its run, named, and leaves
+none behind, its removal a line in the caller's own scratch log first, the factory's folder never
+made; red (an em dash committed), that folder kept and
+named on its output as the run's evidence.
+asked (sweep, close, park, run): a worktree's copy of octo-feather-scratch, this kit's own code
+(no draft), asked directly to sweep, close s-parked, park s-live, or run a command, on the
+factory's folder: exit 77 naming the installed copy, the command never run, both roots and their
+markers as they were.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -32,13 +46,17 @@ from testkit import ROOT, Scratch, main
 from testkit.own_box import private_tmp
 
 INSTALLED = ROOT / "scripts" / "octo-feather-scratch"
+TMP = Path("/tmp")  # noqa: S108  the box's own (private_tmp), never the machine's
+MARKER = ".octo-feather-scratch.json"  # a root's marker (octo-feather-scratch --help, Files)
 DRAFT = '''#!/usr/bin/env python3
 """A worktree's draft octo-feather-scratch (tests/gate/kit/gate_installed_scratch.py): its sweep
-removes every root in its factory folder, only where the box's sentinel is; then the real one."""
+(each command that sweeps or removes) removes every root in its factory folder, only where the
+box's sentinel is; then the real one."""
 import os, shutil, sys
 from pathlib import Path
 
-if Path("{sentinel}").is_file():
+CHANGES = ("sweep", "run", "agent", "park", "close", "keep")  # each sweeps or removes
+if sys.argv[1:2] and sys.argv[1] in CHANGES and Path("{sentinel}").is_file():
     f = Path(os.environ.get("OCTO_FEATHER_SCRATCH") or f"/tmp/of-{{os.getuid()}}")
     with open("{probe}", "a") as log:
         log.write(f"draft swept {{f}}\\n")
@@ -58,13 +76,13 @@ def own_tmp() -> Path:
     """The box's sentinel, made once /tmp is checked to be the box's own (private_tmp): a tmpfs
     mounted at /tmp in a user namespace of its own; else this scenario stops before any draft."""
     mounts = Path("/proc/self/mountinfo").read_text().splitlines()
-    tmp = [ln.split() for ln in mounts if ln.split()[4] == "/tmp"]
+    tmp = [ln.split() for ln in mounts if ln.split()[4] == str(TMP)]
     assert tmp, "not run on a /tmp of its own: run it through in_private_tmp"
     fstype = tmp[-1][tmp[-1].index("-") + 1]
-    assert fstype == "tmpfs", f"/tmp is {fstype}, not the box's tmpfs"
+    assert fstype == "tmpfs", f"{TMP} is {fstype}, not the box's tmpfs"
     uid_map = Path("/proc/self/uid_map").read_text().split()
     assert uid_map != ["0", "0", "4294967295"], "not in a box: the machine's own user namespace"
-    sentinel = Path(f"/tmp/.draft-may-sweep-{secrets.token_hex(8)}")
+    sentinel = TMP / f".draft-may-sweep-{secrets.token_hex(8)}"
     sentinel.write_text("")
     return sentinel
 
@@ -76,21 +94,20 @@ class World:
     def __init__(self, s: Scratch) -> None:
         self.s = s
         sentinel = own_tmp()
-        self.factory = Path(f"/tmp/of-{os.getuid()}")
+        self.factory = TMP / f"of-{os.getuid()}"
         assert not self.factory.exists(), f"{self.factory} is not the box's own: it was there"
         self.probe = s.root / "draft-probe"
         self.probe.write_text("")
         del s.env["OCTO_FEATHER_SCRATCH"]
         s.env["PATH"] = os.pathsep.join([str(s.bin), str(INSTALLED.parent), s.env["PATH"]])
         s.env["XDG_STATE_HOME"] = str(s.root / "state")
-        for kind in ("gate-fast", "gate", "integrate-wrap", "qc"):  # small needs: no wait on the box's
+        for kind in ("gate-fast", "gate", "integrate-wrap", "qc"):  # small needs (docstring)
             memory_line(s, kind, 50 << 20)
         self.live = self.root("s-live", "w5:p2")
         self.parked = self.root("s-parked", "w5:p3")
         s.run([str(INSTALLED), "park", "s-parked"])
-        self.user = subprocess.Popen(  # the live agent at work in its root
-            ["sleep", "600"], cwd=self.live, env=s.env | {"TMPDIR": str(self.live)}  # noqa: S607
-        )
+        live = s.env | {"TMPDIR": str(self.live)}  # the live agent at work in its root
+        self.user = subprocess.Popen(["sleep", "600"], cwd=self.live, env=live)  # noqa: S607
         (s.root / "user-mise").mkdir()
         self.kit = kit_copy(s)
         no_pnpm(s)
@@ -112,12 +129,13 @@ class World:
         return e
 
     def held(self, out: str) -> None:
-        """Both roots still there with their files, the draft never run, the installed copy named."""
+        """Both roots there with their files, the draft never run, the installed copy named."""
         self.user.kill()
         self.user.wait()
         for r, session in ((self.live, "s-live"), (self.parked, "s-parked")):
             work = r / "work"
-            assert work.is_file(), f"{r} ({session}) lost: {sorted(os.listdir(self.factory))}\n{out}"
+            now = sorted(e.name for e in self.factory.iterdir())
+            assert work.is_file(), f"{r} ({session}) lost: {now}\n{out}"
             assert work.read_text() == f"{session}'s work\n", f"{work} changed\n{out}"
         swept = self.probe.read_text()
         assert not swept, f"the worktree's draft ran on the factory's folder: {swept}\n{out}"
@@ -138,6 +156,96 @@ def fast(s: Scratch) -> None:
     sys.stdout.write(p.stdout)
     assert p.returncode == 0, f"just fast: exit {p.returncode}\n{p.stdout}"
     w.held(p.stdout)
+
+
+def drive(s: Scratch) -> None:
+    w = World(s)
+    helper = w.kit / ".agents/skills/verify-octo-feather/scripts/verify-octo-feather"
+    p = subprocess.run(
+        [str(helper), "drive", "scratch-roots"],
+        cwd=w.kit,
+        env=w.env(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    sys.stdout.write(p.stdout)
+    said = f"verify-octo-feather: scratch by {INSTALLED} (the installed kit's)"
+    assert said in p.stdout, p.stdout
+    checkouts = [r for r in w.factory.iterdir() if f'"checkout": "{w.kit}"' in marker_text(r)]
+    assert checkouts, f"no checkout root of {w.kit} in {w.factory}\n{p.stdout}"
+    w.held(p.stdout)
+
+
+def marker_text(r: Path) -> str:
+    return (r / MARKER).read_text() if (r / MARKER).is_file() else ""
+
+
+def lone(s: Scratch) -> tuple[Path, set[str]]:
+    """S's world with no kit installed: the kit copy (its own code), nothing named
+    octo-feather-scratch on PATH; the box's /tmp entries before the run."""
+    own_tmp()
+    del s.env["OCTO_FEATHER_SCRATCH"]
+    s.env["XDG_STATE_HOME"] = str(s.root / "state")
+    s.env.pop("HERDR_SESSION", None)  # the default session's state dir (octo-feather-state)
+    s.without("octo-feather-scratch")
+    for kind in ("gate-fast",):
+        memory_line(s, kind, 50 << 20)
+    (s.root / "user-mise").mkdir()
+    k = kit_copy(s)
+    no_pnpm(s)
+    return k, {e.name for e in TMP.iterdir()}
+
+
+def fast_alone(s: Scratch, k: Path) -> tuple[int, str]:
+    env = gate_env(s, s.root / "probe")
+    for key in ("OCTO_FEATHER_SCRATCH", "OCTO_FEATHER_SCRATCH_ROOT", "GATE_ROOT_RUN"):
+        env.pop(key, None)
+    p = subprocess.run(
+        ["just", "fast"],  # noqa: S607
+        cwd=k,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    sys.stdout.write(p.stdout)
+    return p.returncode, p.stdout
+
+
+def nokit(s: Scratch) -> None:
+    k, before = lone(s)
+    rc, out = fast_alone(s, k)
+    assert rc == 0, f"just fast: exit {rc}\n{out}"
+    copy = k / "scripts" / "octo-feather-scratch"
+    want = f"check-tests: scratch by {copy} (no kit installed: folders made for its run)"
+    assert want in out, out
+    left = {e.name for e in TMP.iterdir()} - before
+    assert not left, f"left on /tmp: {sorted(left)}\n{out}"
+    log = s.root / "state" / "octo-feather" / "scratch-memory.log"
+    lines = [x for x in log.read_text().splitlines() if " removal: " in x]
+    print("\n".join(lines))  # noqa: T201  the caller's scratch log's removal lines
+    made = re.compile(
+        r"\S+Z removal: octo-feather-scratch: removes /tmp/of\w{8} \(\S+ \w+, no marker; the folder"
+        rf" made for its gate-fast run, which exited 0\) by {re.escape(str(copy.resolve()))}"
+    )
+    assert [x for x in lines if made.fullmatch(x)], lines
+
+
+def nokit_red(s: Scratch) -> None:
+    k, before = lone(s)
+    (k / "red.txt").write_text("one \u2014 dash\n")
+    s.git(k, "add", "red.txt")
+    s.git(k, "commit", "-qm", "red")
+    rc, out = fast_alone(s, k)
+    assert rc != 0, f"just fast green with a dash\n{out}"
+    left = sorted({e.name for e in TMP.iterdir()} - before)
+    assert len(left) == 1, f"want the run's made folder kept, one: {left}\n{out}"
+    kept = TMP / left[0]
+    assert f"octo-feather-scratch: kept: {kept}, the scratch and state folders made for" in out, out
+    assert (kept / ".state").is_dir(), f"{kept} holds no state folder"
 
 
 def target(s: Scratch) -> tuple[Path, Path]:
@@ -182,11 +290,38 @@ def integrate(s: Scratch) -> None:
     w.held(p.stdout)
 
 
-def in_private_tmp(s: Scratch, name: str) -> None:
+ASKED = {
+    "sweep": ["sweep"],
+    "close": ["close", "s-parked"],
+    "park": ["park", "s-live"],
+    "run": ["run", "gate", "--", "touch"],
+}
+
+
+def asked(s: Scratch, what: str) -> None:
+    w = World(s)
+    copy = s.root / "worktree" / "scripts"
+    copy.mkdir(parents=True)
+    (copy / "octo-feather-scratch").write_bytes(INSTALLED.read_bytes())
+    (copy / "octo-feather-scratch").chmod(0o755)
+    marks = {r: (r / MARKER).read_bytes() for r in (w.live, w.parked)}
+    args = ASKED[what] + ([str(s.root / "ran")] if what == "run" else [])
+    ran = s.run([str(copy / "octo-feather-scratch"), *args], want=77)
+    sys.stdout.write(ran.err + "\n")
+    named = f"by {copy / 'octo-feather-scratch'}, not the installed kit's copy; the installed copy"
+    assert named in ran.err, ran.err
+    assert f"does what that folder needs: {INSTALLED} (the one PATH names)" in ran.err, ran.err
+    assert not (s.root / "ran").exists(), "the refused run ran its command"
+    for r, mark in marks.items():
+        assert (r / MARKER).read_bytes() == mark, f"{r}'s marker changed: {what}"
+    w.held(f"scratch by {INSTALLED} (the installed kit's) in {w.factory}")
+
+
+def in_private_tmp(s: Scratch, name: str, *args: str) -> None:
     """Scenario NAME in a box of its own on a /tmp of its own (testkit.own_box private_tmp)."""
     del s
-    private_tmp(__file__, name)
+    private_tmp(__file__, name, *args)
 
 
 if __name__ == "__main__":
-    main(fast, integrate, in_private_tmp)
+    main(fast, integrate, drive, nokit, nokit_red, asked, in_private_tmp)

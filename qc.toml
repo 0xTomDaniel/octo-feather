@@ -1311,6 +1311,18 @@ covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/check-beh
 [demo."quality#acceptance-gate-recipes-first"]
 covers = ["scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-slot", "scripts/slot_queue.py", "tests/gate/heavy_slot.py", "tests/gate/kit/gate_recipes_first.py", "tests/gate/kit/slot.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py", "tests/gate/test_gate.py", "tests/lib/no-packages.py"]
 
+# #1896: tests tests/gate/kit/test_gate_installed_scratch.py::test_fast_installed_scratch and
+# ::test_integrate_installed_scratch, each in a box on a /tmp of its own (testkit/own_box.py private_tmp): its demo prints
+# `just fast` (then `octo-feather-integrate --full 7 w1`) in a kit copy whose own octo-feather-scratch sweeps every root,
+# its line naming the installed copy, another agent's live and parked roots still there.
+[demo."quality#acceptance-gate-installed-scratch"]
+covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "justfile", "scripts/octo-feather-integrate", "scripts/octo-feather-scratch", "tests/gate/kit/gate_installed_scratch.py", "tests/gate/kit/gate_recipes_first.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/own_box.py"]
+
+# #1896: tests tests/gate/kit/test_scratch_removal_log.py::test_removal_logged: its demo prints the scratch log's new
+# lines after a gate run whose output is thrown away: the root past its bound, its size, owner, rule and copy.
+[demo."quality#acceptance-scratch-removal-logged"]
+covers = ["scripts/octo-feather-scratch", "tests/gate/kit/scratch_removal_log.py", "tests/gate/kit/testkit/__init__.py"]
+
 # flip.py covers (#1423): tests tests/gate/kit/test_fast_slot_free.py::test_fast_takes_no_slot tests/gate/kit/test_fast_slot_free.py::test_fast_waits_its_turn tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[check] tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[workers]
 [demo."quality#acceptance-fast-slot-free"]
 covers = ["scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-slot", "scripts/slot_queue.py", "tests/gate/kit/fast_slot_free.py", "tests/gate/kit/gate_recipes_first.py", "tests/gate/kit/testkit/__init__.py", "tests/lib/no-packages.py"]

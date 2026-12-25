@@ -46,27 +46,10 @@ set -euo pipefail
 # gate log and every temp file it and what it runs make are there, removed at its end whatever the exit (#694, #1515).
 # Its kind is not integrate: those runs' recorded peaks held their gate, which now runs on its own (#1710, below).
 me="$(readlink -f "${BASH_SOURCE[0]}")"
-# Which copy of octo-feather-scratch runs each run here (quality #recipes-installed-scratch, #1896), as the kit
-# justfile's scratch_copy picks it (its comment), this copy's kit the root: on the factory's scratch folder the installed
-# kit's, the first on the caller's PATH (less the scripts and herdr-comms assets dirs this kit's justfile puts first:
-# `just integrate`), never this copy's; no kit installed, this copy's in a scratch and a state folder made for the run
-# (exported: what this run runs works there too); on a folder of a test's own, this copy's. Sets scratch; said on
-# stderr, one line.
-scratch_copy() {
-  local factory="/tmp/of-$(id -u)" why="a folder of its own" made p="$PATH" kit="${me%/scripts/*}"
-  local pre="$kit/scripts:$kit/.agents/skills/herdr-comms/assets:"
-  scratch="${me%/*}/octo-feather-scratch"
-  if [[ -z "${OCTO_FEATHER_SCRATCH:-}" || "$OCTO_FEATHER_SCRATCH" -ef "$factory" ]]; then
-    while [[ "$p" == "$pre"* ]]; do p="${p#"$pre"}"; done
-    if made="$(PATH="$p" command -v octo-feather-scratch)"; then scratch="$made" why="the installed kit's"
-    else
-      why="no kit installed: folders made for this run"
-      made="$(mktemp -d /tmp/ofXXXXXX)"; mkdir -m 700 "$made/f" "$made/s"
-      export OCTO_FEATHER_SCRATCH="$made/f" XDG_STATE_HOME="$made/s"
-    fi
-  fi
-  echo "octo-feather-integrate: scratch by $scratch ($why) in ${OCTO_FEATHER_SCRATCH:-$factory}" >&2
-}
+# Which copy of octo-feather-scratch runs each run here (#1896): on the factory's scratch folder the installed kit's,
+# never this copy's; no kit installed, this one in folders made for the run (octo-feather-scratch --help, Installed,
+# copy). Sets scratch; said on stderr, one line.
+scratch_copy() { scratch="$(python3 "${me%/*}/octo-feather-scratch" copy --as octo-feather-integrate)"; }
 if [[ "${OCTO_FEATHER_SCRATCH_KIND:-}" != integrate-wrap ]]; then
   scratch_copy; exec python3 "$scratch" run integrate-wrap -- "$me" "$@"
 fi
