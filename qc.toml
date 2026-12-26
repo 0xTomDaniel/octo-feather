@@ -1344,10 +1344,11 @@ covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/check-beh
 [demo."quality#acceptance-gate-recipes-first"]
 covers = ["scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-slot", "scripts/slot_queue.py", "tests/gate/heavy_slot.py", "tests/gate/kit/gate_recipes_first.py", "tests/gate/kit/slot.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py", "tests/gate/test_gate.py", "tests/lib/no-packages.py"]
 
-# Proven by its tagged tests (#1907), tests/gate/kit/test_gate_own_state.py::test_own_logs[full] and [nested]:
-# `octo-feather-gate full` (and a nested `just check`) in a scratch copy of the kit whose one test runs
-# `octo-feather-gate full` and `octo-feather-scratch run` and sets no state folder; the caller's check-runs.jsonl,
-# scratch-peaks.jsonl and scratch-memory.log printed before and after: the run's own lines, none of the test's.
+# Proven by its tagged tests (#1907), tests/gate/kit/test_gate_own_state.py::test_own_logs[full], [nested] and
+# [again]: `octo-feather-gate full`, a nested `just check`, and that run measuring its changed test again alone, in a
+# scratch copy of the kit whose one test runs `octo-feather-gate full` and `octo-feather-scratch run` and sets no state
+# folder; the caller's check-runs.jsonl, scratch-peaks.jsonl and scratch-memory.log printed before and after: the
+# run's own lines, none of the test's.
 [demo."quality#acceptance-gate-tests-own-logs"]
 covers = ["justfile", "scripts/octo-feather-gate", "scripts/octo-feather-scratch", "scripts/octo-feather-slot", "scripts/octo-feather-state", "tests/gate/conftest.py", "tests/gate/kit/gate_own_state.py", "tests/gate/kit/gate_recipes_first.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/own_state.py", "tests/gate/test_gate.py", "tests/lib/no-packages.py"]
 

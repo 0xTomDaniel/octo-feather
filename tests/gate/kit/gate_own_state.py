@@ -16,19 +16,24 @@ gained a line naming the careless test's repo; each seeded line is kept as it wa
 nested: `just check` in the copy as a gate item runs a copy's gate (GATE_NESTED, sequential, no
 xdist: the run's items run in its own process; OCTO_FEATHER_SCRATCH_ROOT set, so no run of its
 own), the same, its own line the conftest's trend line (repo the copy), no peaks line.
+again: that nested run, its per-test CPU budget 0.01 s and tests/a.sh changed on a branch (main
+the default branch), so conftest.py measures it again alone after the run (over twice: the run
+fails, naming both CPU times): the careless test ran twice, and neither run's lines reached the
+caller's logs; the run's own trend line is its one new line.
 Each log is printed before and after (the demo).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from gate_recipes_first import UNREAD, gate_env, kit_copy, no_pnpm
-from testkit import ROOT, Scratch, main, unroute
+from testkit import ROOT, Scratch, get, main, maybe, obj, unroute
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -70,6 +75,34 @@ def copy(s: Scratch) -> Path:
     return k
 
 
+class Line(NamedTuple):
+    """A check log or peaks line, the fields read here: where it ran (repo, or a peak's cwd), and a
+    trend line's runner or a peak's kind (None: none)."""
+
+    where: str
+    what: str | None
+
+
+def parsed(raw: str, log: str) -> Line:
+    d = obj(json.loads(raw), f"{log} line")
+    if log == "check-runs.jsonl":
+        return Line(get(d, "repo", str, log), maybe(d, "runner", log))
+    return Line(get(d, "cwd", str, log), get(d, "kind", str, log))
+
+
+def again(s: Scratch, k: Path) -> None:
+    """K's gate-budget.toml a 0.01 s per-test CPU budget, committed on main, then tests/a.sh changed
+    on a branch of its own, so a gate in K measures it again alone (tests/gate/conftest.py)."""
+    budget = k / "gate-budget.toml"
+    cap = re.compile(r"^test_cpu_seconds = .*$", re.MULTILINE)
+    budget.write_text(cap.sub("test_cpu_seconds = 0.01", budget.read_text(), count=1))
+    s.git(k, "commit", "-qam", "budget")
+    s.git(k, "checkout", "-qb", "work")
+    a = k / "tests" / "a.sh"
+    a.write_text(a.read_text() + "# changed on work\n")
+    s.git(k, "commit", "-qam", "changed")
+
+
 def logs(state: Path) -> dict[str, list[str]]:
     d = state / "octo-feather"
     return {n: (d / n).read_text().splitlines() if (d / n).exists() else [] for n in LOGS}
@@ -82,10 +115,13 @@ def show(when: str, got: dict[str, list[str]]) -> None:
 
 
 def own_logs(s: Scratch, how: str) -> None:
-    """HOW: full (`octo-feather-gate full`) or nested (`just check` under GATE_NESTED)."""
+    """HOW: full (`octo-feather-gate full`), nested (`just check` under GATE_NESTED) or again (that
+    nested run, tests/a.sh changed and over its CPU budget, so run again alone)."""
     unroute(s)
     (s.root / "user-mise").mkdir()
     k = copy(s)
+    if how == "again":
+        again(s, k)
     state = s.root / "state"
     (state / "octo-feather").mkdir(parents=True)
     for n, line in SEED.items():
@@ -95,8 +131,10 @@ def own_logs(s: Scratch, how: str) -> None:
     probe = s.root / "probe"
     probe.write_text("")
     env = gate_env(s, probe)
-    if how == "nested":
+    if how != "full":
         env |= {"GATE_NESTED": "1", "OCTO_FEATHER_SCRATCH_ROOT": str(s.root / "tmp")}
+    if how == "again":  # octo-feather-gate changed, which the CPU budget asks, the copy's own
+        env["PATH"] = f"{k / 'scripts'}{os.pathsep}{env['PATH']}"
     gate = [str(k / "scripts" / "octo-feather-gate"), "full"]
     cmd = gate if how == "full" else ["just", "check"]
     pipe, out = subprocess.PIPE, subprocess.STDOUT
@@ -105,22 +143,28 @@ def own_logs(s: Scratch, how: str) -> None:
     show("after", after)
     ran = probe.read_text().splitlines()
     said = f"{' '.join(cmd)} ({how}): exit {p.returncode}\nprobe: {ran}\n{p.stdout}"
-    assert p.returncode == 0, said
-    assert "careless gate full ok" in ran, f"the careless test's gate did not pass: {said}"
-    assert "careless scratch run ok" in ran, f"the careless test's scratch run failed: {said}"
-    repo = next(ln.split(" ", 2)[2] for ln in ran if ln.startswith("careless repo "))
+    runs = 2 if how == "again" else 1  # the careless test's runs: again, once more alone
+    repos = [ln.split(" ", 2)[2] for ln in ran if ln.startswith("careless repo ")]
+    assert len(repos) == runs, f"want the careless test run {runs} times: {said}"
+    assert ran.count("careless gate full ok") == runs, f"the careless test's gate failed: {said}"
+    assert ran.count("careless scratch run ok") == runs, f"its scratch run failed: {said}"
+    if how == "again":  # over twice: the run fails, naming both CPU times
+        assert p.returncode != 0, said
+        twice = re.compile(r"^OVER CPU BUDGET: .*a\.sh\].*, alone again ", re.MULTILINE)
+        assert twice.search(p.stdout), said
+    else:
+        assert p.returncode == 0, said
     for n in LOGS:
         assert after[n][: len(before[n])] == before[n], f"{n}: a line before the run changed"
-        leaked = [ln for ln in after[n] if repo in ln]
+        leaked = [ln for ln in after[n] if any(r in ln for r in repos)]
         assert not leaked, f"{n} gained the careless test's lines: {leaked}\n{said}"
     new = {n: after[n][len(before[n]) :] for n in LOGS}
-    trend = [json.loads(ln) for ln in new["check-runs.jsonl"]]
-    assert [t["repo"] for t in trend] == [str(k)], f"want the run's own trend line only: {trend}"
-    if how == "full":
-        assert trend[0].get("runner") == "octo-feather-gate full", f"want the runner's: {trend}"
-    peaks = [json.loads(ln) for ln in new["scratch-peaks.jsonl"]]
-    assert all(x["cwd"] == str(k) for x in peaks), f"want the run's own peak lines only: {peaks}"
-    kinds = sorted(str(x["kind"]) for x in peaks)
+    trend = [parsed(ln, "check-runs.jsonl") for ln in new["check-runs.jsonl"]]
+    runner = "octo-feather-gate full" if how == "full" else None
+    assert trend == [Line(str(k), runner)], f"want the run's own trend line only: {trend}"
+    peaks = [parsed(ln, "scratch-peaks.jsonl") for ln in new["scratch-peaks.jsonl"]]
+    assert all(x.where == str(k) for x in peaks), f"want the run's own peak lines only: {peaks}"
+    kinds = sorted(str(x.what) for x in peaks)
     assert ("gate" in kinds) == (how == "full"), f"peak lines of kinds {kinds} for {how}"
     memory = new["scratch-memory.log"]
     assert all(str(k) in ln for ln in memory), f"want the run's own memory lines only: {memory}"

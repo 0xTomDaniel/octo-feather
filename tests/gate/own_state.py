@@ -21,9 +21,15 @@ without xdist, whose reports heavy_slot.py asks the slot from, asks it where it 
 an item runs (a nested run) is itself an item's command: its own lines go to the outer run's
 STATE, and its items' to a STATE of its own.
 
+A changed item over its CPU budget, measured again alone in a pytest of its own after the run
+(conftest.py, _CpuShown.again: the same root and environment, no -p argument), loads this plugin
+too: at the session's finish, before conftest.py's plugin measures again, the controller adds this
+module to PYTEST_PLUGINS (pytest's own variable for plugins to load), which that pytest inherits,
+and takes it out at the run's end; no item ever runs with it. So that run's item runs in a STATE of
+its own, and that run writes no line of its own (GATE_CPU_AGAIN: conftest.py).
+
 What it misses: a test that unsets XDG_STATE_HOME and keeps the caller's HOME (none does today:
-each that unsets it sets a HOME of its own); a changed item over its CPU budget measured again alone
-(conftest.py, _CpuShown.again), a pytest of its own that loads no -p plugin. Kit-only, not in
+each that unsets it sets a HOME of its own). Kit-only, not in
 conftest.py: the kit's items are the ones that run the factory's commands, and conftest.py is the
 templates' byte copy (scripts/check-templates, COPIES).
 """
@@ -34,7 +40,8 @@ import functools
 import os
 import shutil
 import tempfile
-from typing import TYPE_CHECKING, Protocol
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol, cast
 
 import pytest
 
@@ -43,55 +50,83 @@ if TYPE_CHECKING:
 
 HOME = "XDG_STATE_HOME"
 GIVEN = "octo_feather_gate_state"  # STATE, in each xdist worker's workerinput
-_state: list[str] = []  # this process's STATE, once known
-_caller: list[str | None] = []  # the caller's XDG_STATE_HOME (None: unset), read at configure
+PLUGINS = "PYTEST_PLUGINS"  # pytest's own: the again run loads this module from it
+
+
+@dataclass
+class _Run:
+    """This process's view: the caller's XDG_STATE_HOME (None: unset), read at configure; STATE once
+    known (None: no item runs here); whether the controller set PYTEST_PLUGINS, and its value
+    before (None: unset)."""
+
+    caller: str | None = None
+    state: str | None = None
+    plugins_set: bool = False
+    plugins_before: str | None = None
+
+
+_run = _Run()
 
 
 class _Node(Protocol):  # what pytest_configure_node reads of xdist's WorkerController
     workerinput: dict[str, object]
 
 
-def _put(value: str | None) -> None:
+def _put(name: str, value: str | None) -> None:
     if value is None:
-        os.environ.pop(HOME, None)
+        os.environ.pop(name, None)
     else:
-        os.environ[HOME] = value
+        os.environ[name] = value
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    _caller.append(os.environ.get(HOME))
-    given = getattr(config, "workerinput", {}).get(GIVEN)
-    if isinstance(given, str):
-        _state.append(given)
-    elif not hasattr(config, "workerinput") and not config.getoption("collectonly"):
-        d = tempfile.mkdtemp(prefix="gate-state-")
-        _state.append(d)
-        config.add_cleanup(functools.partial(shutil.rmtree, d, ignore_errors=True))
+    _run.caller = os.environ.get(HOME)
+    worker = cast("dict[str, object] | None", getattr(config, "workerinput", None))
+    if worker is not None:
+        given = worker.get(GIVEN)
+        _run.state = given if isinstance(given, str) else None
+    elif not config.getoption("collectonly"):
+        _run.state = tempfile.mkdtemp(prefix="gate-state-")
+        config.add_cleanup(functools.partial(shutil.rmtree, _run.state, ignore_errors=True))
 
 
 @pytest.hookimpl(optionalhook=True)
 def pytest_configure_node(node: _Node) -> None:
-    if _state:
-        node.workerinput[GIVEN] = _state[0]
+    if _run.state is not None:
+        node.workerinput[GIVEN] = _run.state
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_protocol(item: pytest.Item) -> Generator[None, object, object]:  # noqa: ARG001
-    if not _state:
+    if _run.state is None:
         return (yield)
     was = os.environ.get(HOME)
-    _put(_state[0])
+    _put(HOME, _run.state)
     try:
         return (yield)
     finally:
-        _put(was)
+        _put(HOME, was)
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_logreport(report: pytest.TestReport) -> Generator[None, None, None]:  # noqa: ARG001
     was = os.environ.get(HOME)
-    _put(_caller[0] if _caller else was)
+    _put(HOME, _run.caller)
     try:
         return (yield)
     finally:
-        _put(was)
+        _put(HOME, was)
+
+
+@pytest.hookimpl(tryfirst=True)  # before conftest.py's CPU budget measures an item again
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    if hasattr(session.config, "workerinput") or _run.state is None:
+        return
+    _run.plugins_set, _run.plugins_before = True, os.environ.get(PLUGINS)
+    _put(PLUGINS, ",".join([*filter(None, (_run.plugins_before or "").split(",")), __name__]))
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:  # noqa: ARG001
+    if _run.plugins_set:
+        _put(PLUGINS, _run.plugins_before)
+        _run.plugins_set = False

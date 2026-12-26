@@ -10,6 +10,6 @@ Case = Callable[..., None]
 
 
 @pytest.mark.criterion("quality#acceptance-gate-tests-own-logs")
-@pytest.mark.parametrize("how", ["full", "nested"])
+@pytest.mark.parametrize("how", ["full", "nested", "again"])
 def test_own_logs(case: Case, how: str) -> None:
     case(own_logs, how)
