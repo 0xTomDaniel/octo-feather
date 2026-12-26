@@ -820,16 +820,17 @@ it is not there). Refused, step spec, exit 1 before the worktree is made: a path
 of, or whose newest removing commit removes another candidate. A rerun with other --spec values is refused as one with
 another brief (its kept `specs`).
 
-The box's settings (spec issue-lifecycle #lanes-start), usage_reserve, lane_limit and usage_brake_off_until, are read
+The box's settings (spec issue-lifecycle #lanes-start), usage_reserve, usage_head_start, lane_limit and
+usage_brake_off_until, are read
 by the brake from the box file ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml (one per box, outside the kit's
 tracked source, so the owner's edit takes effect on the next start with no commit), else the kit install's
-gate-budget.toml (the kit's defaults), else the spec's (usage_reserve 0.1, lane_limit 10, usage_brake_off_until
-unset); no environment variable or flag sets them. The kit's template, <install>/box.template.toml, lists each with
+gate-budget.toml (the kit's defaults), else the spec's (usage_reserve 0.1, lane_limit 10, usage_head_start 0.1,
+usage_brake_off_until unset); no environment variable or flag sets them. The kit's template, <install>/box.template.toml, lists each with
 its default and meaning, commented out, so a copy changes nothing; its header says how to put it in place. Each line
 below names each value's source: `box file <path>`, `kit default <install>/gate-budget.toml`, or `kit default
 (#lanes-start; <why>)` when gate-budget.toml has none, is no TOML or holds no such value. A box file (validated by the
-kit's locked jsonschema against schemas/box-settings.schema.json) that cannot be read or is no TOML, or holds a setting not among those three or one of the wrong kind or range (usage_reserve a share
-from 0 to below 1, lane_limit a whole number 0 or more, usage_brake_off_until an ISO 8601 string or a TOML date-time
+kit's locked jsonschema against schemas/box-settings.schema.json) that cannot be read or is no TOML, or holds a setting not among those four or one of the wrong kind or range (usage_reserve and
+usage_head_start a share from 0 to below 1, lane_limit a whole number 0 or more, usage_brake_off_until an ISO 8601 string or a TOML date-time
 in UTC's range), refuses the start before the room, exit 1, nothing made, in one line: `refused (settings): <box
 file>: <setting> '<value>' is no <what>; nothing made: set it as <example>, or remove it for the kit default, then
 rerun (the settings, their defaults and meanings: <install>/box.template.toml)`; a setting it does not know,
@@ -862,35 +863,46 @@ max_tokens 1, on the newest listed model whose id holds haiku (else the newest l
 answer's anthropic-ratelimit-unified-7d*-utilization and -reset headers, one weekly window each (7d; 7d_opus or
 7d_sonnet when sent), and its Date header is now. Each reading is appended to
 ${XDG_STATE_HOME:-~/.local/state}/octo-feather/usage-readings.jsonl, one line holding that time and each window's
-utilization and reset. Each window is projected to its reset: the burn the higher of the week's average (the share
-over the time since the week began, the reset less 7 days, taken over no less than its first 6 hours) and the last
-hours' (from the oldest stored reading of the same window and reset at least 1 and at most 6 hours old; none, not
-counted), the course the share plus the burn to the reset. The tightest window's course is set against the line, 1 less
-usage_reserve (the box's settings, above; 0.1 when unset). Under it, printed before `key=...`: `usage:
-<window> <share> used at <Date> (<route host>), burn <rate>/h (week average <rate>/h, last 6h <rate>/h or none), reset
-<time>, course <share> at reset, under <line> (reserve <share>, usage_reserve from <source>)`. Over it, in any window, the start is refused, exit 1 before the
-ticket is read or filed, nothing made, no supervisor (the reading still stored), in one line: `refused (usage): <the
-same figures>, over <line> (reserve <share>, usage_reserve from <source>); no lane started, nothing
-made: wait for the reset at <time>, or change usage_reserve in <box file>`, the time the latest reset
-of the windows over the line. When the usage cannot be read (no providers.anthropic route or key, a key that is no
+utilization and reset. Each window is set against its pace line (spec issue-lifecycle #lanes-start-pace,
+#lanes-start-pace-formula): head start + (1 - usage_reserve - head start) x the share of the week elapsed, from
+the reset less 7 days to the Date, within 0 to 1; the head start usage_head_start (the share allowed at the weekly
+reset) and usage_reserve (the box's settings, above; each 0.1 when unset), the two together under 1 or the start is
+refused as settings out of range (`refused (settings): usage_head_start <value> from <source> and usage_reserve
+<value> from <source> leave no pace line, the two together under 1; nothing made: set usage_head_start under <share>
+or usage_reserve under <share> in <box file>, then rerun (...)`). The window with the least room under its line decides; the rate of use takes no part. Under it,
+printed before `key=...`: `usage: <window> [<bar>] (= used, | time, ^ pace line) <share> used, <share> of the week
+elapsed, pace line <share> (head start <share>, reserve <share>, usage_head_start from <source>, usage_reserve from
+<source>), <points> points of
+room under it, reset <time>, read at <Date> (<route host>)`, each share in percent to one place. The bar is the
+week, reset to reset, in 50 cells of 2%: filled (=) to the share used, a mark at the time through the week (|) and
+one at the line (^); two marks in one cell are set side by side, in their order. At or over the line, in any
+window, the start is refused, exit 1 before the ticket is read or filed, nothing made, no supervisor (the reading
+still stored), in one line: `refused (usage): <the same bar and figures, `<points> points over it` (or `the use at
+it`) for the room>; the pace line reaches the use at <time>; no lane started, nothing made: wait until then, or
+change usage_reserve in <box file>`, the latest time a line of the windows over it reaches its use; a use over
+1 less usage_reserve, which no line reaches before the reset: `...; the use is over <share> (1 less the reserve),
+which no pace line reaches before the reset; no lane started, nothing made: wait for the reset at <time>, or
+change usage_reserve in <box file>`, `wait until <time>` instead when another window's line reaches its use later. When the usage cannot be read (no providers.anthropic route or key, a key that is no
 printable ASCII, a baseUrl no request can be built on, a refused connection or a timeout, a non-2xx answer, an answer
 cut short, no model listed, no Date, a utilization that is no finite share from 0 to 2 or a reset not a whole epoch
 second after the Date and within a week and an hour of it (the header named), no unified weekly limit headers: an
 API-key route, or a route to another provider; any other failure of the read or the brake alike, named by its type
 alone) nothing is stored, and each window of this week stored (its reset still ahead of now) is
-carried forward from its last reading: the course that reading's share plus the burn measured then (from the readings
-stored before it) to the reset. A carried course over the line refuses the start the same way: `refused (usage,
-carried): usage not read now (<why>); last reading <window> <share> at <time>, carried at its burn then: burn ...,
-course <share> at reset, over <line> ...`; under it, it prints `usage: not read (<why>); last reading ..., under <line>
-...: the brake did not stop this start`; with no reading this week, `usage: not read (<why>); no reading this week: the
-brake did not stop this start`. Now, with no answer had, is the box's clock, or OCTO_FEATHER_NOW (an ISO time, UTC
+carried forward from its last reading to now at the burn measured then (from the readings stored before it): the
+higher of the week's average (the share over the time since the week began, the reset less 7 days, taken over
+no less than its first 6 hours) and the last hours' (from the oldest stored reading of the same window and reset
+at least 1 and at most 6 hours old; none, not counted). That carried use is set against the line now, as above. Over it, refused the same
+way: `refused (usage, carried): usage not read now (<why>); last reading <window> <share> at <time>, carried to
+now at its burn <rate>/h (week average <rate>/h, last 6h <rate>/h or none): <window> [<bar>] ... <carried share>
+used, ... reset <time>; the pace line reaches the use at <time>; ...`; under it, it prints `usage: not read
+(<why>); last reading ...: <window> [<bar>] ...: the brake did not stop this start`; with no reading this week,
+`usage: not read (<why>); no reading this week: the brake did not stop this start`. Now, with no answer had, is the box's clock, or OCTO_FEATHER_NOW (an ISO time, UTC
 unless it says so) when set, and said: the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>`. With an
 answer had, its Date is now: the override is ignored, the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>
 ignored, the answer's Date is now` and the stored line also records that, as its clock.
 The owner's dated switch-off (owner ruling 2026-12-04, #1450): usage_brake_off_until (the box's settings, above), a
 time (an ISO 8601 string or a TOML date-time, UTC unless it says so). Before it (now as above), a
-course over the line refuses nothing: the usage line says `over <line> (reserve <share>, usage_reserve from
-<source>)` and the start goes on, the reading still taken and stored; every start's usage line, over the line or
+use at or over the line refuses nothing: the usage line says `<points> points over it` and the start goes on, the reading still taken and stored; every start's usage line, over the line or
 under it, ends `; usage brake off until <time> (usage_brake_off_until from <source>)`. From that time on the brake
 applies again with no edit, the line (or the refusal) ending `; usage brake off until <time> passed
 (usage_brake_off_until from <source>): the brake applies`; a kit default that is no ISO 8601 time (a box file's
@@ -898,7 +910,7 @@ refuses the start, above) leaves it applying, ending `; usage_brake_off_until '<
 applies`, and one that is no time in UTC's range (an offset past year 1 or 9999), `... is no time in UTC's range: the
 brake applies`; a gate-budget.toml that is no TOML, `; <install>/gate-budget.toml unreadable (<error>): usage_brake_off_until
 not read, the brake applies`. No environment variable or flag switches it; the room refusal stays. Whatever the brake
-cannot read, the start is refused only on the room or a course over the line, and otherwise the start goes on.
+cannot read, the start is refused only on the room or a use at or over the line, and otherwise the start goes on.
 
 """,  # noqa: E501
 }

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from lane_report import brake_env
 from testkit import kit, main
 from testkit.realcase import REALCASE, recordings
 
@@ -73,6 +74,7 @@ def digest_prior_count(s: Scratch) -> None:
 
 def report_prior_count(s: Scratch) -> None:
     """comms#acceptance-report-prior-count (the module docstring)."""
+    s.env |= brake_env(s)
     state = s.root / "xdg" / "octo-feather"
     (state / "lanes").mkdir(parents=True)
     (state / "lanes" / "lane-p.toml").write_text(
@@ -87,7 +89,7 @@ def report_prior_count(s: Scratch) -> None:
     s.gh.store("tape.json", recordings(PRIOR))
     out = s.run([kit("octo-feather-lane"), "report"]).out
     assert block(out, REPORT_HEAD) == [REPORT_HEAD, *COUNTS, TOTAL], out
-    assert out.split("\n")[-1] == "unread: none", out
+    assert out.split("\n")[-1] == "unread: usage", out  # no route: brake_env
     assert not owed(out), out
 
     s.gh.store(
@@ -98,7 +100,7 @@ def report_prior_count(s: Scratch) -> None:
     line = f"prior {REALCASE}: unread: GitHub: gh {LISTING}failed (fake gh: no recording"
     assert any(x.startswith(line) for x in out.split("\n")), out
     assert f"lane lane-p: issue gh1 {REALCASE}" in out, out
-    assert out.split("\n")[-1] == f"unread: GitHub ({REALCASE} prior)", out
+    assert out.split("\n")[-1] == f"unread: usage, GitHub ({REALCASE} prior)", out
 
 
 if __name__ == "__main__":

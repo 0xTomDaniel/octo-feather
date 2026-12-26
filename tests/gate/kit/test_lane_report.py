@@ -17,6 +17,7 @@ from lane_report import (
     scratch_in_memory,
     scratch_on_disk,
     skill_reach,
+    usage,
 )
 
 Case = Callable[..., None]
@@ -82,6 +83,15 @@ def test_lane_report_scratch_in_memory(case: Case) -> None:
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo, unshare")
 def test_lane_report_scratch_on_disk(case: Case) -> None:
     case(scratch_on_disk)
+
+
+@pytest.mark.criterion(
+    "comms#acceptance-report-usage",
+    "comms#acceptance-report-usage-unread",
+    source="tests/gate/kit/lane_report.py",
+)
+def test_lane_report_usage(case: Case) -> None:
+    case(usage)
 
 
 @pytest.mark.criterion("roles#acceptance-overlay-report", source="tests/gate/kit/lane_report.py")
