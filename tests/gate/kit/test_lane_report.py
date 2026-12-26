@@ -15,6 +15,7 @@ from lane_report import (
     owner_queue,
     review_notes,
     skill_reach,
+    usage,
 )
 
 Case = Callable[..., None]
@@ -69,6 +70,15 @@ def test_lane_report_memory(case: Case) -> None:
 @pytest.mark.criterion("comms#acceptance-report-memory", source="tests/gate/kit/lane_report.py")
 def test_lane_report_memory_unread(case: Case) -> None:
     case(memory_unread)
+
+
+@pytest.mark.criterion(
+    "comms#acceptance-report-usage",
+    "comms#acceptance-report-usage-unread",
+    source="tests/gate/kit/lane_report.py",
+)
+def test_lane_report_usage(case: Case) -> None:
+    case(usage)
 
 
 @pytest.mark.criterion("roles#acceptance-overlay-report", source="tests/gate/kit/lane_report.py")
