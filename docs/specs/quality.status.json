@@ -134,8 +134,8 @@
     "acceptance-gate-tests-own-logs": {
       "status": "built",
       "pr": 1910,
-      "record": "20261226T161601Z-85b02cfc",
-      "commit": "83ff2ebec3b086294e690d04fbff4f4c1ac58fc0",
+      "record": "20261226T174553Z-aeb13693",
+      "commit": "f71b51cfca72320b5954a9b0ca4997d0f3b46325",
       "tests": [
         "tests/gate/kit/test_gate_own_state.py"
       ]
