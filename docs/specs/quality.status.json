@@ -123,6 +123,18 @@
         "tests/gate/kit/test_slot.py"
       ]
     },
+    "acceptance-gate-installed-slots": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-draft-slot-refused": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-gate-tests-own-logs": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-gate-slot-any-runner": {
       "status": "built",
       "pr": 1556,
