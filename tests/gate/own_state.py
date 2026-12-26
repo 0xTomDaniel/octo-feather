@@ -25,8 +25,12 @@ A changed item over its CPU budget, measured again alone in a pytest of its own 
 (conftest.py, _CpuShown.again: the same root and environment, no -p argument), loads this plugin
 too: at the session's finish, before conftest.py's plugin measures again, the controller adds this
 module to PYTEST_PLUGINS (pytest's own variable for plugins to load), which that pytest inherits,
-and takes it out at the run's end; no item ever runs with it. So that run's item runs in a STATE of
-its own, and that run writes no line of its own (GATE_CPU_AGAIN: conftest.py).
+and PLUGINS_WAS, JSON of its value before (null: unset); both go back at the run's end. A pytest
+started so (PLUGINS_WAS set) puts PYTEST_PLUGINS back to that value and drops PLUGINS_WAS as it
+configures, before any item: its item gets the environment it had in the first run, its STATE
+aside (a pytest the item starts in a repo without this module loads no plugin it cannot import).
+So that run's item runs in a STATE of its own, and that run writes no line of its own
+(GATE_CPU_AGAIN: conftest.py).
 
 What it misses: a test that unsets XDG_STATE_HOME and keeps the caller's HOME (none does today:
 each that unsets it sets a HOME of its own). Kit-only, not in
@@ -37,6 +41,7 @@ templates' byte copy (scripts/check-templates, COPIES).
 from __future__ import annotations
 
 import functools
+import json
 import os
 import shutil
 import tempfile
@@ -51,6 +56,7 @@ if TYPE_CHECKING:
 HOME = "XDG_STATE_HOME"
 GIVEN = "octo_feather_gate_state"  # STATE, in each xdist worker's workerinput
 PLUGINS = "PYTEST_PLUGINS"  # pytest's own: the again run loads this module from it
+PLUGINS_WAS = "OCTO_FEATHER_GATE_PLUGINS_WAS"  # PYTEST_PLUGINS before this module was added (JSON)
 
 
 @dataclass
@@ -80,6 +86,9 @@ def _put(name: str, value: str | None) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    if (was := os.environ.pop(PLUGINS_WAS, None)) is not None:  # loaded by PYTEST_PLUGINS: put back
+        before = cast("object", json.loads(was))
+        _put(PLUGINS, before if isinstance(before, str) else None)
     _run.caller = os.environ.get(HOME)
     worker = cast("dict[str, object] | None", getattr(config, "workerinput", None))
     if worker is not None:
@@ -124,9 +133,11 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         return
     _run.plugins_set, _run.plugins_before = True, os.environ.get(PLUGINS)
     _put(PLUGINS, ",".join([*filter(None, (_run.plugins_before or "").split(",")), __name__]))
+    _put(PLUGINS_WAS, json.dumps(_run.plugins_before))
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:  # noqa: ARG001
     if _run.plugins_set:
         _put(PLUGINS, _run.plugins_before)
+        _put(PLUGINS_WAS, None)
         _run.plugins_set = False
