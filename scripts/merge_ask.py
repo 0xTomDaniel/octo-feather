@@ -7,7 +7,8 @@ The design: issue #1146 (its design comment); the rules: issue-lifecycle spec #g
 (octo-feather-lane --help, merge-ask, its Checks line). Imported by scripts/octo-feather-lane
 (`merge-ask` builds one snapshot, checks it and prints check's groups around its own `Checks:
 missing` item; `verdict` and `fields` share the review comment's and the report's parsers
-below, and `verdict` its review rounds: Round, posted_rounds, check_set); how a command finds
+below, and `verdict` its review rounds: Round, posted_rounds, recorded_checks, check_set); how
+a command finds
 this module: the docstring of scripts/correction_lanes.py. Standard
 library only (AGENTS.md Rules, kit scripts). The head proof (#lanes-one-head), the carried
 checks, the full pass and the gate time (#lanes-checkpoints) are judged here too (#1150).
@@ -83,6 +84,7 @@ __all__ = [  # check's interface, then the helpers octo-feather-lane's other com
     "ParentLine",
     "Pin",
     "Policy",
+    "Record",
     "Reported",
     "Round",
     "Sibling",
@@ -90,6 +92,7 @@ __all__ = [  # check's interface, then the helpers octo-feather-lane's other com
     "Tier",
     "Trend",
     "Unread",
+    "Withdrawal",
     "Workflows",
     "bad_checks",
     "budget_lines",
@@ -105,10 +108,14 @@ __all__ = [  # check's interface, then the helpers octo-feather-lane's other com
     "posted_rounds",
     "pr_base",
     "ran_off_default",
+    "record",
+    "recorded_checks",
     "resolution_files",
     "snapshot",
     "stamp",
     "unwrapped",
+    "where_key",
+    "withdrawn_lines",
 ]
 
 import contextlib
@@ -1795,6 +1802,7 @@ def prior_affected(
     if set(verdicts(hdr)) != {"clear"}:
         return [], []  # no clear verdict comment: review() names it
     ids, why = prior_lines(hdr)
+    ids = ids if why else record(posted_rounds(hdr)[0]).prior  # the record's
     if why:
         return [f"Review verdict: {w}; fix the review report, then post it again" for w in why], []
     if isinstance(s.prior_rows, Unread) and (ids is None or ids):
@@ -2056,6 +2064,8 @@ def review(  # noqa: C901  one branch per verdict gap, in the order printed
             )
         else:
             review_checks, why = check_lines(hdr)
+            rounds, bad = posted_rounds(cb)
+            review_checks = check_set(rounds) if not why else review_checks  # the record's
             proxy = [c for c in review_checks if c.endswith("| class: proxy")]
             if why:
                 miss.append(
@@ -2069,7 +2079,6 @@ def review(  # noqa: C901  one branch per verdict gap, in the order printed
                     "(docs/adr/0008); delete or replace it, review again, and post the verdict "
                     "with `octo-feather-lane verdict`"
                 )
-            rounds, bad = posted_rounds(cb)
             shown = [ln for n, r in enumerate(rounds, 1) for ln in r.shown(n)]
             miss += [f"Review verdict: {w}" for w in bad]
             miss += [f"Review verdict: {w}" for w in chain_gaps(s, rounds)]
@@ -3336,13 +3345,52 @@ def decision_lines(text: str) -> tuple[list[str], list[str], list[str]]:
     return list(dict.fromkeys(owner)), list(dict.fromkeys(cleared)), why
 
 
+WITHDRAWN_LINE = re.compile(r"^Withdrawn:[ \t]*(.*?)\s*$")
+WITHDRAWN = re.compile(r"(\S.*?)\s*\|\s*reason:\s*(\S.*?)")
+WITHDRAWN_FORM = "`Withdrawn: <subject> | reason: <why>`"
+CHECK_SUBJECT = re.compile(r"`?([^`\s|]+?)`?:\s+(\S[^|]*?)")  # a check's `<path>: <rule>`
+
+
+def withdrawn_lines(text: str) -> tuple[list[tuple[tuple[str, ...], str, str]], list[str]]:
+    """(TEXT's `Withdrawn:` lines, each (its subject's key, the subject as written, the reason),
+    why a line is unusable), in the verdict reader's scope (form: .agents/skills/code-review/
+    SKILL.md, Verdict step, Report fields; what it withdraws: issue-lifecycle
+    #lanes-review-record)."""
+    out: list[tuple[tuple[str, ...], str, str]] = []
+    why: list[str] = []
+    for ln in outside(text):
+        if not (m := WITHDRAWN_LINE.match(ln)):
+            continue
+        w = WITHDRAWN.fullmatch(m.group(1))
+        key = _withdrawn_subject(w.group(1)) if w else None
+        if w and key:
+            out.append((key, w.group(1), w.group(2)))
+        else:
+            why.append(
+                f"`{ln.strip()}` is not {WITHDRAWN_FORM}, the subject a check's `<path>: "
+                "<rule>`, a prior criterion's `<spec>#<anchor>` or an `Owner decision:` line"
+            )
+    return out, why
+
+
+def _withdrawn_subject(text: str) -> tuple[str, ...] | None:
+    """The key of a `Withdrawn:` line's subject TEXT, as entry_subject keys an entry."""
+    t = text.strip()
+    if PRIOR_ID.fullmatch(t):
+        return entry_subject(f"Prior affected: {t}")
+    if OWNER_DECISION.match(t):
+        return entry_subject(t)
+    s = CHECK_SUBJECT.fullmatch(t)
+    return ("check", *_rule_key(s.group(1), s.group(2))) if s else None
+
+
 # The review rounds of the verdict comment (#1220, spec #lanes-one-head): octo-feather-lane
 # verdict writes them under ROUNDS, one ROUND_LINE each, its check lines under it; merge-ask reads
 # them. A comment with no ROUNDS section (posted before rounds) is one legacy round: the whole
 # lane, ending at its Head (#1218 design, term 1).
 ROUNDS = "### Rounds"
 ROUND_LINE = re.compile(
-    r"^- Round \d+: (\S+)\.\.([0-9a-f]{7,40}), (full|delta|legacy)(?: \([^()]*\))?, "
+    r"^- Round \d+: (\S+)\.\.([0-9a-f]{7,40}), (full|delta|legacy)(?: \(([^()]*)\))?, "
     r"verdict (clear|blocking)$"
 )
 ROUND_CHECK = re.compile(r"^  - (Checks?: .*)$")
@@ -3351,6 +3399,8 @@ ROUND_CHECK = re.compile(r"^  - (Checks?: .*)$")
 # parts them, as no class holds `|` (a Finding line's field separator).
 ROUND_ROBUST = re.compile(r"^  - Robustness blocks: (.+)$")
 Kind = Literal["full", "delta", "legacy"]
+# A round's label: its report kept under an earlier form of the report (#lanes-review-record).
+EARLIER = "earlier form"
 
 
 @dataclass(frozen=True)
@@ -3358,7 +3408,8 @@ class Round:
     """One posted review round: START..END the range its reviewer diffed (START '' for a legacy
     round, the whole lane), KIND full (START on the base), delta (START the previous round's END)
     or legacy, its VERDICT, its CHECKS (normalized check lines, `Checks: none` alone) and the
-    ROBUST classes its blocking report's robustness blocks name."""
+    ROBUST classes its blocking report's robustness blocks name; EARLIER when its report was kept
+    under an earlier form of the report (issue-lifecycle #lanes-review-record)."""
 
     start: str
     end: str
@@ -3366,13 +3417,25 @@ class Round:
     verdict: str
     checks: tuple[str, ...]
     robust: tuple[str, ...] = ()
+    earlier: bool = False
+    prior: tuple[str, ...] | None = None  # the criteria its `Prior affected:` names; None: no line
+    decisions: tuple[str, ...] = ()  # its owner decision lines
+    withdrawn: tuple["Withdrawal", ...] = ()
+
+    def entries(self) -> list[str]:
+        """What it names for the review record (issue-lifecycle #lanes-review-record), as lines."""
+        checks = [c for c in self.checks if c.startswith("Check: ")]
+        return [*checks, *(f"Prior affected: {p}" for p in self.prior or ()), *self.decisions]
 
     def line(self, n: int) -> list[str]:
         """Its lines in the comment, as round N."""
         kind = "legacy (posted before rounds)" if self.kind == "legacy" else self.kind
+        kind += f" ({EARLIER})" if self.earlier else ""
         head = f"- Round {n}: {self.start or 'lane'}..{self.end}, {kind}, verdict {self.verdict}"
         robust = [f"  - Robustness blocks: {' | '.join(self.robust)}"] if self.robust else []
-        return [head, *(f"  - {c}" for c in self.checks), *robust]
+        prior = [] if self.prior is None else [f"Prior affected: {' '.join(self.prior) or 'none'}"]
+        named = [*prior, *self.decisions, *(w.line for w in self.withdrawn)]
+        return [head, *(f"  - {c}" for c in [*self.checks, *named]), *robust]
 
     def shown(self, n: int) -> list[str]:
         """Its lines as merge-ask prints them, as round N."""
@@ -3381,7 +3444,26 @@ class Round:
             if self.kind == "legacy"
             else f"{self.start[:12]}..{self.end[:12]} {self.kind}"
         )
-        return [f"- Round {n}: {span}, verdict {self.verdict}", *(f"  - {c}" for c in self.checks)]
+        gone = [w.line for w in self.withdrawn]
+        return [
+            f"- Round {n}: {span}, verdict {self.verdict}",
+            *(f"  - {c}" for c in [*self.checks, *gone]),
+        ]
+
+
+@dataclass(frozen=True)
+class Withdrawal:
+    """An entry a round withdrew (issue-lifecycle #lanes-review-record): ENTRY its line as the
+    record held it, NAMED the round that named it, REASON the report's."""
+
+    entry: str
+    named: int
+    reason: str
+
+    @property
+    def line(self) -> str:
+        """Its line under the withdrawing round."""
+        return f"Withdrawn: {self.entry} | named by round {self.named} | reason: {self.reason}"
 
 
 def posted_rounds(body: str) -> tuple[list[Round], list[str]]:
@@ -3393,40 +3475,159 @@ def posted_rounds(body: str) -> tuple[list[Round], list[str]]:
         if not h:
             return [], []
         cls = tuple(check_lines(hdr)[0])
-        return [Round("", h.group(1).lower(), "legacy", vs[-1] if vs else "", cls)], []
+        return _header_named(
+            [Round("", h.group(1).lower(), "legacy", vs[-1] if vs else "", cls)], hdr
+        ), []
     rounds: list[Round] = []
     bad: list[str] = []
     for ln in hdr.split(f"\n{ROUNDS}\n", 1)[1].split("\n"):
         if m := ROUND_LINE.match(ln):
             start = "" if m.group(3) == "legacy" else m.group(1).lower()
             kind = cast("Kind", m.group(3))
-            rounds.append(Round(start, m.group(2).lower(), kind, m.group(4), ()))
+            earlier = m.group(4) == EARLIER
+            rounds.append(Round(start, m.group(2).lower(), kind, m.group(5), (), (), earlier))
         elif (c := ROUND_CHECK.match(ln)) and rounds:
             r = rounds[-1]
             rounds[-1] = dataclasses.replace(r, checks=(*r.checks, c.group(1)))
         elif (c := ROUND_ROBUST.match(ln)) and rounds:
             robust = tuple(x.strip() for x in c.group(1).split(" | "))
             rounds[-1] = dataclasses.replace(rounds[-1], robust=robust)
+        elif (c := ROUND_NAMED.match(ln)) and rounds:
+            rounds[-1] = _named(rounds[-1], c.group(1))
         elif ln.strip():
             bad.append(
                 f"unreadable round line `{ln.strip()[:80]}` in the comment's {ROUNDS}; post the "
                 "next round with `octo-feather-lane verdict`, which rewrites them"
             )
-    return rounds, bad
+    return _header_named(rounds, hdr.split(f"\n{ROUNDS}\n", 1)[0]), bad
+
+
+ROUND_NAMED = re.compile(
+    r"^  - ((?:Prior affected|Owner decision[^:\n]*|Withdrawn): .*)$", re.IGNORECASE
+)
+ROUND_WITHDRAWN = re.compile(r"Withdrawn: (.+?) \| named by round (\d+) \| reason: (.+)")
+
+
+def _named(r: Round, line: str) -> Round:
+    """Round R with LINE, one of its prior, owner decision or withdrawn lines, added."""
+    if w := ROUND_WITHDRAWN.fullmatch(line):
+        gone = Withdrawal(w.group(1), int(w.group(2)), w.group(3))
+        return dataclasses.replace(r, withdrawn=(*r.withdrawn, gone))
+    if line.startswith("Prior affected:"):
+        return dataclasses.replace(r, prior=(*(r.prior or ()), *(prior_lines(line)[0] or [])))
+    return dataclasses.replace(r, decisions=(*r.decisions, line))
+
+
+def _header_named(rounds: list[Round], top: str) -> list[Round]:
+    """ROUNDS, the prior criteria and owner decisions the comment's header TOP holds that no round
+    names counted as named by the last round: a comment posted before rounds named them held them
+    in its header only (#1899)."""
+    if not rounds:
+        return rounds
+    named = {entry_subject(x) for r in rounds for x in r.entries()}
+    named |= {entry_subject(w.entry) for r in rounds for w in r.withdrawn}
+    ids, decided = prior_lines(top)[0], decision_lines(top)[0]
+    more = [i for i in ids or [] if entry_subject(f"Prior affected: {i}") not in named]
+    said = ids is not None and all(r.prior is None for r in rounds)
+    last = rounds[-1]
+    if more or said:
+        last = dataclasses.replace(last, prior=(*(last.prior or ()), *more))
+    late = tuple(d for d in decided if entry_subject(d) not in named)
+    return [*rounds[:-1], dataclasses.replace(last, decisions=(*last.decisions, *late))]
+
+
+AT_LINE = re.compile(r":\d+$")  # `<path>:<line>`: the path alone
+
+
+def where_key(at: str) -> str:
+    """A finding's `at:`, a log line's where or a check's path as one key: the path without
+    `:<line>`, or the command."""
+    return AT_LINE.sub("", at.strip().strip("`"))
+
+
+def _check_subject(line: str) -> tuple[str, str] | None:
+    """A `Check:` line's subject (the rule: issue-lifecycle #lanes-review-record); None for any
+    other line."""
+    s = CHECK_SHAPE.fullmatch(line[len("Check: ") :]) if line.startswith("Check: ") else None
+    return _rule_key(s.group(1), s.group(2)) if s else None
+
+
+def _rule_key(path: str, rule: str) -> tuple[str, str]:
+    o = OWNED.fullmatch(rule)
+    rule = (o.group(1) if o else rule).replace("`", "")
+    return where_key(path), " ".join(rule.split())
+
+
+def entry_subject(line: str) -> tuple[str, ...] | None:
+    """The subject of a review record entry LINE (a `Check:` line, `Prior affected: <one id>`,
+    an owner decision line) as one key (issue-lifecycle #lanes-review-record); None for another."""
+    if key := _check_subject(line):
+        return ("check", *key)
+    if line.startswith("Prior affected:"):
+        ids = prior_lines(line)[0] or []
+        return ("prior", ids[0]) if len(ids) == 1 else None
+    if OWNER_DECISION.match(line):
+        return ("decision", " ".join(line.split(":", 1)[1].split()))
+    return None
+
+
+def subject_text(line: str) -> str:
+    """Entry LINE's subject as a `Withdrawn:` line names it (form: withdrawn_lines)."""
+    if s := CHECK_SHAPE.fullmatch(line.removeprefix("Check: ")):
+        return f"{where_key(s.group(1))}: {s.group(2)}"
+    return line.removeprefix("Prior affected: ")
+
+
+@dataclass(frozen=True)
+class Record:
+    """The review record over posted rounds (issue-lifecycle #lanes-review-record): HELD, each
+    entry's subject to (the round naming it, counted from 1, its line), in the order first named;
+    SAID, whether any round gave a `Prior affected:` line; WITHDRAWN, (the withdrawing round,
+    its withdrawal) each."""
+
+    held: dict[tuple[str, ...], tuple[int, str]]
+    said: bool
+    withdrawn: list[tuple[int, Withdrawal]]
+
+    def of(self, kind: str) -> list[tuple[int, str]]:
+        """The entries held of KIND (check, prior, decision)."""
+        return [v for k, v in self.held.items() if k[0] == kind]
+
+    @property
+    def prior(self) -> list[str] | None:
+        """The prior criteria held, as `prior_lines` gives them; None when no round said any."""
+        ids = [ln.removeprefix("Prior affected: ") for _, ln in self.of("prior")]
+        return ids if self.said else None
+
+
+def record(rounds: list[Round]) -> Record:
+    """The review record ROUNDS make, by the rule of issue-lifecycle #lanes-review-record: the one
+    place posted rounds become the record."""
+    i = max((k for k, r in enumerate(rounds) if r.kind != "delta"), default=0)
+    held: dict[tuple[str, ...], tuple[int, str]] = {}
+    gone: list[tuple[int, Withdrawal]] = []
+    for n, r in enumerate(rounds, 1):
+        for x in r.entries():
+            key = entry_subject(x)
+            if key and (key[0] != "check" or n > i):
+                held[key] = (n, x)
+        for w in r.withdrawn:
+            held.pop(entry_subject(w.entry) or (), None)
+            gone.append((n, w))
+    said = any(r.prior is not None for r in rounds)
+    return Record(held, said, gone)
+
+
+def recorded_checks(rounds: list[Round]) -> list[tuple[int, str]]:
+    """The review record's checks over ROUNDS, each (the round naming it, counted from 1, its line
+    as written): record's."""
+    return record(rounds).of("check")
 
 
 def check_set(rounds: list[Round]) -> list[str]:
-    """The lane's check lines over ROUNDS: the latest full (or legacy) round's, then each later
-    delta's, a later line for the same path and rule replacing the earlier one; `Checks: none`
-    when none."""
-    i = max((k for k, r in enumerate(rounds) if r.kind != "delta"), default=0)
-    out: dict[tuple[str, ...], str] = {}
-    for r in rounds[i:]:
-        for c in r.checks:
-            s = CHECK_SHAPE.fullmatch(c[len("Check: ") :]) if c.startswith("Check: ") else None
-            if s:
-                out[s.groups()[:2]] = c
-    return list(out.values()) or ["Checks: none"]
+    """The lane's check lines over ROUNDS, the record's (recorded_checks); `Checks: none` when
+    none."""
+    return [c for _, c in recorded_checks(rounds)] or ["Checks: none"]
 
 
 def chain_gaps(s: Snapshot, rounds: list[Round]) -> list[str]:
@@ -3658,13 +3859,22 @@ def tier(s: Snapshot) -> Tier:
     fails = failed(s, lines)[1]
     reasons = [Reason(3, f"failed criterion {c}{': ' + w if w else ''}") for c, w in fails.items()]
     hdr = _verdict_header(s, lines)
-    owner, cleared, _ = decision_lines(hdr)
+    _, cleared, _ = decision_lines(hdr)
+    rec = record(posted_rounds(hdr)[0])  # issue-lifecycle #lanes-review-record
+    owner = [x for _, x in rec.of("decision")]
     clear = set(verdicts(hdr)) == {"clear"}
     said = [ln.strip() for ln in lines if OWNER_DECISION.match(ln)]
     reasons += [Reason(3, ln) for ln in dict.fromkeys([*said, *(x.strip() for x in owner)])]
     reasons += _opt_out_reasons(s.optouts, cleared if clear else [])
-    declared = [c for c in check_lines(hdr)[0] if c.endswith(DECLARATION)] if clear else []
+    held = [x for _, x in rec.of("check")] if clear else []
+    declared = [c for c in held if c.endswith(DECLARATION)]
     reasons += [Reason(3, "declaration check: " + c.removeprefix("Check: ")) for c in declared]
+    for _, w in rec.withdrawn:  # issue-lifecycle #lanes-review-record (ADR 0033)
+        was = f" (withdrawn: {w.reason}; named by round {w.named})"
+        if OWNER_DECISION.match(w.entry):
+            reasons.append(Reason(3, w.entry + was))
+        elif clear and w.entry.endswith(DECLARATION):
+            reasons.append(Reason(3, "declaration check: " + w.entry.removeprefix("Check: ") + was))
     seen: set[str] = set()  # a path either end's file gives the owner, named once (head first)
     for o in s.owners if isinstance(s.owners, tuple) else ():
         for p, n, ln in o.paths:
@@ -5676,11 +5886,13 @@ resolved by hand) fails, `hand-merged: merge <sha> ...`, naming the file and eac
 holds and what the rule writes, never as a resolution to review, and no head proof carries across it; a row or key
 the rule refuses keeps the resolution and its review. A status file is one the merge's own tree gives
 merge=octo-status (git check-attr): a merge whose tree predates that attribute reads as before.
-The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
-`class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
+The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines), read as the
+review record its rounds make by verdict's rule (verdict, above; a comment posted before that rule too), none
+`class: proxy`, and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a
 legacy comment; else the check names the range the rounds cover and the lane before them no posted round covers.
-Pass prints them under `Review rounds`, after `Review check classes`, then the lane's review history beside the verdict
+Its owner decisions and `Prior affected:` criteria are the review record's too. Pass prints the rounds, each
+withdrawn entry under the round that withdrew it, under `Review rounds`, after `Review check classes`, then the lane's review history beside the verdict
 (issue-lifecycle #lanes-review-findings), shown only, each count from its source:
 
   Review facts (beside the review verdict, issue-lifecycle #lanes-review-findings):
@@ -5766,7 +5978,9 @@ head: its `opt-out <sha>` lines), `opt-out <sha> cleared by the review verdict: 
 when that comment is clear and an `Opt-out cleared:` line in its header names the commit (2), else `opt-out <sha>
 not cleared by the review verdict: ...` (3); opt-outs that could not be read, naming why (3); each `Check:` line
 of that comment's header classed `class: declaration` (Declaration checks, above) when the comment is clear,
-`declaration check: <the line after `Check: `>` (3): the owner rules on it before the merge; each spec call the lane diff adds (a
+`declaration check: <the line after `Check: `>` (3): the owner rules on it before the merge; each owner decision
+or declaration check (the latter when clear) a round withdrew (verdict, above), shown so with ` (withdrawn: <reason>;
+named by round N)` after it (3; issue-lifecycle #lanes-review-record); each spec call the lane diff adds (a
 line of a `*.calls.jsonl` the diff from the merge base to the PR head changes, read at both ends with git show,
 not at the merge base: the same call with or without `denied`, as `octo-feather-spec-status calls` counts it),
 named `spec call <slug> <at> <kind> <anchors>`: denied by the owner, `: denied <at>` (2); clarifies (2); an

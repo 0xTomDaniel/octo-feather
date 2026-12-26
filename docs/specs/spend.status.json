@@ -15,8 +15,8 @@
     "acceptance-spend-judge": {
       "status": "built",
       "pr": 1720,
-      "record": "20261225T222843Z-095d775b",
-      "commit": "381effd84a25dd0c250902b9d4eb5e95e54f80f1",
+      "record": "20261226T145820Z-9946dc7e",
+      "commit": "74a4deabd50cb8c06ebac3ddb989dcd0359cd855",
       "tests": [
         "tests/gate/kit/lane_judge.py"
       ]

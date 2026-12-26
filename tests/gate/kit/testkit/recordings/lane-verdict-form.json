@@ -1,0 +1,62 @@
+{
+ "earlier_form": [
+  {
+   "request": "pr view 128 --json headRefOid,baseRefName,comments",
+   "out": "{\"baseRefName\":\"gh98-1900-base\",\"comments\":[],\"headRefOid\":\"cca06183726e36d97eeace662d708c75f4b84e71\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (earlier_form, #1900): round 1 kept before forms were recorded, posted as an earlier-form round, then the fix's delta round; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "api -X POST repos/{owner}/{repo}/issues/128/comments --input {\"body\": \"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 37816f7a99f84c96f76af4479daeed1590884e28\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: blocking\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n\\n### Findings\\n\\nVerdict: blocking\\nChecks: none\\nOwners: none\\nRange: 6dbd9b2046cc..37816f7a99f8\\n\"} --jq .html_url",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073253215\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (earlier_form, #1900): round 1 kept before forms were recorded, posted as an earlier-form round, then the fix's delta round; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "pr view 128 --json headRefOid,baseRefName,comments",
+   "out": "{\"baseRefName\":\"gh98-1900-base\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB4TQRXw\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 37816f7a99f84c96f76af4479daeed1590884e28\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: blocking\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n\\n### Findings\\n\\nVerdict: blocking\\nChecks: none\\nOwners: none\\nRange: 6dbd9b2046cc..37816f7a99f8\\n\",\"createdAt\":\"2026-12-25T18:18:14Z\",\"includesCreatedEdit\":false,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073253215\",\"viewerDidAuthor\":true}],\"headRefOid\":\"cca06183726e36d97eeace662d708c75f4b84e71\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (earlier_form, #1900): round 1 kept before forms were recorded, posted as an earlier-form round, then the fix's delta round; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "api -X PATCH repos/{owner}/{repo}/issues/comments/8073253215 --input {\"body\": \"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 08f00ac1ad134bd27f92f6e5288d39f18aedf15b\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n- Round 2: 37816f7a99f84c96f76af4479daeed1590884e28..08f00ac1ad134bd27f92f6e5288d39f18aedf15b, delta, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nVerdict: clear\\nChecks: none\\nOwners: none\\nRange: 37816f7a99f8..08f00ac1ad13\\n\"} --jq .html_url",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073253215\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (earlier_form, #1900): round 1 kept before forms were recorded, posted as an earlier-form round, then the fix's delta round; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "pr view 128 --json comments",
+   "out": "{\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB4TQRXw\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 08f00ac1ad134bd27f92f6e5288d39f18aedf15b\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n- Round 2: 37816f7a99f84c96f76af4479daeed1590884e28..08f00ac1ad134bd27f92f6e5288d39f18aedf15b, delta, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nVerdict: clear\\nChecks: none\\nOwners: none\\nRange: 37816f7a99f8..08f00ac1ad13\\n\",\"createdAt\":\"2026-12-25T18:18:14Z\",\"includesCreatedEdit\":true,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073253215\",\"viewerDidAuthor\":true}]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (earlier_form, #1900): round 1 kept before forms were recorded, posted as an earlier-form round, then the fix's delta round; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "current_form": [
+  {
+   "request": "pr view 128 --json headRefOid,baseRefName,comments",
+   "out": "{\"baseRefName\":\"gh98-1900-base\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB4TQRXw\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"(retired verdict comment of a recorded scenario, octo-feather #1900)\\n\\n\\n## Code review verdict\\n\\nHead: 08f00ac1ad134bd27f92f6e5288d39f18aedf15b\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n- Round 2: 37816f7a99f84c96f76af4479daeed1590884e28..08f00ac1ad134bd27f92f6e5288d39f18aedf15b, delta, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nVerdict: clear\\nChecks: none\\nOwners: none\\nRange: 37816f7a99f8..08f00ac1ad13\\n\",\"createdAt\":\"2026-12-25T18:18:14Z\",\"includesCreatedEdit\":true,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073253215\",\"viewerDidAuthor\":true}],\"headRefOid\":\"cca06183726e36d97eeace662d708c75f4b84e71\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (current_form, #1900): round 1 posted from its earlier-form result file, the same text kept under the current form refused; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "api -X POST repos/{owner}/{repo}/issues/128/comments --input {\"body\": \"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 37816f7a99f84c96f76af4479daeed1590884e28\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: blocking\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n\\n### Findings\\n\\n## 2026-12-24T09:00:00Z code-reviewer-98 (code-reviewer)\\n\\nVerdict: blocking\\nChecks: none\\nOwners: none\\nRange: 6dbd9b2046cc..37816f7a99f8\\n\"} --jq .html_url",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073256214\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (current_form, #1900): round 1 posted from its earlier-form result file, the same text kept under the current form refused; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "pr view 128 --json comments",
+   "out": "{\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB4TQRXw\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"(retired verdict comment of a recorded scenario, octo-feather #1900)\\n\\n\\n## Code review verdict\\n\\nHead: 08f00ac1ad134bd27f92f6e5288d39f18aedf15b\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n- Round 2: 37816f7a99f84c96f76af4479daeed1590884e28..08f00ac1ad134bd27f92f6e5288d39f18aedf15b, delta, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nVerdict: clear\\nChecks: none\\nOwners: none\\nRange: 37816f7a99f8..08f00ac1ad13\\n\",\"createdAt\":\"2026-12-25T18:18:14Z\",\"includesCreatedEdit\":true,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073253215\",\"viewerDidAuthor\":true},{\"id\":\"IC_kwDOV6oJUc8AAAAB4TQdFg\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 37816f7a99f84c96f76af4479daeed1590884e28\\nPR head: cca06183726e36d97eeace662d708c75f4b84e71\\nVerdict: blocking\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 6dbd9b2046cc6360e301b14f81caeca0e3630812..37816f7a99f84c96f76af4479daeed1590884e28, full (earlier form), verdict blocking\\n  - Checks: none\\n\\n### Findings\\n\\n## 2026-12-24T09:00:00Z code-reviewer-98 (code-reviewer)\\n\\nVerdict: blocking\\nChecks: none\\nOwners: none\\nRange: 6dbd9b2046cc..37816f7a99f8\\n\",\"createdAt\":\"2026-12-25T18:18:24Z\",\"includesCreatedEdit\":false,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/128#issuecomment-8073256214\",\"viewerDidAuthor\":true}]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-25: octo-feather-lane verdict on PR #128 (current_form, #1900): round 1 posted from its earlier-form result file, the same text kept under the current form refused; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ]
+}

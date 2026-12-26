@@ -46,7 +46,7 @@ from typing import Any, NoReturn, cast
 import tomllib
 
 ME = "verify-octo-feather"
-FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "review-follow-up", "review-precondition", "review-escape", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
+FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "review-follow-up", "review-precondition", "review-record", "review-escape", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "role-overlay",
             "spec-pr-merge", "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
@@ -4858,6 +4858,225 @@ def drive_review_precondition(f: Feature) -> None:
                 == [{"kind": "precondition", "pr": int(pr), "class": "half-written", "rounds": 2, "head": j2}])
     f.env, f.pre = {}, []
     say(f"review-precondition evidence: {f.d}")
+
+
+# The review-record drive's check, at line 1 of app.py as round 1 classes it proxy, then app.py with no line, exact
+# (issue-lifecycle #lanes-review-record; #1898).
+RECORD_PROXY = "Check: app.py:1: names are unique (ADR 0008) | reads: names | class: proxy"
+RECORD_EXACT = "Check: app.py: names are unique (ADR 0008) | reads: names | class: exact"
+# The prior criterion round 2 names by mistake, and the line withdrawing it (#1899).
+RECORD_PRIOR = "demo#acceptance-add"
+RECORD_WITHDRAWN = f"Withdrawn: {RECORD_PRIOR} | reason: named by mistake: the diff changes no demo behaviour"
+
+
+def drive_review_record(f: Feature) -> None:
+    """The review record keeping a check by its file and rule, on a scratch target with a bare origin: lane gh9 two
+    commits on main, its PR posted to through the kit's offline gh (tests/fixtures/tracker-gh). `octo-feather-lane verdict`
+    posts round 1 classing a check proxy at app.py:1, refuses a clear round 2 that leaves it standing, then posts a clear
+    round 2 classing that rule in app.py exact, the header holding it once; `octo-feather-lane merge-ask`, the PR read
+    through the kit's offline read-only gh (github-pr/scripts/gh, a scratch snapshot holding that comment), passes listing
+    the exact line alone, and the same for the comment as the verdict before #1898 wrote it, both lines in its header.
+    Then (#1899) round 2 superseded naming a prior criterion (merge-ask fails naming it), then withdrawing it (merge-ask
+    passes, its rounds showing the withdrawal), and a withdrawal of what no round named refused; then earlier_form's cases.
+    Cases: features/review-record.md."""
+    sc = RUN_DIR / "scratch" / "review-record"
+    r, origin, store, snap = sc / "repo", sc / "origin.git", sc / "gh.json", sc / "snap"
+    shutil.rmtree(sc, ignore_errors=True)
+    r.mkdir(parents=True)
+    (snap / "pr").mkdir(parents=True)
+    (sc / "state").mkdir()
+    ident = {"GIT_AUTHOR_NAME": "verify-octo-feather", "GIT_AUTHOR_EMAIL": "verify@octo-feather.invalid",
+             "GIT_COMMITTER_NAME": "verify-octo-feather", "GIT_COMMITTER_EMAIL": "verify@octo-feather.invalid"}
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), "-c", "core.hooksPath=/dev/null", *args], check=True,
+                              capture_output=True, text=True, env=case_env(ident)).stdout.strip()
+
+    git("init", "-q", "--bare", str(origin))
+    git("init", "-q", "-b", "main")
+    git("remote", "add", "origin", str(origin))
+    (r / "justfile").write_text("check:\n    @echo own-gate ran\n")   # its own single gate
+    (r / "app.py").write_text("one\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    git("push", "-q", "origin", "main")
+    git("checkout", "-q", "-b", "gh9")
+    heads: list[str] = []
+    for line in ("two", "three"):
+        with (r / "app.py").open("a") as out:
+            out.write(f"{line}\n")
+        git("commit", "-q", "-am", f"feat: {line}")
+        heads.append(git("rev-parse", "HEAD"))
+    git("push", "-q", "-u", "origin", "gh9")
+    git("fetch", "-q", "origin")
+    b, (j1, j2) = git("rev-parse", "main"), heads
+    reports = {"round-1": ((f"Verdict: blocking\n{RECORD_PROXY}\nFinding: block | class: proxy-check | kind: rule | "
+                            f"at: app.py:1 | breaks: ADR 0008\n"), b, j1),
+               "round-2-none": ("Verdict: clear\nChecks: none\n", j1, j2),
+               "round-2": (f"Verdict: clear\n{RECORD_EXACT}\n", j1, j2)}
+    for name, (text, start, end) in reports.items():
+        (sc / f"report-{name}").write_text(f"{text}Owners: none\nRange: {start}..{end}\n")
+    (sc / "body").write_text("Closes #9\n")
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "FAKE_GH_STORE": str(store), "GH_REPO": "o/r",
+             "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{os.environ.get('PATH', '')}"}
+    f.pre = ["env", "-C", str(r)]   # the supervisor stands in the lane worktree
+    f.run("pr-create", "gh", "pr", "create", "--draft", "--base", "main", "--head", "gh9", "--title", "gh9",
+          "--body-file", str(sc / "body"))
+    f.check("pr-create", lambda c: c.code == 0 and re.fullmatch(r"https://github\.com/o/r/pull/\d+\n", c.out) is not None)
+    pr = (f.d / "pr-create.stdout").read_text().strip().rsplit("/", 1)[-1]
+
+    def stored(name: str) -> None:
+        db = json.loads(store.read_text())
+        f.obs(name, "comments", json.dumps([c["body"] for p in db["prs"] for c in p["comments"]], indent=1) + "\n")
+
+    def comments(c: Case) -> list[str]:
+        return cast("list[str]", json.loads(c.o["comments"]))
+
+    rounds = (f"- Round 1: {b}..{j1}, full, verdict blocking\n  - {RECORD_PROXY}\n"
+              f"- Round 2: {j1}..{j2}, delta, verdict clear\n  - {RECORD_EXACT}\n")
+    f.run("verdict-round-1", "octo-feather-lane", "verdict", pr, j1, str(sc / "report-round-1"))
+    stored("verdict-round-1")
+    f.check("verdict-round-1", lambda c: c.code == 0 and len(comments(c)) == 1
+            and f"\nVerdict: blocking\n{RECORD_PROXY}\n" in comments(c)[0])
+    f.run("verdict-proxy-standing", "octo-feather-lane", "verdict", pr, j2, str(sc / "report-round-2-none"))
+    stored("verdict-proxy-standing")
+    f.check("verdict-proxy-standing", lambda c: c.code == 1 and f"round 1's `{RECORD_PROXY}`" in c.err
+            and "class it again in this report under that file and rule" in c.err
+            and c.o["comments"] == (f.d / "verdict-round-1.obs.comments").read_text())
+    f.run("verdict-round-2", "octo-feather-lane", "verdict", pr, j2, str(sc / "report-round-2"))
+    stored("verdict-round-2")
+    f.check("verdict-round-2", lambda c: c.code == 0 and len(comments(c)) == 1
+            and f"\nVerdict: clear\n{RECORD_EXACT}\n\n### Rounds\n\n{rounds}\n### Findings\n" in comments(c)[0])
+    posted = json.loads((f.d / "verdict-round-2.obs.comments").read_text())[0]
+    before = posted.replace(f"\n{RECORD_EXACT}\n\n", f"\n{RECORD_PROXY}\n{RECORD_EXACT}\n\n", 1)   # the header before #1898
+    subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "lane final head", "--seconds", "1"], cwd=r,
+                   check=True, capture_output=True, env=case_env(f.env))
+    (snap / "meta.json").write_text('{"repo": "o/r", "counts": {}, "capped": []}\n')
+    (snap / "fetched_at").write_text("scratch\n")
+    (snap / "issue").mkdir()
+    (snap / "issue" / "9.json").write_text(json.dumps({   # the parent: a lane, no correction lane (its title)
+        "number": 9, "title": "a lane", "body": "", "state": "OPEN", "url": "https://github.com/o/r/issues/9", "parent": None,
+        "subIssues": {"totalCount": 0, "nodes": []}, "blockedBy": {"nodes": []}}))
+    url = f"https://github.com/o/r/pull/{pr}#issuecomment-1"
+    commits = [{"oid": c, "messageHeadline": git("log", "-1", "--format=%s", c), "messageBody": ""} for c in heads]
+    body = (f"Closes #9\n\n## Merge ask\n\nHead: {j2[:12]}\nChecks: check pass\nReview verdict: {url}\nBuilt: none\n"
+            "Failed: none\n")
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_GHSNAP": str(snap),
+             "OCTO_FEATHER_QC_DIR": str(sc / "qc"), "PATH": f"{f.s.repo}/.agents/skills/github-pr/scripts:{os.environ.get('PATH', '')}"}
+    classes = "\nReview check classes (from the verdict comment, docs/adr/0008):\n"
+    for name, comment in (("merge-ask", posted), ("merge-ask-posted-before", before)):
+        (snap / "pr" / f"{pr}.json").write_text(json.dumps({
+            "number": int(pr), "baseRefName": "main", "headRefName": "gh9", "headRefOid": j2, "body": body, "commits": commits,
+            "statusCheckRollup": [{"__typename": "CheckRun", "name": "check", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+            "comments": [{"author": {"login": "sup"}, "body": comment, "url": url}]}))
+        f.obs(name, "comment", comment)
+        f.run(name, "octo-feather-lane", "merge-ask", pr, "--base", "main")
+        f.check(name, lambda c: c.code == 0 and c.out.startswith("## Merge ask\n") and f"{classes}- {RECORD_EXACT}\n\n" in c.out
+                and RECORD_PROXY not in c.out.split(classes, 1)[1].split("\nReview rounds", 1)[0])
+    # #1899: round 2 superseded naming a prior criterion, then by a report withdrawing it; then a withdrawal of what no
+    # round named, refused. Verdicts on the fake gh's store, merge-ask on the snapshot, as above.
+    named = f"Verdict: clear\n{RECORD_EXACT}\nPrior affected: {RECORD_PRIOR}\nOwners: none\nRange: {j1}..{j2}\n"
+    (sc / "report-prior").write_text(named)
+    (sc / "report-withdrawn").write_text(named.replace(f": {RECORD_PRIOR}\n", f": none\n{RECORD_WITHDRAWN}\n"))
+    (sc / "report-withdraw-other").write_text(named.replace(f": {RECORD_PRIOR}\n", ": none\n").replace(
+        "Owners:", RECORD_WITHDRAWN.replace(RECORD_PRIOR, "demo#acceptance-other") + "\nOwners:"))
+    vend = {**ident, "XDG_STATE_HOME": str(sc / "state"), "FAKE_GH_STORE": str(store), "GH_REPO": "o/r",
+            "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{os.environ.get('PATH', '')}"}
+    aend = f.env
+    gone = f"  - Withdrawn: Prior affected: {RECORD_PRIOR} | named by round 2 | reason: {RECORD_WITHDRAWN.split('reason: ')[1]}\n"
+    for name, report, ask in (("prior-named", "report-prior", "merge-ask-prior-named"),
+                              ("prior-withdrawn", "report-withdrawn", "merge-ask-prior-withdrawn")):
+        f.env = vend
+        f.run(f"verdict-{name}", "octo-feather-lane", "verdict", pr, j2, str(sc / report))
+        stored(f"verdict-{name}")
+        f.env = aend
+        comment = json.loads((f.d / f"verdict-{name}.obs.comments").read_text())[0]
+        (snap / "pr" / f"{pr}.json").write_text(json.dumps({
+            "number": int(pr), "baseRefName": "main", "headRefName": "gh9", "headRefOid": j2, "body": body, "commits": commits,
+            "statusCheckRollup": [{"__typename": "CheckRun", "name": "check", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+            "comments": [{"author": {"login": "sup"}, "body": comment, "url": url}]}))
+        f.obs(ask, "comment", comment)
+        f.run(ask, "octo-feather-lane", "merge-ask", pr, "--base", "main")
+    f.check("verdict-prior-named", lambda c: c.code == 0 and f"\nPrior affected: {RECORD_PRIOR}\n" in comments(c)[0])
+    f.check("merge-ask-prior-named", lambda c: c.code == 1
+            and f"Prior affected: {RECORD_PRIOR}: spec demo has no --status file" in c.out + c.err)
+    f.check("verdict-prior-withdrawn", lambda c: c.code == 0 and "\nPrior affected: none\n" in comments(c)[0]
+            and gone in comments(c)[0].split("### Findings", 1)[0])
+    f.check("merge-ask-prior-withdrawn", lambda c: c.code == 0 and gone in c.out and f"Prior affected: {RECORD_PRIOR}:" not in c.out)
+    f.env = vend
+    f.run("verdict-withdraw-refused", "octo-feather-lane", "verdict", pr, j2, str(sc / "report-withdraw-other"))
+    stored("verdict-withdraw-refused")
+    f.check("verdict-withdraw-refused", lambda c: c.code == 1
+            and "`Withdrawn: demo#acceptance-other` names nothing the review record holds" in c.err
+            and f"it holds: round 2's `{RECORD_EXACT}`" in c.err
+            and c.o["comments"] == (f.d / "verdict-prior-withdrawn.obs.comments").read_text())
+    earlier_form(f, sc, git, ident, b)
+    f.env, f.pre = {}, []
+    say(f"review-record evidence: {f.d}")
+
+
+def earlier_form(f: Feature, sc: Path, git: Callable[..., str], ident: dict[str, str], b: str) -> None:
+    """review-record's earlier-form cases (issue-lifecycle #lanes-review-record; #1900): lane gh10, two commits on main
+    B, its supervisor's pane w9:p1 in lane record gh10, a second PR in the offline gh's store. Round 1's blocking report
+    with no `Finding:` line, kept in its result file as the kit before #1900 kept one (no form recorded), posts as a round
+    of the earlier form; the fix's review posts after it; the same text reported through `octo-feather-handoff report`,
+    kept under the current form, is refused."""
+    r, store, lanes = sc / "repo", sc / "gh.json", sc / "state" / "octo-feather" / "lanes"
+    git("checkout", "-q", "-b", "gh10", b)
+    heads: list[str] = []
+    for line in ("ten", "eleven"):
+        with (r / "app.py").open("a") as out:
+            out.write(f"{line}\n")
+        git("commit", "-q", "-am", f"feat: {line}")
+        heads.append(git("rev-parse", "HEAD"))
+    git("push", "-q", "-u", "origin", "gh10")
+    git("fetch", "-q", "origin")
+    k1, k2 = heads
+    blocking = f"Verdict: blocking\nChecks: none\nOwners: none\nRange: {b}..{k1}\n"
+    (lanes / "gh10.results").mkdir(parents=True)
+    (lanes / "gh10.toml").write_text('issue = "10"\nsupervisor = "w9:p1"\n')
+    before = lanes / "gh10.results" / "S-review-1.md"   # as the kit before #1900 kept a report
+    before.write_text(f"## 2026-12-24T09:00:00Z code-reviewer-10 (code-reviewer)\n\n{blocking}\n")
+    (sc / "report-fix").write_text(f"Verdict: clear\nChecks: none\nOwners: none\nRange: {k1}..{k2}\n")
+    (sc / "report-blocking").write_text(blocking)
+    (sc / "spawn").write_text(f"name=code-reviewer-10 role=code-reviewer tab=w9:2 pane=w9:p2 cwd={r} contract=c "
+                              "provider_session_id=S-review-2\n")
+    (sc / "body10").write_text("Closes #10\n")
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "FAKE_GH_STORE": str(store), "GH_REPO": "o/r",
+             "HERDR_PANE_ID": "w9:p1", "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{os.environ.get('PATH', '')}"}
+    f.pre = ["env", "-C", str(r)]
+    f.run("pr-create-earlier", "gh", "pr", "create", "--draft", "--base", "main", "--head", "gh10", "--title", "gh10",
+          "--body-file", str(sc / "body10"))
+    f.check("pr-create-earlier", lambda c: c.code == 0 and c.out.endswith("\n"))
+    pr = (f.d / "pr-create-earlier.stdout").read_text().strip().rsplit("/", 1)[-1]
+
+    def stored(name: str) -> None:
+        db = json.loads(store.read_text())
+        f.obs(name, "comment", next(c["body"] for p in db["prs"] if str(p["number"]) == pr for c in p["comments"]))
+
+    one = f"- Round 1: {b}..{k1}, full (earlier form), verdict blocking\n  - Checks: none\n"
+    two = f"- Round 2: {k1}..{k2}, delta, verdict clear\n  - Checks: none\n"
+    f.run("verdict-earlier-form", "octo-feather-lane", "verdict", pr, k1, str(before))
+    stored("verdict-earlier-form")
+    f.check("verdict-earlier-form", lambda c: c.code == 0 and "an earlier form" in c.err
+            and f"\nVerdict: blocking\nChecks: none\n\n### Rounds\n\n{one}\n### Findings\n" in c.o["comment"])
+    f.run("verdict-earlier-fix", "octo-feather-lane", "verdict", pr, k2, str(sc / "report-fix"))
+    stored("verdict-earlier-fix")
+    f.check("verdict-earlier-fix", lambda c: c.code == 0
+            and f"\nVerdict: clear\nChecks: none\n\n### Rounds\n\n{one}{two}\n### Findings\n" in c.o["comment"])
+    f.run("reviewer-spawn", "sh", "-c", 'octo-feather-handoff spawn --caller w9:p1 < "$1"', "sh", str(sc / "spawn"))
+    f.check("reviewer-spawn", lambda c: c.code == 0)
+    f.env |= {"OCTO_FEATHER_ROLE": "code-reviewer", "OCTO_FEATHER_SESSION_ID": "S-review-2"}
+    f.run("reviewer-report", "sh", "-c", 'octo-feather-handoff report < "$1"', "sh", str(sc / "report-blocking"))
+    kept = lanes / "gh10.results" / "S-review-2.md"
+    f.check("reviewer-report", lambda c: c.code == 0 and f"read {kept}." in c.out)
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_SESSION_ID"):
+        f.env.pop(k)
+    f.run("verdict-current-form", "octo-feather-lane", "verdict", pr, k1, str(kept))
+    stored("verdict-current-form")
+    f.check("verdict-current-form", lambda c: c.code == 1
+            and "report says `Verdict: blocking` with no `Finding: block` line" in c.err
+            and c.o["comment"] == (f.d / "verdict-earlier-fix.obs.comment").read_text())
 
 
 # The review-escape drive's robustness block (issue-lifecycle #lanes-review-findings; #1591): `{state}` as each case asks.
@@ -9985,6 +10204,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "merge-tiers": drive_merge_tiers,
     "review-follow-up": drive_review_follow_up,
     "review-precondition": drive_review_precondition,
+    "review-record": drive_review_record,
     "review-escape": drive_review_escape,
     "pilot-pr": drive_pilot_pr,
     "template-tiers": drive_template_tiers,

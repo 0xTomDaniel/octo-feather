@@ -10,7 +10,8 @@ real gh on PATH logging each call.
 With OCTO_FEATHER_RECORD set, `use(s)` puts on the scenario's PATH, in the fake gh's place, a gh
 that runs the real gh (`which gh` when the run started; its auth from GH_CONFIG_DIR, else
 ~/.config/gh of the recording user, the scenario's GH_TOKEN dropped) and appends each call to
-the log: argv (a `--body-file -`'s stdin in its place, as testkit/gh.py's request names it),
+the log: argv (a `--body-file -`'s stdin and an `--input FILE`'s text in their places, as
+testkit/gh.py's request names them),
 GH_REPO, stdout, stderr, exit, and the group the scenario names (`group(s, g)`).
 The fake gh stays reachable for what the scenario sets up through its store (`fake_env`).
 A scenario that records one command only, the rest replaying its tapes, runs that command with
@@ -50,6 +51,9 @@ p = subprocess.run([os.environ["RECORD_REAL_GH"], *a], input=body, capture_outpu
 if body is not None:
     i = a.index("--body-file") + 1
     a = [*a[:i], json.dumps(body), *a[i + 1:]]
+if "--input" in a[:-1]:  # `--input FILE`: logged as FILE's text (testkit/gh.py's request)
+    i = a.index("--input") + 1
+    a = [*a[:i], open(a[i]).read(), *a[i + 1:]]
 with open(os.environ["OCTO_FEATHER_RECORD"], "a") as f:
     f.write(json.dumps({"argv": a, "gh_repo": os.environ.get("GH_REPO"), "out": p.stdout,
                         "err": p.stderr, "exit": p.returncode,

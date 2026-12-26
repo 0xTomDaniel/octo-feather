@@ -94,6 +94,8 @@ Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-
 
 **Prior affected.** One line, `Prior affected: <spec>#<anchor> ...` (space-separated; `<spec>` the spec's slug, `tally#acceptance-add` for docs/specs/tally.spec.html, a path read as its slug) or `Prior affected: none`: the prior criteria of the lane's specs whose behaviour the diff changes (quality spec `#qc-prior` in the kit). `octo-feather-spec-status show` prints each spec's prior rows. What the merge ask needs of each one named: quality spec `#qc-prior` in the kit; a lane whose status files hold no prior row needs no line.
 
+**Withdrawn.** To take back what a posted round named: `Withdrawn: <subject> | reason: <why>`, the subject a check's `<path>: <rule>`, a criterion's `<spec>#<anchor>` or the `Owner decision:` line (issue-lifecycle spec `#lanes-review-record` in the kit).
+
 Then classify every check, and every other decision docs/adr/0008 "Who builds what" classifies, that the diff adds or changes (Check: GLOSSARY.md), one line each, or the one line `Checks: none`:
 
 `Check: <path>: <rule> (<owner>) | reads: <what it reads> | class: exact|proxy|declaration`
