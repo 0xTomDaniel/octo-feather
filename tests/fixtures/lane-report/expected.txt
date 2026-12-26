@@ -1,5 +1,6 @@
 report at NOW (STATE/lanes)
 owner-caught (headline, director.handoffs.jsonl): COUNTS
+usage: not read now (no PI/models.json, so no providers.anthropic route); no reading this week
 lane lane-a: issue gh1 0xTomDaniel/octo-feather "Implementer working"
   started: 2026-10-20T08:00:00Z (AGE ago)
   pr: #943 MERGED ready head 0166af13a9a0 checks: 2 skipped, 2 success
@@ -69,4 +70,4 @@ skill reach (Pi sessions active in the last 7 days; per role: skill read/offered
   supervisor (1 session): shape-spec 1/1
 spend.jsonl: 2 unparsable lines (6, 8)
 check-runs.jsonl: 1 unparsable line (5)
-unread: none
+unread: usage

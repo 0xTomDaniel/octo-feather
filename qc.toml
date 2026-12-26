@@ -141,6 +141,15 @@ covers = ["schemas/gh-pr-merged.schema.json", "schemas/gh-repo-default-branch.sc
 [demo."comms#acceptance-report-prior-count"]
 covers = ["scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/lane_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/recordings/realcase-prior-1491.json"]
 
+# Proven by their tagged test, tests/gate/kit/test_lane_report.py::test_lane_report_usage (lane_report.py usage: the brake's
+# route testkit/provider.py replaying the real recording, then a closed port); the verify skill's factory-report drive
+# shows both (usage-read, usage-unread).
+[demo."comms#acceptance-report-usage"]
+covers = [".agents/skills/verify-octo-feather/features/factory-report.md", "scripts/box_config.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "tests/gate/kit/fixtures/lane-brake", "tests/gate/kit/lane_report.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+[demo."comms#acceptance-report-usage-unread"]
+covers = [".agents/skills/verify-octo-feather/features/factory-report.md", "scripts/box_config.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "tests/gate/kit/fixtures/lane-brake", "tests/gate/kit/lane_report.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test, tests/gate/kit/test_lane_report.py::test_lane_report_memory (the kernel stood in: lane_report.py memory).
 [demo."comms#acceptance-report-memory"]
 covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "gate-budget.toml", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "scripts/octo-feather-scratch", "tests/gate/kit/lane_report.py", "tests/gate/kit/run_scope.py", "tests/gate/kit/scratch_need.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/inbox_merge.py", "tests/gate/kit/testkit/merge_tier.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/lane-report.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
@@ -866,8 +875,9 @@ covers = ["scripts/kit_env.py", "scripts/octo-feather-contract", "tests/gate/kit
 
 # Proven by tests/gate/kit/test_lane_start.py's started item; the demo is the lane-start drive's `start` case
 # (features/lane-start.md, brake-clear): the brake's route testkit/provider.py replaying the real route's recorded answers
-# (tests/gate/kit/fixtures/lane-brake), `octo-feather-lane start 905 ...` prints the usage line (7d 19% at the answer's
-# Date, course 62%, under 90%) before key=gh905 ..., stores that one reading, and starts the supervisor.
+# (tests/gate/kit/fixtures/lane-brake), `octo-feather-lane start 905 ...` prints the usage line (the week's bar, 19% used,
+# 30.6% elapsed, the pace line 34.4%, 15.4 points of room, the reset) before key=gh905 ..., stores the reading, and
+# starts the supervisor.
 [demo."issue-lifecycle#acceptance-lane-start-clear"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", ".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_reflection.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-reflect", "scripts/pi-role", "scripts/pi_sessions.py", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/systemd.py"]
@@ -882,25 +892,25 @@ command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --
 covers = [".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", ".agents/skills/verify-octo-feather/features/lane-start.md", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_reflection.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-queued", "scripts/octo-feather-reflect", "scripts/pi-role", "scripts/pi_sessions.py", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/unauthorized/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/systemd.py"]
 
 # Proven by tests/gate/kit/test_lane_start.py's usage item; the demo is the lane-start drive's `usage` case: the box's
-# usage_reserve 0.5 (the scratch kit install's gate-budget.toml), the route replaying the real recording, `octo-feather-lane
-# start 910 ...` exits 1 naming 7d 19% at the answer's Date, the burn, the reset, course 62% over the 50% line, the reset
-# to wait for and usage_reserve's file to change; nothing made, the reading stored.
+# usage_reserve 0.7 (the scratch kit install's gate-budget.toml), the route replaying the real recording, `octo-feather-lane
+# start 910 ...` exits 1 showing the week's bar, naming 19% used, 30.6% elapsed, the pace line 16.1%, 2.9 points over it,
+# the reset, the time the line reaches the use and usage_reserve's file to change; nothing made, the reading stored.
 [demo."issue-lifecycle#acceptance-lane-start-usage"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 # Proven by tests/gate/kit/test_lane_start.py's carried item; the demo is the lane-start drive's `carried` case: after
 # the usage case stored its reading, the route at a closed port and OCTO_FEATHER_NOW an hour after the recorded Date, the
-# same start exits 1 naming the clock override, the last reading, its time and the course carried from it (62%, over
-# 50%); nothing made, nothing more stored.
+# same start exits 1 naming the clock override, the last reading, its time, the burn and the use carried to now (19.4%,
+# over the line 16.2%), with the bar; nothing made, nothing more stored.
 [demo."issue-lifecycle#acceptance-lane-start-carried"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 # Proven by tests/gate/kit/test_lane_start.py's refused item (usage_off); the demo is the lane-start drive's `brake-off` case: the
-# box's usage_reserve 0.5 and usage_brake_off_until 2026-12-10T03:00:00Z (the scratch kit install's gate-budget.toml),
-# the route replaying the real recording (course 62%, over 50%): `octo-feather-lane start 910 ...` starts the lane,
-# printing the reading over the line and `usage brake off until 2026-12-10T03:00:00Z (gate-budget.toml
+# box's usage_reserve 0.7 and usage_brake_off_until 2026-12-10T03:00:00Z (the scratch kit install's gate-budget.toml),
+# the route replaying the real recording (19% over the 16.1% line): `octo-feather-lane start 910 ...` starts the lane,
+# printing the week's bar with the use over the line and `usage brake off until 2026-12-10T03:00:00Z (gate-budget.toml
 # usage_brake_off_until)`; the reading stored.
 [demo."issue-lifecycle#acceptance-lane-start-usage-off"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
@@ -911,6 +921,27 @@ covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-bud
 # start refused carried as with no key, ending that the key passed; the key `2026-12-10 03:00 UTC`, refused as with no
 # key, naming the key and its value; nothing made.
 [demo."issue-lifecycle#acceptance-lane-start-usage-off-ended"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
+# Proven by tests/gate/kit/test_lane_start.py's refused_off_ended item (MALFORMED); the demo is the lane-start drive's
+# `brake-off-malformed` case: the key `2026-12-10 03:00 UTC`, the use over the line, the start refused as with no key,
+# naming the key and that its value is no time; nothing made.
+[demo."issue-lifecycle#acceptance-lane-start-usage-off-no-time"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
+# Proven by tests/gate/kit/test_lane_start.py's started item (BUSY); the demo is the lane-start drive's `start` case
+# (busy-hour): a stored reading an hour before the recording's, 10% used, so the last hour's rate would pass the limit
+# before the reset; the use, 19%, under the 34.4% pace line: the lane starts, showing 15.4 points of room.
+[demo."issue-lifecycle#acceptance-lane-start-busy-hour"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
+# Proven by tests/gate/kit/test_lane_start.py's head_start item; the demo is the lane-start drive's `head-start` case:
+# the route replaying the real recording with its reset 151.2 h after its Date (10% of the week elapsed) and 15% used:
+# `octo-feather-lane start 915 ...` starts, the bar showing the time's mark, then the use, then the pace line's (18%).
+[demo."issue-lifecycle#acceptance-lane-start-head-start"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
@@ -959,6 +990,14 @@ covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-bud
 [demo."issue-lifecycle#acceptance-lane-start-settings-logged"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "schemas/box-settings.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
+
+# Proven by tests/gate/kit/test_lane_start.py's settings_head_start item; the demo is the lane-start drive's
+# `settings-head-start-bad` and `settings-head-start` cases: the box file usage_head_start 0.95, `octo-feather-lane
+# start 914 ...` refused naming the head start and the reserve, each's source and the fix; then 0.2: the start says the
+# change and its usage line `pace line 41.4% (head start 20%` naming the box file as the head start's source.
+[demo."issue-lifecycle#acceptance-lane-start-settings-head-start"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "schemas/box-settings.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
 
 # Proven by their tagged tests (tests/gate/kit/test_start_relaunch.py): octo-feather-start --director
 # --relaunch / --resume against the testkit's Herdr stand-in, real processes as the director's shell and Pi. Busy: a
