@@ -295,6 +295,10 @@ class Scratch:
         env = {k: v for k, v in os.environ.items() if k not in CLEARED}
         env |= {
             "HOME": str(self.home),
+            # Pi's config the scratch HOME's (Pi's own default there), never a caller's: the lane
+            # start's brake reads the model route from it, and the report and every reflection and
+            # archive running the report run the brake (comms #report-usage).
+            "PI_CODING_AGENT_DIR": str(self.home / ".pi" / "agent"),
             "TMPDIR": str(root / "tmp"),
             "OCTO_FEATHER_SCRATCH": str(root / "factory"),
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",

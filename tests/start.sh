@@ -11,6 +11,7 @@ t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 export PI_CODING_AGENT_DIR="$t/agent" PATH="$kit/tests/fixtures/pi-probe:$PATH"
 ident() { XDG_STATE_HOME="$1" "$kit/scripts/pi-role" --set-identity t t@t >/dev/null; }   # the commit identity a role launch needs (#665)
 export XDG_STATE_HOME="$t/state"; ident "$t/state"
+export PI_CODING_AGENT_DIR="$t/pi-agent"   # the start's background director reflection runs the report, whose brake reads the route here: never the box's
 fail() { echo "start test: $*" >&2; exit 1; }
 mkdir -p "$t/bin"
 cat > "$t/bin/herdr" <<'EOF'

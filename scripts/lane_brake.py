@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The lane start's brake (issue-lifecycle spec #lanes-start, #boundary-lane-start-brake): the
 box's room for one more lane, then the Claude account's weekly use, read from the box's model route,
-stored, and projected to the reset. What it reads, stores and prints: `octo-feather-lane --help`,
-start. `brake` is the lane start's one call (scripts/start_lane.py); its result is a Verdict:
-Refused one line, the others their lines to print before the start goes on.
+stored, and set against the pace line (#lanes-start-pace). What it reads, stores and prints:
+`octo-feather-lane --help`, start. `brake` is the lane start's one call (scripts/start_lane.py);
+its result is a Verdict: Refused one line, the others their lines to print before the start goes
+on. `reported` is the factory report's (scripts/lane_reporting.py, comms #report-usage).
 
   lane_brake.py record DIR   one read from the box's route through `read` below, each answer
                              written to DIR as tests/gate/kit/fixtures/lane-brake/ holds it (each
@@ -42,15 +43,18 @@ from post_merge import kit_install
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-# The interface: brake and its Verdict (the lane start's one call); `record` its command. All else
+# The interface: brake and its Verdict (the lane start's one call), reported (the report's);
+# `record` its command. All else
 # is the brake's own, free to change behind it (#1347 and #1348 add results, not calls).
-__all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main"]
+__all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main", "reported"]
 
 BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merge.kit_install)
 # The box's settings file over them (#lanes-start), and its template at the kit install's root.
 BOX = box_config.BOX  # a box config file (box_config.path)
 TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
+HEAD = 0.1  # the spec's default head start, the share allowed at the reset (#lanes-start-pace)
+CELLS = 50  # the week's bar, reset to reset (#lanes-start-shown): 2% of the week a cell
 LIMIT = 10  # the spec's default lane limit (#lanes-start)
 WEEK = dt.timedelta(days=7)
 FLOOR = dt.timedelta(hours=6)  # the week's average taken over no less than its first six hours
@@ -116,7 +120,7 @@ class NotRead:
 
 @dataclass(frozen=True)
 class Read:
-    """A reading had and projected: LINE says it, the tightest course and its side of the line."""
+    """A reading had and not refused: LINE says it, the week's bar against the pace line."""
 
     line: str
 
@@ -394,15 +398,16 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
 
 
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
-LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
+LIMIT_KEY, RESERVE_KEY, HEAD_KEY = "lane_limit", "usage_reserve", "usage_head_start"
 POINTS = "compaction_points"  # read by scripts/pi-role (box_config.box_setting), not the start
-KEYS = (RESERVE_KEY, LIMIT_KEY, OFF, POINTS)  # the box's settings, the template's order (TEMPLATE)
+KEYS = (RESERVE_KEY, HEAD_KEY, LIMIT_KEY, OFF, POINTS)  # the box's settings, the template's order
 # The box file's schema (quality spec #acceptance-edge-validated), checked by the box config
 # files' one loader (box_config.fault).
 BOX_SCHEMA = box_config.BOX_SCHEMA
 # What each setting must be, and the fix's example, as a refusal says them.
 FIX = {
     RESERVE_KEY: ("is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
+    HEAD_KEY: ("is no share (a number from 0 to below 1)", f"{HEAD_KEY} = {HEAD}"),
     LIMIT_KEY: ("is no count (a whole number, 0 or more)", f"{LIMIT_KEY} = {LIMIT}"),
     OFF: (
         "is no time (an ISO 8601 string or a TOML date-time, in UTC's range)",
@@ -421,7 +426,7 @@ def shown(v: object) -> str:
 
 
 def share(v: object) -> bool:
-    """Whether V is a usage_reserve: a share of the weekly limit from 0 to below 1."""
+    """Whether V is a usage_reserve or a usage_head_start: a share of the limit, 0 to below 1."""
     return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1
 
 
@@ -453,6 +458,7 @@ class Box:
 
     path: Path
     usage_reserve: float | None = None
+    usage_head_start: float | None = None
     lane_limit: int | None = None
     off: dt.datetime | None = None
     compaction_points: dict[str, int] | None = None  # read by pi-role, here only logged
@@ -466,6 +472,7 @@ class Box:
         off = stamp(self.off) if self.off else None
         v: dict[str, object] = {
             RESERVE_KEY: self.usage_reserve,
+            HEAD_KEY: self.usage_head_start,
             LIMIT_KEY: self.lane_limit,
             OFF: off,
         }
@@ -571,10 +578,12 @@ def box(path: Path, keys: str) -> Box | Refused:
     if OFF in given and off is None:
         return bad(OFF)
     reserve_ = cast("float | None", given.get(RESERVE_KEY))  # valid above
+    head = cast("float | None", given.get(HEAD_KEY))
     limit = cast("float | None", given.get(LIMIT_KEY))  # an integer above, 12.0 as 12
     return Box(
         path,
         None if reserve_ is None else float(reserve_),
+        None if head is None else float(head),
         None if limit is None else int(limit),
         off,
         cast("dict[str, int] | None", given.get(POINTS)),  # valid above
@@ -595,7 +604,18 @@ def settings(env: Mapping[str, str]) -> Settings | Refused:
         unread = f"{type(e).__name__}: {' '.join(str(e).split())[:200]}"
     keys = f"the settings, their defaults and meanings: {install / TEMPLATE}"
     b = box(box_path(env), keys)
-    return b if isinstance(b, Refused) else Settings(b, Kit(kit, values, unread))
+    if isinstance(b, Refused):
+        return b
+    s = Settings(b, Kit(kit, values, unread))
+    (keep, source), (head, from_) = reserve(s), head_start(s)
+    if keep + head >= 1:  # no pace line (#lanes-start-pace): a setting out of range
+        return Refused(
+            f"refused (settings): {HEAD_KEY} {shown(head)} from {from_} and {RESERVE_KEY}"
+            f" {shown(keep)} from {source} leave no pace line, the two together under 1; nothing"
+            f" made: set {HEAD_KEY} under {shown(round(1 - keep, 6))} or {RESERVE_KEY} under"
+            f" {shown(round(1 - head, 6))} in {b.path}, then rerun ({keys})"
+        )
+    return s
 
 
 def reserve(s: Settings) -> tuple[float, str]:
@@ -604,6 +624,20 @@ def reserve(s: Settings) -> tuple[float, str]:
         return s.box.usage_reserve, s.box.source
     v, source = s.kit.default(RESERVE_KEY, share)
     return (RESERVE if v is None else float(cast("float", v))), source
+
+
+def head_start(s: Settings) -> tuple[float, str]:
+    """usage_head_start from the box's settings S, and where it came from."""
+    if s.box.usage_head_start is not None:
+        return s.box.usage_head_start, s.box.source
+    v, source = s.kit.default(HEAD_KEY, share)
+    return (HEAD if v is None else float(cast("float", v))), source
+
+
+def pace_settings(s: Settings) -> tuple[float, float, str]:
+    """The head start and the reserve from the box's settings S, and where each came from."""
+    (head, from_), (keep, source) = head_start(s), reserve(s)
+    return head, keep, f"{HEAD_KEY} from {from_}, {RESERVE_KEY} from {source}"
 
 
 def lane_limit(s: Settings) -> tuple[int, str]:
@@ -665,6 +699,8 @@ def default(s: Settings, key: str) -> object:
     if key == OFF:
         t = off_until(kit)[0]
         return stamp(t) if t else None
+    if key == HEAD_KEY:
+        return head_start(kit)[0]
     return reserve(kit)[0] if key == RESERVE_KEY else lane_limit(kit)[0]
 
 
@@ -672,10 +708,80 @@ def pct(x: float, places: int = 0) -> str:
     return f"{x * 100:.{places}f}%"
 
 
-def course(w: Window, at: dt.datetime, past: Past) -> tuple[float, str]:
-    """W, read at AT, projected to its reset (#lanes-start): burn the higher of the week's average
-    (over no less than FLOOR) and the last hours' (the oldest PAST reading of the same window and
-    reset LAST old, if any); course share + burn to the reset. The course and its figures said."""
+def points(x: float) -> str:
+    """Share X as the start says it, in percent to one place, a whole one bare (34.4, 19)."""
+    return f"{round(x * 100, 1):g}"
+
+
+@dataclass(frozen=True)
+class Pace:
+    """WINDOW's standing at AT (#lanes-start-pace): USED, read or carried, against its pace line,
+    head start + (1 - reserve - head start) x the share of the week elapsed
+    (#lanes-start-pace-formula), HEAD and KEEP the head start and the reserve."""
+
+    window: Window
+    at: dt.datetime
+    used: float
+    head: float
+    keep: float
+
+    @property
+    def elapsed(self) -> float:
+        """The share of the week from its last reset to AT, within 0 to 1 (a reset up to a week
+        and an hour away is read)."""
+        return min(max((self.at - (self.window.reset - WEEK)) / WEEK, 0.0), 1.0)
+
+    @property
+    def line(self) -> float:
+        return self.head + (1 - self.keep - self.head) * self.elapsed
+
+    @property
+    def room(self) -> float:
+        """The room under the line; 0 or less: at or over it, refused."""
+        return self.line - self.used
+
+    def reach(self) -> dt.datetime | None:
+        """When the line reaches USED; None when no line before the reset does (USED over 1 less
+        the reserve)."""
+        top = 1 - self.keep
+        if self.used > top:
+            return None
+        share = max(self.used - self.head, 0.0) / (top - self.head)
+        seconds = round(share * WEEK.total_seconds())
+        return self.window.reset - WEEK + dt.timedelta(seconds=seconds)
+
+    def bar(self) -> str:
+        """The week, reset to reset, CELLS cells: filled (=) to USED, a mark at the time through
+        the week (|) and one at the line (^); two marks in one cell are set side by side, in
+        their order."""
+        n = min(int(self.used * CELLS), CELLS)
+        cells = ["="] * n + ["."] * (CELLS - n)
+        t, ln = (min(int(x * CELLS), CELLS - 1) for x in (self.elapsed, self.line))
+        if t == ln:
+            lo, hi = (t, t + 1) if t + 1 < CELLS else (t - 1, t)
+            t, ln = (lo, hi) if self.elapsed <= self.line else (hi, lo)
+        cells[t], cells[ln] = "|", "^"
+        return "".join(cells)
+
+    def said(self, source: str) -> str:
+        """The bar and its figures (#lanes-start-shown), SOURCE where the head start and the
+        reserve came from (pace_settings)."""
+        if self.room > 0:
+            room = f"{points(self.room)} points of room under it"
+        else:
+            room = "the use at it" if self.room == 0 else f"{points(-self.room)} points over it"
+        return (
+            f"{self.window.name} [{self.bar()}] (= used, | time, ^ pace line) {points(self.used)}%"
+            f" used, {points(self.elapsed)}% of the week elapsed, pace line {points(self.line)}%"
+            f" (head start {points(self.head)}%, reserve {points(self.keep)}%, {source}), {room},"
+            f" reset {stamp(self.window.reset)}"
+        )
+
+
+def burn(w: Window, at: dt.datetime, past: Past) -> tuple[float, str]:
+    """W's burn, read at AT (#lanes-start-carried): the higher of the week's average (over no
+    less than FLOOR) and the last hours' (the oldest PAST reading of the same window and reset
+    LAST old, if any). The burn a share an hour, and its figures said."""
     hour = dt.timedelta(hours=1)
     since = at - (w.reset - WEEK)
     avg = w.used / (max(since, FLOOR) / hour)
@@ -685,85 +791,106 @@ def course(w: Window, at: dt.datetime, past: Past) -> tuple[float, str]:
         if (w.name, w.reset) in ws and LAST[0] <= at - t <= LAST[1]
     )
     last = (w.used - then[0][1]) / ((at - then[0][0]) / hour) if then else None
-    burn = max(avg, last if last is not None else avg)
-    c = w.used + burn * (max(w.reset - at, dt.timedelta()) / hour)
+    rate = max(avg, last if last is not None else avg)
     floor = ", 6h floor" if since < FLOOR else ""
     recent = f"last 6h {pct(last, 2)}/h" if last is not None else "last 6h none"
-    return c, (
-        f"burn {pct(burn, 2)}/h (week average {pct(avg, 2)}/h{floor}, {recent}), reset"
-        f" {stamp(w.reset)}, course {pct(c)} at reset"
-    )
+    return rate, f"burn {pct(rate, 2)}/h (week average {pct(avg, 2)}/h{floor}, {recent})"
 
 
-Said = list[tuple[float, Window, str]]  # each window's course, the window, its figures said
-
-
-def over(said: Said, s: Settings) -> str | None:
-    """The refusal's end when a course in SAID passes 1 - the reserve (S): the line, and what to
-    wait for (the latest reset of the windows over it) or change (usage_reserve in the box
-    file); else None."""
-    keep, source = reserve(s)
-    line = 1 - keep
-    resets = [w.reset for c, w, _ in said if c > line]
-    if not resets:
+def wait(paces: list[Pace], s: Settings) -> str | None:
+    """The refusal's end when a window of PACES is at or over its line: the earliest a start is
+    allowed if nothing more is used (the latest time a line reaches its use; a use over 1 less
+    the reserve, its reset), or what to change (usage_reserve in S's box file); else None."""
+    over = [p for p in paces if p.room <= 0]
+    if not over:
         return None
+    last = max(over, key=lambda p: p.reach() or p.window.reset)
+    when = stamp(last.reach() or last.window.reset)
+    change = f"or change usage_reserve in {s.box.path}"
+    if any(p.reach() is None for p in over):
+        top = points(1 - over[0].keep)
+        until = f"until {when}" if last.reach() else f"for the reset at {when}"  # the latest
+        return (
+            f"the use is over {top}% (1 less the reserve), which no pace line reaches before the"
+            f" reset; no lane started, nothing made: wait {until}, {change}"
+        )
     return (
-        f"over {pct(line)} (reserve {pct(keep)}, usage_reserve from {source}); no lane started,"
-        f" nothing made: wait for the reset at {stamp(max(resets))}, or change usage_reserve in"
-        f" {s.box.path}"
+        f"the pace line reaches the use at {when}; no lane started, nothing made: wait until"
+        f" then, {change}"
     )
 
 
-def side(s: Settings, *, beyond: bool) -> str:
-    """The course's side of the line, 1 - the reserve (S), where no refusal ends the line: under
-    it, or over it with the refusal off (switch)."""
-    keep, source = reserve(s)
-    where = "over" if beyond else "under"
-    return f"{where} {pct(1 - keep)} (reserve {pct(keep)}, usage_reserve from {source})"
-
-
-def tightest(said: Said) -> str:
-    return max(said, key=lambda s: s[0])[2]
-
-
-def projection(r: Reading, past: Past, s: Settings, *, off: bool) -> Read | Refused:
-    """R projected per window to its reset (course); the tightest window said, Refused when a
-    course passes 1 - the reserve (S; over), unless the refusal is OFF."""
-    said: Said = []
-    for w in r.windows:
-        c, figures = course(w, r.at, past)
-        said.append((c, w, f"{w.name} {pct(w.used)} used at {stamp(r.at)} ({r.host}), {figures}"))
-    end = over(said, s)
+def standing(r: Reading, s: Settings, *, off: bool) -> Read | Refused:
+    """R against each window's pace line; the window with the least room said (Pace.said),
+    Refused when one is at or over its line (wait), unless the refusal is OFF. The rate of use
+    takes no part (#lanes-start-pace)."""
+    head, keep, source = pace_settings(s)
+    paces = [Pace(w, r.at, w.used, head, keep) for w in r.windows]
+    figures = f"{min(paces, key=lambda p: p.room).said(source)}, read at {stamp(r.at)} ({r.host})"
+    end = wait(paces, s)
     if end and not off:
-        return Refused(f"refused (usage): {tightest(said)}, {end}")
-    return Read(f"usage: {tightest(said)}, {side(s, beyond=bool(end))}")
+        return Refused(f"refused (usage): {figures}; {end}")
+    return Read(f"usage: {figures}")
 
 
 def unread(why: str, past: Past, now: dt.datetime, s: Settings, *, off: bool) -> Unread | Refused:
-    """WHY no reading, and PAST's windows of this week (reset after NOW) carried, each from its last
-    reading (course over PAST before it): Refused, unless the refusal is OFF, or Unread
+    """WHY no reading, and PAST's windows of this week (reset after NOW) carried to NOW, each from
+    its last reading at the burn measured then (burn over PAST before it), against the line at
+    NOW (#lanes-start-carried): Refused, unless the refusal is OFF, or Unread
     (`octo-feather-lane --help`, start)."""
-    last: dict[tuple[str, dt.datetime], tuple[dt.datetime, float]] = {}
-    for at, ws in past:
-        for k, used in ws.items():
-            if k[1] > now and (k not in last or at >= last[k][0]):
-                last[k] = (at, used)
+    last = latest(past, now)
     if not last:
         return Unread(
             f"usage: not read ({why}); no reading this week: the brake did not stop this start"
         )
-    said: Said = []
+    head, keep, source = pace_settings(s)
+    said: list[tuple[Pace, str]] = []
     for (name, reset), (at, used) in last.items():
         w = Window(name, used, reset)
-        c, figures = course(w, at, [p for p in past if p[0] < at])
-        then = f"last reading {name} {pct(used)} at {stamp(at)}, carried at its burn then"
-        said.append((c, w, f"{then}: {figures}"))
-    end = over(said, s)
+        rate, figures = burn(w, at, [p for p in past if p[0] < at])
+        now_used = used + rate * (max(now - at, dt.timedelta()) / dt.timedelta(hours=1))
+        then = (
+            f"last reading {name} {points(used)}% at {stamp(at)}, carried to now at its {figures}"
+        )
+        said.append((Pace(w, now, now_used, head, keep), then))
+    p, then = min(said, key=lambda x: x[0].room)
+    figures = f"{then}: {p.said(source)}"
+    end = wait([x[0] for x in said], s)
     if end and not off:
         why_now = f"usage not read now ({why})"
-        return Refused(f"refused (usage, carried): {why_now}; {tightest(said)}, {end}")
+        return Refused(f"refused (usage, carried): {why_now}; {figures}; {end}")
     go = "the brake did not stop this start"
-    return Unread(f"usage: not read ({why}); {tightest(said)}, {side(s, beyond=bool(end))}: {go}")
+    return Unread(f"usage: not read ({why}); {figures}: {go}")
+
+
+# Each window of a week, (name, reset), to its last reading: its time and the share used (latest).
+Last = dict[tuple[str, dt.datetime], tuple[dt.datetime, float]]
+
+
+def latest(past: Past, now: dt.datetime) -> Last:
+    """PAST's windows of this week (reset after NOW), each (name, reset) to its last reading: its
+    time and the share used."""
+    last: Last = {}
+    for at, ws in past:
+        for k, used in ws.items():
+            if k[1] > now and (k not in last or at >= last[k][0]):
+                last[k] = (at, used)
+    return last
+
+
+def last_read(why: str, past: Past, now: dt.datetime, s: Settings) -> Unread:
+    """WHY no reading now, and the week's bar at NOW (comms #report-usage): each window filled to
+    its last reading in PAST this week, not carried, against the line at NOW (the time's mark, the
+    share elapsed, the room) on S's head start and reserve (pace_settings), the one with the least
+    room said (Pace.said) with its reading's time; no reading this week, no bar."""
+    last = latest(past, now)
+    if not last:
+        return Unread(f"usage: not read now ({why}); no reading this week")
+    head, keep, source = pace_settings(s)
+    paces = [(Pace(Window(n, u, r), now, u, head, keep), at) for (n, r), (at, u) in last.items()]
+    p, at = min(paces, key=lambda x: x[0].room)
+    then = f"last reading at {stamp(at)}, its use not carried, against the line now"
+    return Unread(f"usage: not read now ({why}); {then}: {p.said(source)}")
 
 
 NOW = "OCTO_FEATHER_NOW"  # its rule: `octo-feather-lane --help`, start
@@ -865,8 +992,8 @@ def fetched(env: Mapping[str, str]) -> tuple[Reading | NotRead, str]:
 def usage(env: Mapping[str, str], s: Settings) -> Verdict:
     """The usage verdict on ENV (judged), S the box's settings; what each says:
     `octo-feather-lane --help`, start. Fails open by construction: anything raised past fetched's
-    own handling (the stored readings, the projection) is Unread naming only its type, so no key
-    reaches it."""
+    own handling (the stored readings, the use carried to now) is Unread naming only its type, so
+    no key reaches it."""
     try:
         return judged(env, s)
     except Exception as e:  # noqa: BLE001 (a failed reading never stops a start: #lanes-start)
@@ -876,8 +1003,24 @@ def usage(env: Mapping[str, str], s: Settings) -> Verdict:
         )
 
 
-def judged(env: Mapping[str, str], s: Settings) -> Verdict:
-    """usage's verdict, its failures left to usage."""
+def reported(env: Mapping[str, str]) -> Read | Unread:
+    """The factory report's usage on ENV (comms #report-usage): a fresh reading taken and stored as
+    a start's, said as a start says it, never refused, no setting logged: Read; not read now, the
+    bar of the week's last stored reading (last_read): Unread. Fails open by construction: a box
+    file that cannot be used, or anything raised, is Unread saying so (a raised one only its
+    type, so no key reaches it)."""
+    try:
+        s = settings(env)
+        if isinstance(s, Refused):
+            return Unread(f"usage: not read now ({s.line})")
+        return cast("Read | Unread", judged(env, s, report=True))
+    except Exception as e:  # noqa: BLE001 (a failed reading never stops the report: #factory-report)
+        return Unread(f"usage: not read now (the brake failed: {type(e).__name__})")
+
+
+def judged(env: Mapping[str, str], s: Settings, *, report: bool = False) -> Verdict:
+    """usage's verdict, its failures left to usage; with REPORT, reported's: never refused, and
+    not read now, the week's last reading not carried (last_read)."""
     path = store_path(env)
     past = stored(path)
     now, override = clock(env)
@@ -886,12 +1029,12 @@ def judged(env: Mapping[str, str], s: Settings) -> Verdict:
         why = got.why.replace(key, "[key]") if len(key) >= 8 else got.why  # noqa: PLR2004 (no real key is shorter)
         why = " ".join(why.split())[:300]  # one line, whatever the route said
         off, said = switch(s, now)
-        v = unread(why, past, now, s, off=off)
+        v = last_read(why, past, now, s) if report else unread(why, past, now, s, off=off)
         v = replace(v, line=f"{v.line}; {said}") if said else v
         return replace(v, line=f"clock overridden: {override}; {v.line}") if override else v
     ignored = f"{override} ignored, the answer's Date is now" if override else ""
     off, said = switch(s, got.at)
-    verdict = projection(got, past, s, off=off)
+    verdict = standing(got, s, off=off or report)
     if said:
         verdict = replace(verdict, line=f"{verdict.line}; {said}")
     if ignored:
