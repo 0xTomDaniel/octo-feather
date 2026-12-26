@@ -10,8 +10,8 @@
     "acceptance-retired-words": {
       "status": "built",
       "pr": 1728,
-      "record": "20261225T111003Z-4863ff2c",
-      "commit": "44c2fd03da52bf1dd0b5096286afcd3290df3350",
+      "record": "20261226T165533Z-9500c9ad",
+      "commit": "f1cce1fec7218f68a5ddb4ddde7e48a239188eb0",
       "tests": [
         "tests/check-refs.sh"
       ]
@@ -19,8 +19,8 @@
     "acceptance-pi-only": {
       "status": "built",
       "pr": 1728,
-      "record": "20261225T111003Z-ac258710",
-      "commit": "44c2fd03da52bf1dd0b5096286afcd3290df3350",
+      "record": "20261226T165534Z-1e6d7426",
+      "commit": "f1cce1fec7218f68a5ddb4ddde7e48a239188eb0",
       "tests": [
         "tests/check-refs.sh"
       ]
