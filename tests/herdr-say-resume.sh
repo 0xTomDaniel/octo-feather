@@ -14,6 +14,7 @@ ident() {
   mkdir -p "$1/octo-feather"; cp "$t/ident/octo-feather/onboarding.toml" "$1/octo-feather/"
 }
 export XDG_STATE_HOME="$t/state"; ident "$t/state"
+export PI_CODING_AGENT_DIR="$t/pi-agent"   # the start's background director reflection runs the report, whose brake reads the route here: never the box's
 mkdir -p "$t/cwd"
 # mise's state its own, also run bare outside the gate: mise in $t/cwd's mise.toml records it there, never in the caller's (#664).
 export MISE_STATE_DIR="$t/mise-state"

@@ -1,5 +1,6 @@
 report at NOW (STATE/lanes)
 owner-caught (headline, director.handoffs.jsonl): COUNTS
+usage: not read now (no PI/models.json, so no providers.anthropic route); no reading this week
 lane lane-a: issue gh1 0xTomDaniel/octo-feather "Implementer working"
   started: 2026-10-20T08:00:00Z (AGE ago)
   pr: #943 unread: GitHub: gh pr view 943 failed (error connecting to api.github.com): check PR #943 exists in 0xTomDaniel/octo-feather, and gh auth status
@@ -62,4 +63,4 @@ skill reach (Pi sessions active in the last 7 days; per role: skill read/offered
   supervisor (1 session): shape-spec 1/1
 spend.jsonl: 2 unparsable lines (6, 8)
 check-runs.jsonl: 1 unparsable line (5)
-unread: GitHub (lane-a), GitHub (0xTomDaniel/octo-feather default branch), GitHub (lane-b), GitHub (lane-c), GitHub (0xTomDaniel/spec-chat default branch), GitHub (0xTomDaniel/octo-feather prior), GitHub (0xTomDaniel/spec-chat prior)
+unread: usage, GitHub (lane-a), GitHub (0xTomDaniel/octo-feather default branch), GitHub (lane-b), GitHub (lane-c), GitHub (0xTomDaniel/spec-chat default branch), GitHub (0xTomDaniel/octo-feather prior), GitHub (0xTomDaniel/spec-chat prior)

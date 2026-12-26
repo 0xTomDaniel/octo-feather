@@ -688,6 +688,20 @@ def report_lane(rec_path: Path, agents: list[dict] | None, herdr_why: str | None
     return out + check_waits + numbers + notes
 
 
+def usage_line(unread: list[str]) -> str:
+    """The account's weekly use as the lane start's brake reads it now (lane_brake.reported, comms
+    #report-usage); `usage` under unread: when not read now. Nothing it raises stops the report."""
+    try:
+        import lane_brake
+        got = lane_brake.reported(os.environ)
+    except Exception as e:
+        unread.append("usage")
+        return f"usage: not read now (the brake failed: {type(e).__name__})"
+    if not isinstance(got, lane_brake.Read):
+        unread.append("usage")
+    return got.line
+
+
 def cmd_report(args: list[str]) -> int:
     import datetime
     if args:
@@ -698,6 +712,7 @@ def cmd_report(args: list[str]) -> int:
     unread: list[str] = []
     headline, caught = owner_caught(lanes.parent, now, unread)
     print(headline)
+    print(usage_line(unread))
     try:
         agents, herdr_why = herdr_agents(), None
     except Refuse as e:
@@ -779,6 +794,23 @@ docs/specs/comms.spec.html#factory-report. Its output, `report at <now> (<lanes 
   owner-caught (headline, director.handoffs.jsonl): <N> in the last 7 days, <M> in the 7 days before
                                                  by each finding's at; `; <K> with no readable at, not counted`
                                                  when some have none; `log none` with no log, `unread` when unreadable
+
+then the Claude account's weekly use as the lane start's brake reads it now (spec comms #report-usage;
+lane_brake.reported: a fresh reading taken and stored as a start's, `octo-feather-lane --help`, start):
+
+  usage: <window> [<bar>] (= used, | time, ^ pace line) <figures>, read at <its Date> (<host>)
+                                                 the bar and figures a start shows; never refused, no
+                                                 setting logged; `; usage brake off until <time> (...)`
+                                                 while the brake is switched off
+  usage: not read now (<why>); last reading at <at>, its use not carried, against the line now: <window> [<bar>] ...
+                                                 filled to the week's last stored reading's use; the
+                                                 time's mark, share elapsed, line and room at now
+  usage: not read now (<why>); no reading this week
+                                                 no bar; not read now, `usage` under unread:. A box
+                                                 file that cannot be used, or a failed brake, is the why;
+                                                 a director reflection reading the report (comms
+                                                 #reflection-director) takes this reading too, so a start
+                                                 whose reflection is due stores two
 
 then per lane:
 
