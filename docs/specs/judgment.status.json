@@ -10,8 +10,8 @@
     "acceptance-judge-bench": {
       "status": "built",
       "pr": 1720,
-      "record": "20261225T002212Z-c4b8c82e",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261226T163449Z-27cd6dfe",
+      "commit": "d4b1539e932c51bf3c75e764478fcf481128a367",
       "tests": [
         "tests/qa-bench.sh"
       ]

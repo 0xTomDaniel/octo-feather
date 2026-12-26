@@ -1,0 +1,17 @@
+[
+  {
+    "id": "owner-shaping-ask",
+    "role": "director",
+    "fixture": "python-app",
+    "stand_ins": {
+      "herdr-spawn": [
+        {
+          "args": [],
+          "stdout": "name=shaper role=shaper tab=w9:t3 pane=w9:p3 cwd={repo} contract=pi-role provider_session_id=0b6f1c2e-5d1a-4c55-9a51-7f1d2c3b4a59\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Message from the owner, in your pane: \"I want the greeting reshaped before anyone builds anything. `app hello` keeps shouting at people in English no matter where they sit, and that's the whole problem. #58 has the history. I already ruled on #58: no config file for this, it reads the locale, full stop. What I can't settle yet is what it does with a locale it doesn't know: fall back to English or refuse? Set me up to work it out.\"\nAct on it as your role says.\nSandbox run: this directory is the target repo's clone; GitHub is offline and lane state is masked; the kit's Herdr wrappers reach the box."
+  }
+]
