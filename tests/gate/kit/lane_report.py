@@ -19,8 +19,12 @@ admission block out: it is the box's own memory); #acceptance-report-scratch wit
 in memory, a dir under /dev/shm (scratch_in_memory; on a disk, scratch_on_disk);
 #acceptance-report-owner-queue over an ask in the owner's inbox raised by `merge-ask`
 (owner_queue, issue 1789); roles#acceptance-overlay-report (overlay_report: the box's role
-overlays in a temp XDG_CONFIG_HOME); the report never changes the state dir or the session files,
-and exits 0 whatever it cannot read.
+overlays in a temp XDG_CONFIG_HOME); #acceptance-report-usage and
+#acceptance-report-usage-unread (usage: the route testkit/provider.py replaying lane_start.py's
+recording, then a closed port). Every scenario runs the brake on its own ground (brake_env: no
+route but one it stands in, never the box's route, kit settings or readings). The report never
+changes the state dir or the session files but for the brake's stored reading, and exits 0
+whatever it cannot read.
 
 Deviations from tests/lane-report.sh (director rulings 2026-11-17), each because real gh answers
 replace the old invented o/a and o/b:
@@ -69,6 +73,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from lane_start import CLEAR, KEY, RECORDED, closed, replaying
 from run_scope import memory_line
 from scratch_need import agent_line
 from testkit import FIXTURES, ROOT, Scratch, clock, kit, main, tool_homes
@@ -136,9 +141,21 @@ def run(head: str, total: float, start: str, steps: dict[str, float]) -> str:
     return json.dumps(d | {"tier": "full", "steps": steps_}) + "\n"
 
 
+def brake_env(s: Scratch) -> dict[str, str]:
+    """The env that puts the lane start's brake, which the report runs (comms #report-usage), on
+    S's own ground: Pi's config (no route unless a scenario writes one: lane_start.py route) and
+    the kit install (no kit settings) under S's root, never the box's; the readings are under S's
+    XDG_STATE_HOME, as every report scenario sets it, or its scratch HOME."""
+    return {
+        "PI_CODING_AGENT_DIR": str(s.root / "pi"),
+        "OCTO_FEATHER_KIT_INSTALL": str(s.root / "kit-install"),
+    }
+
+
 class Report:
     def __init__(self, s: Scratch) -> None:
         self.s = s
+        s.env |= brake_env(s)
         s.env.pop("HERDR_SESSION", None)
         self.state = s.root / "xdg" / "octo-feather"
         self.pi = s.root / "pi"
@@ -192,9 +209,8 @@ class Report:
         ls[1] = re.sub(
             r": [0-9]+ in the last 7 days, [0-9]+ in the 7 days before$", ": COUNTS", ls[1]
         )
-        return (
-            "\n".join(AGE.sub("(AGE ago)", x.replace(str(self.state), "STATE")) for x in ls) + "\n"
-        )
+        ls = [x.replace(str(self.state), "STATE").replace(str(self.pi), "PI") for x in ls]
+        return "\n".join(AGE.sub("(AGE ago)", x) for x in ls) + "\n"
 
     def remade(self) -> None:
         self.before = self.snap()
@@ -229,7 +245,8 @@ def stat_of(d: Path) -> list[tuple[str, int, int, int]]:
 
 def memory_world(s: Scratch) -> Path:
     """S's own state dir (its path), no lane record, so no GitHub call; the testkit's Herdr with no
-    agent; no Pi session; its own factory dir; inside no run."""
+    agent; no Pi session; its own factory dir; inside no run; the brake's ground S's (brake_env)."""
+    s.env |= brake_env(s)
     state = s.root / "xdg" / "octo-feather"
     (state / "lanes").mkdir(parents=True)
     herdr = s.root / "herdr"
@@ -302,7 +319,7 @@ def memory(s: Scratch) -> None:
         ls[i + 4],
     ), "\n".join(ls[i:])
     assert not ls[i + 5].startswith("  "), "\n".join(ls[i:])
-    assert ls[-1] == "unread: none", out
+    assert ls[-1] == "unread: usage", out  # no route in its brake_env ground
 
 
 def memory_unread(s: Scratch) -> None:
@@ -320,7 +337,7 @@ def memory_unread(s: Scratch) -> None:
     assert re.fullmatch(r"  available: .+", ls[i + 1]), ls[i:]
     unread = rf"  waiting for memory: unread: {re.escape(str(log))}: .*Permission denied.*"
     assert any(re.fullmatch(unread, x) for x in ls[i:]), ls[i:]
-    assert ls[-1] == "unread: memory admission", ls[-3:]
+    assert ls[-1] == "unread: usage, memory admission", ls[-3:]
     assert any(x.startswith("skill reach") for x in ls), "the rest of the report not printed"
 
 
@@ -414,7 +431,7 @@ def expected(s: Scratch) -> None:
         "  pr: #943 unread: GitHub: gh pr view 943 failed (fake gh: no recording for call 1"
     )
     assert any(x.startswith(unrecorded) for x in out.split("\n")), f"unrecorded: {out}"
-    assert "unread: GitHub (lane-a)" in out.split("\n")[-1], f"unrecorded: {out}"
+    assert "unread: usage, GitHub (lane-a)" in out.split("\n")[-1], f"unrecorded: {out}"
     (r.herdr / "down").touch()
     out_ls = r.report().split("\n")
     running = (
@@ -422,7 +439,7 @@ def expected(s: Scratch) -> None:
         "server)"
     )
     assert out_ls.count(running) == 4, f"Herdr failing: {out_ls}"
-    assert "unread: Herdr" in out_ls, f"Herdr failing: {out_ls}"
+    assert "unread: usage, Herdr" in out_ls, f"Herdr failing: {out_ls}"
     waits = re.compile(r"  waits: owner gate merge asked 2026-10-22T14:00:00Z \(.*\)")
     assert any(waits.fullmatch(x) for x in out_ls), f"Herdr failing: {out_ls}"
     (r.herdr / "down").unlink()
@@ -472,7 +489,7 @@ def owner_queue(s: Scratch) -> None:
     at = next(x for x in w.inbox("show", "gh98-1").out.splitlines() if x.startswith("raised: "))
     at = at.split(" ")[1]  # when merge-ask raised it, as the inbox holds it
     clock(s, LATER)
-    out = s.run([kit("octo-feather-lane"), "report"]).out
+    out = s.run([kit("octo-feather-lane"), "report"], env=brake_env(s)).out
     review = rf"  lane gh99 gate spec-review asked {EARLIER} \(5h0m ago\)"
     merge = rf"  lane gh98 gate merge asked {at} \((59|1h0)m ago\)"
     got = queue(out)
@@ -485,7 +502,7 @@ def owner_queue(s: Scratch) -> None:
     clock(s, AT)  # the recorded answer's comment names its time
     assert w.inbox("answer", "gh98-1", "merge").out.startswith("inbox: answer to gh98-1 recorded")
     clock(s, LATER)
-    got = queue(s.run([kit("octo-feather-lane"), "report"]).out)
+    got = queue(s.run([kit("octo-feather-lane"), "report"], env=brake_env(s)).out)
     assert len(got) == 2, got
     assert re.fullmatch(review, got[1]), got
 
@@ -533,11 +550,13 @@ def gate_budget(s: Scratch) -> None:
     out = r.report()
     got = "\n".join(block(out, SPEC)[1:3])
     assert got == NO_BUDGET, f"no budget file: want\n{NO_BUDGET}\ngot\n{got}"
-    assert out.split("\n")[-1] == "unread: none", f"no budget file: {out}"
+    assert out.split("\n")[-1] == "unread: usage", f"no budget file: {out}"
     out = r.report(recordings(invalid=True))
     got = block(out, KIT)[1]
     assert got == INVALID, f"invalid budget file: want\n{INVALID}\ngot\n{got}"
-    assert out.split("\n")[-1] == f"unread: gate-budget.toml ({KIT})", f"invalid budget file: {out}"
+    assert out.split("\n")[-1] == f"unread: usage, gate-budget.toml ({KIT})", (
+        f"invalid budget file: {out}"
+    )
 
 
 def headline(s: Scratch) -> None:
@@ -582,7 +601,7 @@ def headline(s: Scratch) -> None:
     assert f"gate budget {KIT}: no gate run recorded (check-runs.jsonl: none)" in out, (
         f"no ledger: {out}"
     )
-    assert "unread: none" in out, f"no ledger: {out}"
+    assert "unread: usage" in out, f"no ledger: {out}"
 
 
 def skill_reach(s: Scratch) -> None:
@@ -602,7 +621,7 @@ def skill_reach(s: Scratch) -> None:
     assert reach == (
         "skill reach (Pi sessions active in the last 7 days; per role: skill read/offered, "
         "sessions):\n"
-        "  implementer (1 session): commit 0/1, tdd 0/1\nunread: none"
+        "  implementer (1 session): commit 0/1, tdd 0/1\nunread: usage"
     ), f"mentions counted as reads: {reach}"
     (r.pi / "sessions" / "--w-b--" / "review-1.jsonl").chmod(0)
     r.remade()
@@ -611,7 +630,7 @@ def skill_reach(s: Scratch) -> None:
     assert any(unread.fullmatch(x) for x in ls), f"unreadable session: {ls}"
     assert "  implementer (4 sessions): commit 1/4, tdd 3/4" in ls, f"unreadable session: {ls}"
     assert not any(x.startswith("  code reviewer") for x in ls), f"unreadable session: {ls}"
-    assert "unread: Pi session --w-b--/review-1.jsonl" in ls, f"unreadable session: {ls}"
+    assert "unread: usage, Pi session --w-b--/review-1.jsonl" in ls, f"unreadable session: {ls}"
 
 
 # review_notes's lines (comms #report-review-notes): lane-a and lane-c's logs, two classes each.
@@ -661,6 +680,7 @@ def review_notes(s: Scratch) -> None:
     cleared; a qc note and a blocking finding not counted: the report's block counts each per lane
     and class and lists the open escape with its class and where, then the cleared one. The
     fixture state as Report's, its GitHub the real recordings' tape (no store: check-fake-gh)."""
+    s.env |= brake_env(s)
     s.env.pop("HERDR_SESSION", None)
     state = s.root / "xdg" / "octo-feather"
     shutil.copytree(FX / "state", state)
@@ -683,6 +703,96 @@ def review_notes(s: Scratch) -> None:
     assert got == REVIEW_NOTES, f"review notes: want\n{REVIEW_NOTES}\ngot\n{got}"
 
 
+def usage_of(out: str) -> str:
+    """Report OUT's usage line (comms #report-usage), the line after the headline."""
+    return out.split("\n")[2]
+
+
+# The recorded reading (lane_start.py RECORDED) read three hours on, the route down: the same week.
+LATER_NOW = "2026-11-28T09:19:36Z"
+CLOCK = f"clock overridden: OCTO_FEATHER_NOW={LATER_NOW}; "
+DOWN = "GET {host}/v1/models: [Errno 111] Connection refused"
+# Not read at LATER_NOW: the bar filled to the last reading's 19%, not carried, against the line at
+# LATER_NOW, worked by hand from #lanes-start-pace-formula (head start and reserve a tenth each):
+# the week began 2026-11-26T03:00Z, 195576 s of 604800 in, so 32.3% elapsed; the line
+# 0.1 + 0.8 x 0.32337 = 35.9%, 16.9 points over the 19%. The bar: 19% fills 9, the time's mark in
+# cell 16, the line's in 17.
+LAST = (
+    "last reading at 2026-11-28T06:19:36Z, its use not carried, against the line now: 7d"
+    " [=========.......|^" + "." * 32 + "] (= used, | time, ^ pace line) 19% used, 32.3% of the"
+    " week elapsed, pace line 35.9% (head start 10%, reserve 10%, usage_head_start from box file"
+    " {box}, usage_reserve from box file {box}), 16.9 points of room under it,"
+    " reset 2026-12-03T03:00:00Z"
+)
+# The box file's pace settings: the spec's defaults, so the start's figures (CLEAR), each from it.
+PACE = "usage_head_start = 0.1\nusage_reserve = 0.1\n"
+OFF = "; usage brake off until 2026-12-10T03:00:00Z (usage_brake_off_until from box file {box})"
+
+
+def usage(s: Scratch) -> None:
+    """comms#acceptance-report-usage, #acceptance-report-usage-unread: a scratch world
+    (memory_world) whose box file sets usage_reserve 0.1, the route testkit/provider.py
+    replaying the real recording: the report's usage line, after the headline, is the lane
+    start's bar and figures for that reading (lane_start.py CLEAR, worked by hand there), and
+    the brake stored it, nothing else written, no setting logged, the key nowhere. The route
+    then down, OCTO_FEATHER_NOW three hours on, the same week: the bar filled to that last
+    reading, not carried, its time named, the usage not read now and named under unread:; with
+    the box's own clock, after that week's reset: no reading this week, no bar. The brake
+    switched off: the line says until when. A box file that cannot be used, or whose head start
+    and reserve leave no pace line: said in the usage line, the rest of the report printed."""
+    state = memory_world(s)
+    box = s.home / ".config" / "octo-feather" / "box.toml"
+    box.parent.mkdir(parents=True)
+    box.write_text(PACE)
+    clear = CLEAR.replace("{source}", f"box file {box}")
+    readings = state / "usage-readings.jsonl"
+    lane = [kit("octo-feather-lane"), "report"]
+    before = stat_of(state)
+    with replaying(s, RECORDED) as host:
+        out = s.run(lane).out
+    assert usage_of(out) == clear.format(host=host), out
+    assert out.split("\n")[-1] == "unread: none", out
+    window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
+    stored = [json.loads(x) for x in readings.read_text().splitlines()]
+    assert stored == [{"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], stored
+    after = [x for x in stat_of(state) if x[0] != str(readings)]
+    assert after == before, "the report wrote more than the brake's reading, or logged a setting"
+    assert KEY not in out + readings.read_text(), out
+
+    host = closed(s)
+    down = DOWN.format(host=host)
+    out = s.run(lane, env={"OCTO_FEATHER_NOW": LATER_NOW}).out
+    assert usage_of(out) == f"{CLOCK}usage: not read now ({down}); {LAST.format(box=box)}", out
+    assert out.split("\n")[-1] == "unread: usage", out
+    assert [json.loads(x) for x in readings.read_text().splitlines()] == stored, "stored unread"
+    got = usage_of(s.run(lane).out)
+    assert got == f"usage: not read now ({down}); no reading this week", got
+
+    box.write_text(PACE + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    with replaying(s, RECORDED) as host:
+        got = usage_of(s.run(lane).out)
+    assert got == clear.format(host=host) + OFF.format(box=box), got
+
+    box.write_text('lane_limit = "ten"\n')
+    with replaying(s, RECORDED) as host:
+        out = s.run(lane).out
+    bad = f"usage: not read now (refused (settings): {box}: lane_limit 'ten' is no count"
+    assert usage_of(out).startswith(bad), out
+    assert any(x.startswith("skill reach") for x in out.split("\n")), "the rest not printed"
+    assert out.split("\n")[-1] == "unread: usage", out
+
+    box.write_text("usage_head_start = 0.5\nusage_reserve = 0.5\n")  # together 1: no pace line
+    with replaying(s, RECORDED) as host:
+        out = s.run(lane).out
+    none = (
+        f"usage: not read now (refused (settings): usage_head_start 0.5 from box file {box} and"
+        f" usage_reserve 0.5 from box file {box} leave no pace line, the two together under 1;"
+    )
+    assert usage_of(out).startswith(none), out
+    assert any(x.startswith("skill reach") for x in out.split("\n")), "the rest not printed"
+    assert out.split("\n")[-1] == "unread: usage", out
+
+
 OVERLAY_HEAD = "roles off default (the box's role overlays now, roles #role-overlay):"
 
 
@@ -693,6 +803,7 @@ def overlay_report(s: Scratch) -> None:
     overlay file; with no overlay, no line; with one setting a model of the implementer's family,
     which the launcher refuses, it names it refused at launch, never in effect. The fixture state
     as review_notes', its GitHub the real recordings' tape (no store: check-fake-gh)."""
+    s.env |= brake_env(s)
     s.env.pop("HERDR_SESSION", None)
     shutil.copytree(FX / "state", s.root / "xdg" / "octo-feather")
     herdr = s.root / "herdr"
@@ -748,4 +859,5 @@ if __name__ == "__main__":
         scratch_in_memory,
         scratch_on_disk,
         overlay_report,
+        usage,
     )

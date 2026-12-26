@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING, cast
 
 from herdr_messaging import herdr_world
 from lane_ci_start import BASE
+from lane_report import brake_env
 from lane_review_resolution import PR, Lane, build
 from lane_verdict_severe import Tape
 from testkit import Ran, clock, kit, main
@@ -203,7 +204,7 @@ def escape_clear(s: Scratch) -> None:
     w.escape(0, "--clear", CLASS, "app.py", h["n2"])
     err = w.escape(1, "--clear", CLASS, "app.py", h["n2"]).err
     assert f"no open escape of class {CLASS} at app.py" in err, err
-    out = s.run([kit("octo-feather-lane"), "report"]).out.split("\n")
+    out = s.run([kit("octo-feather-lane"), "report"], env=brake_env(s)).out.split("\n")
     i = out.index("escapes (lanes/*.handoffs.jsonl, lanes/archive/*.handoffs.jsonl):")
     got = [x.split(" (lane ", 1)[0] for x in out[i + 1 : i + 3]]
     by = f"by {h['n2'][:12]}"
@@ -224,7 +225,7 @@ def escape_clear(s: Scratch) -> None:
     w.escape(0, "gh1300", CLASS, "app.py", URL2)
     w.escape(0, "--clear", CLASS, "app.py", h["n2"])
     w.escape(0, "gh1300", CLASS, "app.py", URL3)
-    out = s.run([kit("octo-feather-lane"), "report"]).out.split("\n")
+    out = s.run([kit("octo-feather-lane"), "report"], env=brake_env(s)).out.split("\n")
     opened = [x.split(" (lane ", 1)[0] for x in out if x.startswith("  open: ")]
     assert opened == [f"  open: class {CLASS} at app.py, seen {URL3}"], out
     ats = [

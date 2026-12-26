@@ -26,6 +26,7 @@ import os
 import re
 from typing import TYPE_CHECKING
 
+from lane_report import brake_env
 from testkit import ROOT, Scratch, main
 from testkit.template import Repo, plant_rules
 
@@ -128,7 +129,7 @@ def gate_budget(r: Repo, h: str) -> None:
         rf"{budget}"
     )
     slow = r"  slowest: .*tests/gate\.test\.ts > check-scripts [0-9.]+s"
-    out = r.run("octo-feather-lane", "report", env=e, nopy=False).out
+    out = r.run("octo-feather-lane", "report", env=e | brake_env(s), nopy=False).out
     block = out[out.find("gate budget o/r:") :]
     assert block.startswith(
         "gate budget o/r: the latest passed full gate run against gate-budget.toml on o/r's "
