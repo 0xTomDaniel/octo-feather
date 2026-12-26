@@ -480,8 +480,9 @@ class Feature:
         except Exception as e:  # noqa: BLE001  a check that cannot evaluate fails its case
             print(f"check error: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             passed = False
-        verdict = "PASS" if passed and clean else "FAIL"
-        self.summary(f"{verdict} {name}: {(d / f'{name}.cmd').read_text().rstrip(chr(10))}")
+        lost = "qc sandbox: FAIL copy Pi" in out + err   # its judge never started: never a pass (QC_SANDBOX_DRIVES)
+        verdict = "PASS" if passed and clean and not lost else "FAIL"
+        self.summary(f"{verdict} {name}: {'(qc sandbox could not copy Pi config) ' * lost}{(d / f'{name}.cmd').read_text().rstrip(chr(10))}")
         for label, text in (("stdout", out), ("stderr", err)):
             for ln in text.splitlines():
                 print(f"    {label}: {ln}")
