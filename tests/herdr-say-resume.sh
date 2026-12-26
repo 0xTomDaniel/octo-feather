@@ -7,6 +7,9 @@
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+# The launches' reach proofs (scripts/reach.py) in this test's own Pi agent dir, their probes answered by the
+# probe's stub pi (tests/fixtures/pi-probe): never the box's Pi dir or route.
+export PI_CODING_AGENT_DIR="$t/agent" PATH="$kit/tests/fixtures/pi-probe:$PATH"
 # ident DIR: the commit identity a role launch needs (#665) in state dir DIR: set once through pi-role --set-identity,
 # its file copied for each later DIR (one Python start, not one per case: the CPU budget).
 ident() {

@@ -684,6 +684,48 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/code-reviewer
 [demo."roles#acceptance-compaction-point"]
 covers = ["agents/implementer.md", "extensions/compaction-point.ts", "extensions/skills-loaded.ts", "pi-version", "schemas/box-settings.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/compaction_point.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
 
+# Proven by its tagged test tests/gate/kit/test_launch_reach.py::test_reach_proof (pi-role --json agents/implementer.md, a box
+# role overlay, real Pi against the testkit provider; a model no launch on the box used, served by the testkit provider: started, one probe, stderr says proved now with the record's provider and model): no command, the gate's
+# capture of that test is the record. Covers: the launch, the reach module, the overlay's loader and schema, the item's
+# own files.
+[demo."roles#acceptance-reach-proof"]
+covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_launch_reach.py::test_reach_once (pi-role --json agents/implementer.md, a box
+# role overlay, real Pi against the testkit provider; a second launch on that model: no probe, stderr names the proof it used): no command, the gate's
+# capture of that test is the record. Covers: the launch, the reach module, the overlay's loader and schema, the item's
+# own files.
+[demo."roles#acceptance-reach-once"]
+covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_launch_reach.py::test_reach_unserved (pi-role --json agents/implementer.md, a box
+# role overlay, real Pi against the testkit provider; an id the route does not serve (provider --serve, 400): refused, naming the model, what the record showed and the fix): no command, the gate's
+# capture of that test is the record. Covers: the launch, the reach module, the overlay's loader and schema, the item's
+# own files.
+[demo."roles#acceptance-reach-unserved"]
+covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_launch_reach.py::test_reach_other_model (pi-role --json agents/implementer.md, a box
+# role overlay, real Pi against the testkit provider; an id Pi fuzzy-matches to another: refused, naming the record's provider and model and the fix): no command, the gate's
+# capture of that test is the record. Covers: the launch, the reach module, the overlay's loader and schema, the item's
+# own files.
+[demo."roles#acceptance-reach-other-model"]
+covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_launch_reach.py::test_reach_redone (pi-role --json agents/implementer.md, a box
+# role overlay, real Pi against the testkit provider; the box's Pi models file changed: the next launch proves again and says why): no command, the gate's
+# capture of that test is the record. Covers: the launch, the reach module, the overlay's loader and schema, the item's
+# own files.
+[demo."roles#acceptance-reach-redone"]
+covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_launch_reach.py::test_reach_window (pi-role --json agents/implementer.md, a box
+# role overlay, real Pi against the testkit provider; the models file declaring no contextWindow, Pi's default window under the
+# compaction point: started, stderr names both; at the point: no such line): no command, the gate's capture of that test is the
+# record. Covers: the launch, the reach module, the overlay's loader and schema, the item's own files.
+[demo."roles#acceptance-reach-window"]
+covers = ["agents/implementer.md", "pi-version", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/reach.py", "tests/gate/kit/launch_reach.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test tests/gate/kit/test_compaction_point.py::test_compaction_defaults (no box settings file, the
 # code reviewer's overlay setting google/gemini-4-neon, thinking medium: pi-role --json agents/implementer.md, then
 # agents/code-reviewer.md, each exit 0, the reviewer's --model Google's, each stderr naming its model's vendor's point

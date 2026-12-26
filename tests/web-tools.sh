@@ -103,6 +103,15 @@ for _ in $(seq 50); do [[ -s "$t/port" ]] && break; sleep 0.1; done
 [[ -s "$t/port" ]] || fail "fake provider did not start"
 printf '{"providers":{"fake":{"baseUrl":"http://127.0.0.1:%s/v1","api":"openai-completions","apiKey":"x","models":[{"id":"fake"}]}}}\n' \
   "$(cat "$t/port")" > "$t/agent/models.json"
+# The box's reach proofs (scripts/reach.py), their probes answered by the probe's stub pi (tests/fixtures/pi-probe),
+# never the provider whose log the cases read: fake/fake in the agent dir the runs use; each tab role's own model
+# (anthropic's, the code reviewer's openai's) in the home's, which the tab launches use.
+for at in "PI_CODING_AGENT_DIR=$t/agent:director:--model fake/fake" "HOME=$t/home:director:" "HOME=$t/home:code-reviewer:"; do
+  IFS=: read -r dir role more <<<"$at"
+  # shellcheck disable=SC2086  # more: no arg, or --model and its value
+  (cd "$t/repo" && env -i PATH="$kit/tests/fixtures/pi-probe:$PATH" HOME="$t/home" XDG_CACHE_HOME="$t/cache" XDG_STATE_HOME="$t/state" \
+    "$dir" "$t/kit/scripts/pi-role" --json "$t/kit/agents/$role.md" $more >/dev/null 2>&1) || fail "no reach proof ($at)"
+done
 
 # run ROLE: the role started headless in the target repo; prints what seen.py reads.
 run() {
@@ -144,8 +153,8 @@ tab() {
   (cd "$t/repo" && env FAKE_HERDR_DIR="$d" PATH="$t/hbin:$PATH" HOME="$t/home" XDG_CACHE_HOME="$t/cache" XDG_STATE_HOME="$t/state" \
     HERDR_PANE_ID=w9:p0 "$t/kit/.agents/spawn/herdr-comms/assets/herdr-spawn" --workspace w9 --name "$1" --role "$1" \
     --cwd "$t/repo" >/dev/null 2>"$d/err") || fail "tab: herdr-spawn --role $1 failed: $(cat "$d/err")"
-  local want_args; want_args="$(cd "$t/repo" && XDG_CACHE_HOME="$t/cache" XDG_STATE_HOME="$t/state" \
-    "$t/kit/scripts/pi-role" --json "$t/kit/agents/$1.md" 2>/dev/null | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)["args"]))')"
+  local want_args; want_args="$(cd "$t/repo" && HOME="$t/home" XDG_CACHE_HOME="$t/cache" XDG_STATE_HOME="$t/state" \
+    "$t/kit/scripts/pi-role" --args "$t/kit/agents/$1.md" 2>/dev/null | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)["args"]))')"
   [[ "$(head -n -4 "$d/start-argv")" == "$want_args" && "$(tail -n 4 "$d/start-argv" | head -1)" == --session-id \
     && "$(tail -n 2 "$d/start-argv" | tr '\n' ' ')" == "--extension $(XDG_STATE_HOME="$t/state" "$t/kit/scripts/octo-feather-state")/herdr-pi/$(tail -n 3 "$d/start-argv" | head -1)/herdr-agent-state.ts " ]] \
     || fail "tab: $1's tab argv is not its pi-role --json args plus --session-id and Herdr's Pi integration: $(cat "$d/start-argv")"

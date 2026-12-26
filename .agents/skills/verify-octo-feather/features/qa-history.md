@@ -25,7 +25,7 @@ Preconditions:
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive qa-history`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/qa-history/`.
 
-The drive writes a scratch suite `vh` with one case, `tree` (role implementer, `fixture` `{"repo": "kit", "commit": <HEAD>}`), and runs this checkout's `octo-feather-qa` and `check-evals` through the contract's entry, artifacts under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/qa-history/out`. The role's model is the stub `pi` (`QA_STUB_PI` in the helper, first on PATH and on the qa sandbox's PATH): with `TREE` in the task it reports the case repo's tracked file count, its commit count and whether a deep kit path is there. No real model is called.
+The drive writes a scratch suite `vh` with one case, `tree` (role implementer, `fixture` `{"repo": "kit", "commit": <HEAD>}`), and runs this checkout's `octo-feather-qa` and `check-evals` through the contract's entry, artifacts under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/qa-history/out`. The role's model is the stub `pi` (`QA_STUB_PI` in the helper, first on PATH and on the qa sandbox's PATH): with `TREE` in the task it reports the case repo's tracked file count, its commit count and whether a deep kit path is there. Its first line answers a launch's reach probe (`pi-role --help`, Reach proof) with the kit's probe stub `tests/fixtures/pi-probe`. No real model is called.
 
 - **Whole tree** (`whole-tree`). Observe exit 0, `PASS vh/tree`, and `whole-tree.obs.said` equal to `whole-tree.obs.want`.
 - **Unknown commit** (`unknown-commit`). Observe exit 1 naming the case and `fixture.commit`.

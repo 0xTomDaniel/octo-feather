@@ -34,7 +34,7 @@ for bad in missing.ts ../extensions/results-on-wake.ts; do
   sed "s|^extensions: .*|extensions: $bad|" "$kit/agents/supervisor.md" > "$t/kit/agents/supervisor.md"
   if "$t/kit/scripts/check-roles" >/dev/null 2>"$t/cr"; then echo "check-roles test: check-roles passed extensions: $bad" >&2; exit 1; fi
   grep -qF "agents/supervisor.md: extension \`$bad\` is no file name in extensions/" "$t/cr" || { echo "check-roles test: check-roles did not name supervisor.md and $bad: $(cat "$t/cr")" >&2; exit 1; }
-  if (cd "$t/gh1" && "$t/kit/scripts/pi-role" --json "$t/kit/agents/supervisor.md" >/dev/null 2>"$t/pr"); then echo "check-roles test: pi-role launched with extensions: $bad" >&2; exit 1; fi
+  if (cd "$t/gh1" && XDG_CONFIG_HOME="$t" "$t/kit/scripts/pi-role" --json "$t/kit/agents/supervisor.md" >/dev/null 2>"$t/pr"); then echo "check-roles test: pi-role launched with extensions: $bad" >&2; exit 1; fi
   grep -qF "extension '$bad' is no file in" "$t/pr" || { echo "check-roles test: pi-role did not name $bad: $(cat "$t/pr")" >&2; exit 1; }
 done
 cp "$kit/agents/supervisor.md" "$t/kit/agents/supervisor.md"

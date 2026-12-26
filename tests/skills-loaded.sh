@@ -60,6 +60,11 @@ for _ in $(seq 50); do [[ -s "$t/port" ]] && break; sleep 0.1; done
 [[ -s "$t/port" ]] || fail "fake provider did not start"
 printf '{"providers":{"fake":{"baseUrl":"http://127.0.0.1:%s/v1","api":"openai-completions","apiKey":"x","models":[{"id":"fake"}]}}}\n' \
   "$(cat "$t/port")" > "$t/agent/models.json"
+# The box's reach proof of fake/fake (scripts/reach.py), its probe answered by the probe's stub pi
+# (tests/fixtures/pi-probe), never the provider whose log the cases read.
+(cd "$tgt" && env -i PATH="$kit/tests/fixtures/pi-probe:$PATH" HOME="$t/home" XDG_CACHE_HOME="$t/cache" PI_CODING_AGENT_DIR="$t/agent" \
+  XDG_STATE_HOME="$t/state" "$t/kit/scripts/pi-role" --json "$t/kit/agents/implementer.md" --model fake/fake >/dev/null 2>&1) \
+  || fail "no reach proof of fake/fake"
 
 # start ROLE [ARGS...]: pi-role in the target, private home; sets rc, out (stdout), err (stderr); empties the log.
 start() {

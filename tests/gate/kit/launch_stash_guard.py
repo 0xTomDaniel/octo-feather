@@ -10,16 +10,19 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from testkit import ROOT, Ran, Scratch, kit, main
+from testkit.pi_probe import probe_line
 
 WIP = "git commit -am wip"
 # The stand-in pi (Pi, which the kit does not own): launched as a role, it runs $STUB_RUN in its
 # shell and exits with that shell's exit; any other call does nothing.
 PI = (
     "#!/bin/sh\n"
-    'case " $* " in *" --octo-feather-role "*) ;; *) exit 0 ;; esac\n'
+    + probe_line(sys.executable)  # a launch's reach probe answered (testkit/pi_probe.py)
+    + 'case " $* " in *" --octo-feather-role "*) ;; *) exit 0 ;; esac\n'
     'exec sh -c "$STUB_RUN"\n'
 )
 

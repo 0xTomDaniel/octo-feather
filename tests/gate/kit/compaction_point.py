@@ -34,7 +34,7 @@ from typing import cast
 
 from role_overlay import args_of, flag, overlay
 from tab_headless_same import bench
-from testkit import HERE, Scratch, main, tool_homes
+from testkit import HERE, Scratch, main, proved, tool_homes
 from testkit.edge import SessionEntry, session
 
 ROLE = "implementer"
@@ -89,6 +89,7 @@ def headless(
         agent = Path(s.env["PI_CODING_AGENT_DIR"])
         agent.mkdir(parents=True, exist_ok=True)
         (agent / "models.json").write_text(json.dumps({"providers": {vendor: at}}))
+        proved(s, kit, ROLE, log, overlaid=True)  # its reach proof, its probe out of the log
         err = s.run(
             [str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{ROLE}.md"), "-p", "go"],
             cwd=target,

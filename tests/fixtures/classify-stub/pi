@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stub `pi` at the classifier boundary, first on PATH for a test or a verify drive.
 
+A launch's reach probe gets its session record (testkit/pi_probe.py).
 `pi --version` exits 0. An extension command (`pi ... -e EXT -p "/cmd args"`, the kit's one
 classify path) runs for real under node with harness.mjs here: a stub model registry listing one
 classifier, STUB_KIT (default: the kit's judgment model, evals/judgment-model.json), and each
@@ -19,12 +20,17 @@ scratch target, qc's advice run) resolves no version and, the qc sandbox turning
 system fallback off (docs/adr/0022), fails (#465).
 """
 
+import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 here = Path(__file__).resolve().parent
 a = sys.argv[1:]
@@ -32,6 +38,15 @@ if os.environ.get("STUB_LAUNCHED"):
     with Path(os.environ["STUB_LAUNCHED"]).open("a") as f:
         f.write(json.dumps(a) + "\n")
 if a == ["--version"]:
+    sys.exit(0)
+PROBE = here.parents[1] / "gate" / "kit" / "testkit" / "pi_probe.py"
+probe = importlib.util.spec_from_file_location("pi_probe", PROBE)
+assert probe
+assert probe.loader
+pi_probe = importlib.util.module_from_spec(probe)
+probe.loader.exec_module(pi_probe)
+answered = cast("Callable[[list[str]], bool]", pi_probe.answered)
+if answered(a):  # a launch's reach probe: its session record (testkit/pi_probe.py)
     sys.exit(0)
 if "-p" not in a or "-e" not in a or not a[a.index("-p") + 1].startswith("/"):
     sys.exit(f"stub pi: only an extension command, got {a}")

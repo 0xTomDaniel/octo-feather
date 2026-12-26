@@ -145,3 +145,4 @@ The world, under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/lane-start/`: the kit's t
 - The drive's director runs in Herdr session `verify` (HERDR_SESSION), so its state dir and lanes are `sessions/verify/` under the top state dir, and the room refusal names its lanes `(session verify)`.
 - What counts as parked: `octo-feather-lane --help`, start. The drive's parked lanes are hand-off logs and records only, with no Herdr agent behind them, as a parked supervisor has none.
 - The world's `prompts` holds one line per prompt, `PANE<TAB>TEXT`, so a multi-line brief spans lines there.
+- The director's env puts the kit's probe stub `tests/fixtures/pi-probe` first on PATH: each supervisor launch's reach probe (`pi-role --help`, Reach proof) is answered there, never by the replayed route, and kept in the scratch agent dir.

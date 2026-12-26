@@ -843,7 +843,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     exit "$bad"
 
 # Box setup, never in install-check or the gate (spec remote#host-models): one short call through Pi to each model a
-# role file names (pi-role --json reads the frontmatter), no tools, no skills, no session, and one classify call to the
+# role file names (pi-role --args reads the frontmatter), no tools, no skills, no session, and one classify call to the
 # kit's judgment model (octo-feather-qa reads evals/judgment-model.json; its bench extension makes the call, outside
 # the qc sandbox); each model ok, its key REJECTED or the proxy UNREACHABLE, with its users and the fix. Pi reads the
 # key from its own provider config or environment: the key never goes on a command line and no line prints it (an
@@ -859,10 +859,10 @@ install-check-models:
     bad, roles = 0, {}
     for f in sorted(glob.glob(os.path.join(root, "agents", "*.md"))):
         role = os.path.basename(f)[:-3]
-        r = subprocess.run([os.path.join(root, "scripts", "pi-role"), "--json", f], capture_output=True, text=True, cwd=root, stdin=subprocess.DEVNULL)
+        r = subprocess.run([os.path.join(root, "scripts", "pi-role"), "--args", f], capture_output=True, text=True, cwd=root, stdin=subprocess.DEVNULL)
         try: args = json.loads(r.stdout)["args"]
         except (ValueError, KeyError, TypeError):
-            print(f"model  {role} UNREADABLE pi-role --json {f} failed: {(r.stderr.strip().splitlines() or ["no output"])[-1]}; fix the role file (scripts/check-roles names the problem)"); bad = 1; continue
+            print(f"model  {role} UNREADABLE pi-role --args {f} failed: {(r.stderr.strip().splitlines() or ["no output"])[-1]}; fix the role file (scripts/check-roles names the problem)"); bad = 1; continue
         if "--model" in args: roles.setdefault(args[args.index("--model") + 1], []).append(role)
     s = iu.spec_from_loader("qa", im.SourceFileLoader("qa", os.path.join(root, "scripts", "octo-feather-qa"))); qa = iu.module_from_spec(s); s.loader.exec_module(qa)
     judge = None

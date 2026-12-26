@@ -521,7 +521,8 @@ def launcher(model: str = OLD, extra: str = "", more: str = "") -> tuple[tuple[s
 
 def verdict_launcher(s: Scratch) -> None:
     """--verdict in the judged repo (the launcher clause: quality #qc-fallback) on runs stored at
-    a kit whose launcher answers, at heads: the launcher reworded (fresh, 0); its --json adding an
+    a kit whose launcher answers, at heads: the launcher reworded (fresh, 0); one answering --args
+    and refusing --json (fresh, 0); its --json adding an
     extension (77, naming it); the role file's model line moved, the launcher naming the new model
     (stale by model, 0); and runs stored at a kit whose launcher refuses --print-env (77, naming
     it)."""
@@ -539,6 +540,18 @@ def verdict_launcher(s: Scratch) -> None:
         f"PASS s1/c1: stored PASS, run {RUN}, kit {sha[:12]}, runs 2/2 passed; fresh at HEAD {h2}"
     ], lines
     assert (js[0]["stale"], js[0]["insufficient"]) == ([], []), js
+    # the head's launcher answers --args as --json and refuses --json (a launch it cannot start
+    # offline); the runs' kit's has no --args
+    offline = (
+        '[ "$1" = --json ] && { echo "no proof, offline" >&2; exit 1; }\n'
+        '[ "$1" = --args ] && shift && set -- --json "$@"\n'
+    )
+    change(s, r, h1, launcher(more=offline))
+    h4 = s.git(r, "rev-parse", "HEAD")[:12]
+    lines, _, js = said(s, r, PIN, want=0)
+    assert lines == [
+        f"PASS s1/c1: stored PASS, run {RUN}, kit {sha[:12]}, runs 2/2 passed; fresh at HEAD {h4}"
+    ], lines
     change(s, r, h1, launcher(extra=', "--extension", "f.ts"'))
     lines, err, js = said(s, r, PIN, want=INSUFFICIENT)
     assert lines[0].startswith(f"INSUFFICIENT s1/c1: stored PASS, run {RUN}"), lines
