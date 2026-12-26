@@ -123,12 +123,33 @@ def case_env(env: dict[str, str] | None = None) -> dict[str, str]:
     the run's scratch (XDG_STATE_HOME) unless ENV names one or a scratch HOME, Pi's config the scratch HOME's, else one
     with no anthropic route (pi_without_route), unless ENV names one, then ENV. A drive never writes under the caller's
     state, and never reaches the box's model route: the report, each start, archive and reflection run the lane start's
-    brake, which reads it from Pi's config (comms #report-usage)."""
+    brake, which reads it from Pi's config (comms #report-usage). A drive of QC_SANDBOX_DRIVES gets the caller's Pi
+    config in its place."""
     env = env or {}
     own = {k: v for k, v in os.environ.items() if k in DRIVER_KEEPS or not k.startswith(DRIVER_LEAKS)}
     state = {} if "HOME" in env else {"XDG_STATE_HOME": str(RUN_DIR / "scratch" / "state")}
-    pi = str(Path(env["HOME"]) / ".pi" / "agent") if "HOME" in env else pi_without_route(RUN_DIR / "scratch" / "pi-agent")
+    pi = (str(Path(env["HOME"]) / ".pi" / "agent") if "HOME" in env
+          else str(caller_pi()) if DRIVING.get("feature") in QC_SANDBOX_DRIVES
+          else pi_without_route(RUN_DIR / "scratch" / "pi-agent"))
     return own | state | {"PI_CODING_AGENT_DIR": pi} | env
+
+
+# The feature being driven (cmd_drive), for case_env.
+DRIVING: dict[str, str] = {}
+# The drives whose commands run qc's sandbox with Pi (a judge, a qa run). The sandbox makes /tmp private and keeps no
+# Pi config dir there (octo-feather-qc sandboxed(), its keep list), so pi_without_route's, under RUN_DIR, fails its Pi
+# copy and the judge never starts: they read the caller's Pi config, as before #1904. Their judges' pi is a stub or the
+# advisory route, and none runs the brake with it (capture-any-runner's report names its own Pi config).
+QC_SANDBOX_DRIVES = frozenset({
+    "capture-any-runner", "one-execution", "pilot-pr", "prototype-compare", "qa-analyst", "qa-baseline", "qa-history",
+    "qa-review", "qa-runs", "qc-advisory", "qc-browser", "qc-capture", "qc-eval-verdict", "qc-fallback",
+    "qc-insufficient", "qc-reprove", "qc-sandbox", "qc-sandbox-cost", "qc-stale", "starter-acceptance",
+})
+
+
+def caller_pi() -> Path:
+    """The caller's Pi config dir: PI_CODING_AGENT_DIR, else ~/.pi/agent (Pi's own rule)."""
+    return Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi" / "agent")
 
 
 @functools.cache
@@ -137,7 +158,7 @@ def pi_without_route(d: Path) -> str:
     entry of the caller's (PI_CODING_AGENT_DIR, else ~/.pi/agent) linked but models.json, copied without
     providers.anthropic, so a live role's model (the reflector's) runs as on the box while the lane start's brake, which
     the report runs (comms #report-usage), finds no route and never reaches the box's. D, as a string."""
-    src = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi" / "agent")
+    src = caller_pi()
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     for p in sorted(src.iterdir()) if src.is_dir() else []:
@@ -459,8 +480,9 @@ class Feature:
         except Exception as e:  # noqa: BLE001  a check that cannot evaluate fails its case
             print(f"check error: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             passed = False
-        verdict = "PASS" if passed and clean else "FAIL"
-        self.summary(f"{verdict} {name}: {(d / f'{name}.cmd').read_text().rstrip(chr(10))}")
+        lost = "qc sandbox: FAIL copy Pi" in out + err   # its judge never started: never a pass (QC_SANDBOX_DRIVES)
+        verdict = "PASS" if passed and clean and not lost else "FAIL"
+        self.summary(f"{verdict} {name}: {'(qc sandbox could not copy Pi config) ' * lost}{(d / f'{name}.cmd').read_text().rstrip(chr(10))}")
         for label, text in (("stdout", out), ("stderr", err)):
             for ln in text.splitlines():
                 print(f"    {label}: {ln}")
@@ -626,9 +648,12 @@ def drive_install_check(f: Feature) -> None:
             and re.search(r"(?m)^tracker \S+ \(target " + re.escape(c.kit) + r"\)$", c.out))
     # The model check, its own recipe (spec remote#host-models), offline: each role model's call cannot reach the
     # proxy, so no model is called and each is UNREACHABLE with its roles and the fix; the key never printed.
-    f.pre = NETNS
+    # Pi's own config, the box's role models in it (case_env's default strips providers.anthropic): reachable from no
+    # route inside the case's own network namespace.
+    before = f.env
+    f.pre, f.env = NETNS, {**f.env, "PI_CODING_AGENT_DIR": str(caller_pi())}
     f.run("models-offline", "just", "--justfile", f"{f.s.repo}/justfile", "install-check-models")
-    f.pre = []
+    f.pre, f.env = [], before
     f.check("models-offline", lambda c: c.code == 1
             and re.search(r"(?m)^models pi /\S+ \(one short call per role model", c.out)
             and re.search(r"(?m)^model  \S+/\S+ UNREACHABLE \(.*\) for roles \S.*; the model proxy for provider \S+ did not answer: .*just install-check-models$", c.out)
@@ -10020,6 +10045,7 @@ def cmd_drive(feature: str | None) -> int:
     d.mkdir(parents=True)
     (d / "summary.txt").write_text(f"{feature} @ rev {s.rev}, {now()}\n")
     f = Feature(s=s, d=d)
+    DRIVING["feature"] = feature
     try:
         DRIVES[feature](f)
     except Exception as e:  # noqa: BLE001  a drive that cannot go on (a qc sandbox failed before its report) fails, recorded
