@@ -10,6 +10,49 @@ through the `case` fixture (tests/gate/kit/conftest.py), so a qc capture, which 
 item's command in its sandbox with its own /tmp, sees the whole scenario (quality spec
 #qc-capture). A setup several items repeat is prepared once per gate run (Scratch.prepare). A
 missing fixture fails naming it.
+
+The machine's real state a worktree's run could reach (quality #recipes-tests-own-state), the one
+list: each piece, who could reach it, and what keeps a draft from changing it. STATE is the state
+folder made for each gate run, XDG_STATE_HOME for whatever its items run (tests/gate/own_state.py);
+a Scratch's commands get a HOME of their own besides, with XDG_STATE_HOME cleared (CLEARED).
+- Check log, $(octo-feather-state)/check-runs.jsonl: what an item runs, in STATE; the gate run's
+  own trend line stays (tests/gate/conftest.py; octo-feather-gate full around the run).
+- Scratch logs, scratch-peaks.jsonl, scratch-memory.log and the admission file there: what an item
+  runs, in STATE; the run's own peak and memory lines stay (octo-feather-scratch run around
+  check-tests).
+- Lane records (lanes/, spec-prs/, post-merge/, director.toml), the inbox (inbox.lock, each hand-off
+  log), the spend ledger, usage readings, the ci-wait cache, qa/ and qc/ when found through
+  $(octo-feather-state), spec-chat's state (XDG_STATE_HOME/spec-chat): what an item runs, in STATE.
+- Director log, director.handoffs.jsonl: what an item runs, in STATE; a role launch's own lines in
+  it (overlay and reach-proof lines) wait on PR #1893 (lane gh1871), unmerged.
+- Pi folder, ~/.pi/agent (PI_CODING_AGENT_DIR): a Scratch's HOME holds its own; a tests/*.sh that
+  launches a role with the caller's HOME reaches the box's until PR #1893 (lane gh1871), unmerged,
+  sets its own in each and clears the caller's here.
+- Slot files, $(octo-feather-state)/slots: a gate an item runs takes its slot or fast-run turn in
+  STATE (none is needed there: a gate item is outside any Herdr agent, octo-feather-slot --help).
+  The gate run's own heavy slot and fast-run turn, taken by the worktree's own octo-feather-slot
+  and tests/gate/heavy_slot.py on the box's files: nothing confines that yet (#1908, #1909).
+  Needs the real files on purpose: `just check-user-mise` (tests/lib/user-mise.sh --gate) holds
+  the box's heavy slot and binds the slots folder into its fixture, so the gate there runs nested;
+  it is no gate item, and that gate's controller keeps the caller's XDG_STATE_HOME.
+- Scratch folder, the factory's roots (/tmp/of-UID): a gate an item runs sweeps the run's own
+  (OCTO_FEATHER_SCRATCH: tests/gate/test_gate.py; a Scratch's factory dir); the gate run's own
+  wrap, by the worktree's octo-feather-scratch, on the box's folder waits on PR #1894 (#1895,
+  lane gh1800), unmerged.
+- User config, ~/.config (box.toml, role overlays, gh's config): an empty one per gate run
+  (tests/gate/conftest.py, CONFIG_HOME).
+- mise's state (tracked and trusted configs): one per gate run (MISE_STATE_DIR), checked after it
+  (`octo-feather-gate untouched`); the repo's git config: checked the same way, never confined.
+- octo-feather-qa's run dir: ~/.local/state/octo-feather/qa by HOME, never XDG_STATE_HOME, unless
+  OCTO_FEATHER_QA_DIR: a Scratch's HOME (qa_box.py sets both) confines a scenario; a tests/*.sh
+  running octo-feather-qa with the caller's HOME and no OCTO_FEATHER_QA_DIR is confined by
+  nothing (none does today).
+- Herdr and the systemd user manager: a gate item runs with no HERDR_* variable (test_gate.py),
+  a Scratch with their stand-ins first on PATH (FAKES); a tests/*.sh running the real herdr or
+  systemd-run reaches the box's, which nothing confines; the run scope each octo-feather-scratch
+  run an item starts is a real transient unit of the box's user manager, ended with it.
+- Shared on purpose: uv's cache and Pythons, pnpm's store, mise's installs and download cache,
+  check-vendored's cache (tool_homes, pnpm_store).
 """
 
 from __future__ import annotations
