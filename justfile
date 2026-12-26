@@ -289,7 +289,7 @@ check-tests *args:
     # `mise` an item runs in a temp repo records it there (tracked-configs), never in the user's, where the link
     # dangles once the repo goes (#493 AC7). Nothing the gate runs needs the user's trust entries: the kit's and the
     # templates' mise.toml are [tools] only. As the qc sandbox's per-run state dir (scripts/octo-feather-qc-sandbox, step 6).
-    [[ -z "${GATE_NESTED:-}" ]] || exec env GATE_NESTED=1 uv run --locked --offline --no-sync python -m pytest -p tests.gate.heavy_slot "$@"
+    [[ -z "${GATE_NESTED:-}" ]] || exec env GATE_NESTED=1 uv run --locked --offline --no-sync python -m pytest -p tests.gate.heavy_slot -p tests.gate.own_state "$@"
     # The outermost run leaves the caller's mise state (tracked-configs, trusted-configs) and this repo's git config
     # as it found them, by content, failing and naming each change this run made (owner ruling #584, #587; attribution:
     # octo-feather-gate untouched).
@@ -298,7 +298,7 @@ check-tests *args:
     box="$(mktemp)"
     python3 "$root/scripts/octo-feather-gate" untouched save "$box" --mise-state "$MISE_STATE_DIR" --run-tmp "$TMPDIR"
     MISE_STATE_DIR="$(mktemp -d)"; export MISE_STATE_DIR
-    rc=0; GATE_NESTED=1 uv run --locked --offline --no-sync python -m pytest -p tests.gate.heavy_slot "$@" || rc=$?
+    rc=0; GATE_NESTED=1 uv run --locked --offline --no-sync python -m pytest -p tests.gate.heavy_slot -p tests.gate.own_state "$@" || rc=$?
     python3 "$root/scripts/octo-feather-gate" untouched check "$box" || { [[ "$rc" != 0 ]] || rc=1; }
     exit "$rc"
 
