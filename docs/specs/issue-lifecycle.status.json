@@ -36,29 +36,29 @@
     "acceptance-revision-preserve": {
       "status": "built",
       "pr": 1190,
-      "record": "20261225T231347Z-58385179",
-      "commit": "0f14a49f657ce3df775566a45ed244498c1e7265",
+      "record": "20261226T004041Z-8e404674",
+      "commit": "d5516f5c74a2a0a747d0e20aa7fbed3f5104662e",
       "tests": []
     },
     "acceptance-revision-remove": {
       "status": "built",
       "pr": 1190,
-      "record": "20261225T231348Z-e8273648",
-      "commit": "0f14a49f657ce3df775566a45ed244498c1e7265",
+      "record": "20261226T004043Z-2e865577",
+      "commit": "d5516f5c74a2a0a747d0e20aa7fbed3f5104662e",
       "tests": []
     },
     "acceptance-revision-repeat": {
       "status": "built",
       "pr": 1190,
-      "record": "20261225T231350Z-94563429",
-      "commit": "0f14a49f657ce3df775566a45ed244498c1e7265",
+      "record": "20261226T004044Z-d175e46c",
+      "commit": "d5516f5c74a2a0a747d0e20aa7fbed3f5104662e",
       "tests": []
     },
     "acceptance-revision-invalid": {
       "status": "built",
       "pr": 1190,
-      "record": "20261225T231352Z-4441affd",
-      "commit": "0f14a49f657ce3df775566a45ed244498c1e7265",
+      "record": "20261226T004046Z-84756289",
+      "commit": "d5516f5c74a2a0a747d0e20aa7fbed3f5104662e",
       "tests": []
     },
     "acceptance-chat-not-acceptance": {
@@ -262,8 +262,8 @@
     "acceptance-merge-ask-gate-budget": {
       "status": "built",
       "pr": 546,
-      "record": "20261225T231353Z-d915829b",
-      "commit": "0f14a49f657ce3df775566a45ed244498c1e7265",
+      "record": "20261226T004048Z-2dec3073",
+      "commit": "d5516f5c74a2a0a747d0e20aa7fbed3f5104662e",
       "tests": []
     },
     "acceptance-ci-alongside": {
@@ -558,8 +558,8 @@
     "acceptance-writer-route-lane": {
       "status": "built",
       "pr": 545,
-      "record": "20261225T231355Z-84983fd2",
-      "commit": "0f14a49f657ce3df775566a45ed244498c1e7265",
+      "record": "20261226T004049Z-df35c1bc",
+      "commit": "d5516f5c74a2a0a747d0e20aa7fbed3f5104662e",
       "tests": []
     },
     "acceptance-checkout-follows-main": {
