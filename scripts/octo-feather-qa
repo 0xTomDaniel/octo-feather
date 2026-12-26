@@ -1038,11 +1038,19 @@ def bench_end(out, res, problem):
 
 # ---- main -----------------------------------------------------------------------------------
 
+def scratch_copy():
+    """The octo-feather-scratch copy this run's root is made by: the one this kit's copy names (its --help, Installed,
+    copy; #1896), this kit's own if it cannot say."""
+    own = str(KIT / "scripts" / "octo-feather-scratch")
+    p = subprocess.run([sys.executable, own, "copy", "--as", "octo-feather-qa"], stdout=subprocess.PIPE, text=True, check=False)
+    return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else own
+
+
 def own_root():
     """This run again under a scratch root of its own, kind qa (octo-feather-scratch --help, run), once: its qa-kit,
     qa-mise-state and per-case scratch there, removed at its end whatever the exit, a killed run's by the next sweep."""
     if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "qa":
-        scratch = str(KIT / "scripts" / "octo-feather-scratch")
+        scratch = scratch_copy()
         os.execv(scratch, [scratch, "run", "qa", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
 
 

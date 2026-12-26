@@ -10,8 +10,8 @@
     "acceptance-judge-bench": {
       "status": "built",
       "pr": 1720,
-      "record": "20261225T002212Z-c4b8c82e",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261226T172757Z-a0fd5155",
+      "commit": "078bb9f1bf452ca2731a956b2c17102cd1a135ef",
       "tests": [
         "tests/qa-bench.sh"
       ]
@@ -19,8 +19,8 @@
     "acceptance-judge-advisory": {
       "status": "built",
       "pr": 1720,
-      "record": "20261225T002213Z-1f9ee975",
-      "commit": "6140b13ed41026c0466ed34a9c6a0e0238dbdc60",
+      "record": "20261226T172758Z-1acf05a1",
+      "commit": "078bb9f1bf452ca2731a956b2c17102cd1a135ef",
       "tests": [
         "tests/gate/kit/lane_judge.py"
       ]

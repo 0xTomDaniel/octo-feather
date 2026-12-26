@@ -128,10 +128,11 @@ def _write(p: Path, body: str, mode: int = 0o644) -> None:
     p.chmod(mode)
 
 
-def _kit(s: Scratch) -> Path:
-    """S/kit, the scratch kit: old_at holds tests/old.sh, tests/fixtures/lever/stub (mode 755)
-    and tests/fixtures/lever/link (a symlink to stub); HEAD drops them and adds the cases."""
-    k = s.root / "kit"
+def _kit(s: Scratch, at: Path | None = None) -> Path:
+    """AT/kit (S/kit by default), the scratch kit: old_at holds tests/old.sh,
+    tests/fixtures/lever/stub (mode 755) and tests/fixtures/lever/link (a symlink to stub); HEAD
+    drops them and adds the cases."""
+    k = (at or s.root) / "kit"
     s.git(s.root, "init", "-q", str(k))
     lever = k / "tests" / "parity" / "lever.py"
     lever.parent.mkdir(parents=True)
@@ -180,6 +181,11 @@ def _kit(s: Scratch) -> Path:
     return k
 
 
+def lever_kit(s: Scratch, at: Path) -> Path:
+    """The scratch kit (_kit) made at AT/kit: for a scenario of another file, its S/kit taken."""
+    return _kit(s, at)
+
+
 def _roots(s: Scratch, f: Path) -> list[tuple[str, str]]:
     """Each root in factory dir F as (kind, state), as `octo-feather-scratch list` shows it (its
     --help: a root's name carries no kind)."""
@@ -187,8 +193,8 @@ def _roots(s: Scratch, f: Path) -> list[tuple[str, str]]:
         [str(ROOT / "scripts" / "octo-feather-scratch"), "list"],
         env={"OCTO_FEATHER_SCRATCH": str(f)},
     )
-    # its header first; on each row PATH last, STATE before it
-    rows = [ln.split() for ln in listed.out.splitlines()[1:]]
+    # its header first; on each row PATH last, STATE before it; a blank line, then its totals
+    rows = [ln.split() for ln in listed.out.split("\n\n")[0].splitlines()[1:]]
     return sorted((r[0], r[-2]) for r in rows)
 
 

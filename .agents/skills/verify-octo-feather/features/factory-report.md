@@ -7,6 +7,7 @@ Criteria:
 - [comms#acceptance-report-owner-caught-headline](../../../../docs/specs/comms.spec.html#acceptance-report-owner-caught-headline)
 - [comms#acceptance-report-skill-reach](../../../../docs/specs/comms.spec.html#acceptance-report-skill-reach)
 - [comms#acceptance-report-memory](../../../../docs/specs/comms.spec.html#acceptance-report-memory)
+- [comms#acceptance-report-scratch](../../../../docs/specs/comms.spec.html#acceptance-report-scratch) (#1892: the report prints `octo-feather-scratch memory`'s lines as is, so its scratch held in memory is driven in [scratch-roots](./scratch-roots.md) `memory-held`)
 - [comms#acceptance-report-usage](../../../../docs/specs/comms.spec.html#acceptance-report-usage)
 - [comms#acceptance-report-usage-unread](../../../../docs/specs/comms.spec.html#acceptance-report-usage-unread)
 

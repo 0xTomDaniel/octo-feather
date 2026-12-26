@@ -15,9 +15,11 @@ recorded one, counts), #acceptance-report-reflection, #acceptance-report-owner-c
 (review_notes, below; #1591), as the expected reports
 (tests/fixtures/lane-report/expected*.txt) and each scenario below state them;
 #acceptance-report-memory over a stood-in kernel (memory; the expected reports leave the memory
-admission block out: it is the box's own memory); #acceptance-report-owner-queue over an ask in the
-owner's inbox raised by `merge-ask` (owner_queue, issue 1789); roles#acceptance-overlay-report
-(overlay_report: the box's role overlays in a temp XDG_CONFIG_HOME); #acceptance-report-usage and
+admission block out: it is the box's own memory); #acceptance-report-scratch with the factory dir
+in memory, a dir under /dev/shm (scratch_in_memory; on a disk, scratch_on_disk);
+#acceptance-report-owner-queue over an ask in the owner's inbox raised by `merge-ask`
+(owner_queue, issue 1789); roles#acceptance-overlay-report (overlay_report: the box's role
+overlays in a temp XDG_CONFIG_HOME); #acceptance-report-usage and
 #acceptance-report-usage-unread (usage: the route testkit/provider.py replaying lane_start.py's
 recording, then a closed port). Every scenario runs the brake on its own ground (brake_env: no
 route but one it stands in, never the box's route, kit settings or readings). The report never
@@ -66,6 +68,8 @@ import json
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -75,6 +79,7 @@ from scratch_need import agent_line
 from testkit import FIXTURES, ROOT, Scratch, clock, kit, main, tool_homes
 from testkit.inbox_merge import AT, EARLIER, raised
 from testkit.inbox_merge import World as InboxWorld
+from testkit.lane_scratch import agent_root
 
 FX = FIXTURES / "lane-report"
 # Real gh's answers to the calls `octo-feather-lane report` makes over these lanes (each
@@ -334,6 +339,77 @@ def memory_unread(s: Scratch) -> None:
     assert any(re.fullmatch(unread, x) for x in ls[i:]), ls[i:]
     assert ls[-1] == "unread: usage, memory admission", ls[-3:]
     assert any(x.startswith("skill reach") for x in ls), "the rest of the report not printed"
+
+
+SHM = Path("/dev/shm")  # noqa: S108  a real tmpfs: the box's memory, emptied by each scenario
+
+
+def two_lanes(s: Scratch, state: Path, f: Path) -> None:
+    """In factory dir F, lane gh1's parked worker a1 (2 MiB) and lane gh2's parked b1 (1 MiB),
+    each named on its lane's hand-off log in session STATE."""
+    s.env["OCTO_FEATHER_SCRATCH"] = str(f)
+    agent_root(s, state / "lanes" / "gh1.handoffs.jsonl", "a1", "w1:p2", 2)
+    agent_root(s, state / "lanes" / "gh2.handoffs.jsonl", "b1", "w2:p2", 1)
+
+
+def held(f: Path) -> list[str]:
+    """The memory state's scratch lines for factory dir F holding two_lanes's roots (on tmpfs)."""
+    return [
+        (
+            "scratch held in memory: 3.0 MB in 2 roots, 3.0 MB of it parked agents' (factory dir"
+            f" {f} on tmpfs; named, not reserved: MemAvailable already leaves it out), by lane,"
+            " largest first:"
+        ),
+        "     2.0 MB  session default lane gh1: 1 root, 2.0 MB parked",
+        "     1.0 MB  session default lane gh2: 1 root, 1.0 MB parked",
+    ]
+
+
+def scratch_in_memory(s: Scratch) -> None:
+    """comms#acceptance-report-scratch: the factory dir a dir under /dev/shm (a tmpfs, so its
+    scratch is memory), two lanes' parked workers holding scratch there (two_lanes): the report's
+    memory admission block shows the scratch held in memory, its total and what each lane holds,
+    after the available memory's reckoning (memory_world; the box's own kernel)."""
+    state = memory_world(s)
+    f = Path(tempfile.mkdtemp(prefix="of-report-", dir=SHM))
+    try:
+        two_lanes(s, state, f)
+        out = s.run([kit("octo-feather-lane"), "report"]).out
+    finally:
+        shutil.rmtree(f)
+    sys.stdout.write(out + "\n")
+    ls = out.split("\n")
+    i = ls.index(MEMORY_HEAD)
+    j = next(k for k in range(i, len(ls)) if ls[k].startswith("  waiting for memory"))
+    assert ls[j - 3 : j] == [f"  {x}" for x in held(f)], "\n".join(ls[i:])
+
+
+def scratch_on_disk(s: Scratch) -> None:
+    """comms#report-memory: over a stood-in kernel (MemAvailable 1200 MiB), `octo-feather-scratch
+    memory` with two_lanes's roots in a dir under /dev/shm names them held in memory; the same roots
+    in a factory dir on a disk (the scenario's own, which must be one): no such line; the available
+    memory reckoned the same in both."""
+    state = memory_world(s)
+    (s.root / "kernel" / "cgroup").mkdir(parents=True)
+    (s.root / "kernel" / "meminfo").write_text(f"MemAvailable:   {1200 * 1024} kB\n")
+    disk = s.root / "factory"
+    fs = s.run(["stat", "-f", "-c", "%T", str(s.root)]).out
+    assert fs not in ("tmpfs", "ramfs"), f"the scenario's dir is on {fs}, not a disk"
+    f = Path(tempfile.mkdtemp(prefix="of-memory-", dir=SHM))
+    try:
+        two_lanes(s, state, f)
+        ram = s.run(kernel(s, kit("octo-feather-scratch"), "memory")).out.split("\n")
+    finally:
+        shutil.rmtree(f)
+    two_lanes(s, state, disk)
+    on_disk = s.run(kernel(s, kit("octo-feather-scratch"), "memory")).out.split("\n")
+    sys.stdout.write("\n".join(["$ octo-feather-scratch memory  # in memory", *ram]) + "\n")
+    sys.stdout.write("\n".join(["$ octo-feather-scratch memory  # on disk", *on_disk]) + "\n")
+    available = "available: 1.2 GB = MemAvailable (/proc/meminfo) 1.2 GB - 0 B reserved by 0 kit"
+    assert ram[0] == on_disk[0], (ram, on_disk)
+    assert ram[0].startswith(available), ram
+    assert ram[1:4] == held(f), ram
+    assert not any(x.startswith("scratch held") for x in on_disk), on_disk
 
 
 def expected(s: Scratch) -> None:
@@ -780,6 +856,8 @@ if __name__ == "__main__":
         review_notes,
         memory,
         memory_unread,
+        scratch_in_memory,
+        scratch_on_disk,
         overlay_report,
         usage,
     )

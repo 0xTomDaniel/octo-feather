@@ -23,6 +23,18 @@ class MalformedLineError(ValueError):
         )
 
 
+class UnreadLineError(MalformedLineError):
+    """A hand-off log line that is no JSON object, met where the log must be read whole (a log that
+    protects what it names): names the file and its line numbers."""
+
+    def __init__(self, path: Path, lines: list[int]) -> None:
+        ValueError.__init__(  # its own message, not its base's
+            self,
+            f"{path} line {', '.join(map(str, lines))}: not a JSON object, so whatever it names is"
+            " unseen: fix or remove that line, then rerun",
+        )
+
+
 def encode(record: dict[str, object]) -> str:
     """Encode every field without imposing a handoff schema."""
     return json.dumps(record, ensure_ascii=False)
@@ -42,6 +54,35 @@ def lane_logs(state: Path) -> list[Path]:
     lanes = state / "lanes"
     archived = sorted((lanes / "archive").glob("*.handoffs.jsonl"))
     return [*sorted(lanes.glob("*.handoffs.jsonl")), *archived]
+
+
+# The lines that name an agent of the log's lane by its Pi session id (octo-feather-handoff spawn,
+# herdr-close's parked and close lines).
+AGENT_KINDS = ("spawn", "worker-spawn", "parked", "close")
+
+
+def agent_lines(path: Path, *, whole: bool = False) -> list[dict[str, object]]:
+    """The hand-off log at PATH's AGENT_KINDS lines that name a Pi session id (`session`, a
+    non-empty string); none when it is absent. MalformedLineError as read_log; WHOLE (a log that
+    protects what it names: an open lane's, the director's): UnreadLineError on any line that is
+    no JSON object, else such a line is passed over (it only names fewer); OSError on a log not
+    read."""
+    if not path.exists():
+        return []
+    lines, bad = read_log(path)
+    if whole and bad:
+        raise UnreadLineError(path, bad)
+    return [x for x in lines if x.get("kind") in AGENT_KINDS and x.get("session")]
+
+
+def sessions(path: Path, pane: str | None = None, *, whole: bool = False) -> set[str]:
+    """The Pi session ids the hand-off log at PATH names on its AGENT_KINDS lines (only those of
+    PANE's lines, when given); none when it is absent. Errors and WHOLE as agent_lines."""
+    return {
+        cast("str", x["session"])
+        for x in agent_lines(path, whole=whole)
+        if pane is None or x.get("pane") == pane
+    }
 
 
 def supervisor(record: Path) -> object:

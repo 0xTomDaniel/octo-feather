@@ -14,6 +14,8 @@ from lane_report import (
     overlay_report,
     owner_queue,
     review_notes,
+    scratch_in_memory,
+    scratch_on_disk,
     skill_reach,
     usage,
 )
@@ -70,6 +72,17 @@ def test_lane_report_memory(case: Case) -> None:
 @pytest.mark.criterion("comms#acceptance-report-memory", source="tests/gate/kit/lane_report.py")
 def test_lane_report_memory_unread(case: Case) -> None:
     case(memory_unread)
+
+
+@pytest.mark.criterion("comms#acceptance-report-scratch", source="tests/gate/kit/lane_report.py")
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /dev/shm and /proc mountinfo")
+def test_lane_report_scratch_in_memory(case: Case) -> None:
+    case(scratch_in_memory)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo, unshare")
+def test_lane_report_scratch_on_disk(case: Case) -> None:
+    case(scratch_on_disk)
 
 
 @pytest.mark.criterion(

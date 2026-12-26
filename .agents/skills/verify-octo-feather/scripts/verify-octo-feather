@@ -60,13 +60,27 @@ CONTRACT = REPO / "qc.toml"
 SCRATCH = REPO / "scripts" / "octo-feather-scratch"
 
 
+@functools.cache
+def scratch_copy() -> Path:
+    """The copy of octo-feather-scratch this drive's own roots enter (checkout_root, own_root): on the factory's scratch
+    folder the copy `octo-feather-scratch copy` names (which, and why: octo-feather-scratch --help, Installed, copy;
+    #1896). Said on stderr, one line. A drive's cases run this checkout's
+    copy, each in a folder of its own."""
+    r = subprocess.run([sys.executable, str(SCRATCH), "copy", "--as", ME], capture_output=True, text=True, check=False)
+    if r.returncode or not r.stdout.strip():
+        sys.exit(f"{ME}: no copy of octo-feather-scratch named: {SCRATCH} copy exited {r.returncode}: {r.stderr.strip()}")
+    sys.stderr.write(r.stderr)
+    return Path(r.stdout.strip())
+
+
 def checkout_root() -> Path:
     """This checkout's scratch root (the module docstring): made once, the same for every run in it. This run holds
     its lock, shared, for its whole life (the descriptor kept open and inherited, so the scratch run it goes again under
     holds it too): no sweep removes a root a run holds (octo-feather-scratch --help, Liveness)."""
-    r = subprocess.run([str(SCRATCH), "checkout", "verify", str(REPO)], capture_output=True, text=True, check=False)
+    scratch = scratch_copy()
+    r = subprocess.run([str(scratch), "checkout", "verify", str(REPO)], capture_output=True, text=True, check=False)
     if r.returncode or not r.stdout.strip():
-        sys.exit(f"{ME}: no scratch root for {REPO}: {SCRATCH} checkout exited {r.returncode}: {r.stderr.strip()}")
+        sys.exit(f"{ME}: no scratch root for {REPO}: {scratch} checkout exited {r.returncode}: {r.stderr.strip()}")
     root = Path(r.stdout.strip())
     try:
         fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
@@ -96,8 +110,9 @@ def own_root() -> None:
     back = [a for k in keys if k not in os.environ for a in ("-u", k)]
     back += [f"{k}={os.environ[k]}" for k in keys if k in os.environ]
     env = {k: v for k, v in os.environ.items() if k != "HERDR_SESSION"} | {"XDG_STATE_HOME": str(ADMISSION)}
-    cmd = [str(SCRATCH), "run", "verify", "--", "env", *back, sys.executable, *sys.orig_argv[1:]]
-    os.execve(SCRATCH, cmd, env)  # noqa: S606  this run again, as its caller ran it, no shell between
+    scratch = scratch_copy()
+    cmd = [str(scratch), "run", "verify", "--", "env", *back, sys.executable, *sys.orig_argv[1:]]
+    os.execve(scratch, cmd, env)  # noqa: S606  this run again, as its caller ran it, no shell between
 
 
 _SET = (os.environ.get("VERIFY_OCTO_FEATHER_RUN_DIR"), os.environ.get("VERIFY_OCTO_FEATHER_EVIDENCE_DIR"))
@@ -5528,7 +5543,7 @@ COMMS_REPORT = "DONE commit abc123: implementer-gh7's report\nevidence: just fas
 class CommsWorld:
     """A lane's agents in a testkit Herdr world (tests/gate/kit/testkit/herdr.py, FAKE_HERDR), the box's systemd
     user manager stood in (tests/gate/kit/testkit/systemd.py as busctl and systemctl, calls in FAKE_SYSTEMD_LOG) and
-    its scratch octo-feather state: director w0:p1, lane gh7's supervisor w1:p1, its implementer-gh7 at w1:p2 (spawn line in the
+    its scratch octo-feather state and factory dir: director w0:p1, lane gh7's supervisor w1:p1, its implementer-gh7 at w1:p2 (spawn line in the
     lane log, session S-impl-gh7). Cases: features/parent-resumed.md, result-file.md, result-missing.md."""
 
     sc: Path
@@ -5587,8 +5602,9 @@ def comms_world(f: Feature, feature: str) -> CommsWorld:
     (state / "lanes" / "gh7.handoffs.jsonl").write_text(json.dumps(spawn) + "\n")
     # A reflection just ran: an octo-feather-start runs none in the background (scripts/octo-feather-start).
     (state / "director.handoffs.jsonl").write_text(json.dumps({"at": now(), "kind": "reflection"}) + "\n")
+    # Its agents' scratch roots in a factory dir of its own, never the box's (octo-feather-scratch --help, Installed).
     base = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HOME": str(sc / "home"),
-            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
+            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd"), "OCTO_FEATHER_SCRATCH": str(sc / "factory")}
     w = CommsWorld(sc=sc, world=world, state=state, base=base)
     w.put({"w0:p1": comms_agent("w0:p1", "director"), "w1:p1": comms_agent("w1:p1", "gh7"),
            "w1:p2": comms_agent("w1:p2", "implementer-gh7")})
@@ -9036,7 +9052,9 @@ def drive_director_relaunch(f: Feature) -> None:
     kit = Path(f.s.repo)
     base = {"XDG_CONFIG_HOME": str(xdg), "XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": session,
             "HERDR_SOCKET_PATH": str(sock), "PI_CODING_AGENT_DIR": str(sc / "pi-agent"), "PI_OFFLINE": "1",
-            "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0", "TMPDIR": str(sc / "tmp")}
+            "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0", "TMPDIR": str(sc / "tmp"),
+            # its agents' scratch roots in a factory dir of its own (octo-feather-scratch --help, Installed)
+            "OCTO_FEATHER_SCRATCH": str(sc / "factory")}
     env = case_env(base)
     scope = herdr_scope()  # its calls run in this process's environment: the scratch one while the drive runs
     saved = dict(os.environ)
@@ -9332,8 +9350,8 @@ class ProtoWorld:
 def shaper_herdr(f: Feature, sc: Path, env: dict[str, str]) -> tuple[dict[str, str], Path]:
     """The shaper's Herdr pane w1:p1 a session's start runs in, in a testkit Herdr world under SC (tests/gate/kit/testkit/
     herdr.py, FAKE_HERDR; the box's systemd user manager stood in by testkit/systemd.py, herdr-spawn's scope not this
-    drive's), Pi's agent dir scratch and the factory commit identity set in the state ENV names: ENV with it, and the
-    world's dir (agents.json: the spawned prototyper; prompts: its brief)."""
+    drive's), Pi's agent dir scratch, a factory dir of its own and the factory commit identity set in the state ENV
+    names: ENV with it, and the world's dir (agents.json: the spawned prototyper; prompts: its brief)."""
     (sc / "bin").mkdir(exist_ok=True)
     testkit = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit"
     (sc / "bin" / "herdr").symlink_to(testkit / "herdr.py")
@@ -9343,7 +9361,9 @@ def shaper_herdr(f: Feature, sc: Path, env: dict[str, str]) -> tuple[dict[str, s
     world.mkdir()
     (world / "agents.json").write_text(json.dumps({"w1:p1": comms_agent("w1:p1", "shaper")}))
     env = env | {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HERDR_PANE_ID": "w1:p1",
-                 "HERDR_WORKSPACE_ID": "w1", "PI_CODING_AGENT_DIR": str(sc / "pi"), "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
+                 "HERDR_WORKSPACE_ID": "w1", "PI_CODING_AGENT_DIR": str(sc / "pi"), "FAKE_SYSTEMD_LOG": str(sc / "systemd"),
+                 # its agents' scratch roots in a factory dir of its own (octo-feather-scratch --help, Installed)
+                 "OCTO_FEATHER_SCRATCH": str(sc / "factory")}
     subprocess.run([f.s.kit, "pi-role", "--set-identity", "t", "t@t"], env=case_env(env), check=True, capture_output=True)
     return env, world
 
@@ -9672,6 +9692,56 @@ def drive_prototype_call(f: Feature) -> None:
 
 
 
+def drive_scratch_lanes(f: Feature, sc: Path, env: dict[str, str]) -> None:
+    """#1892: the scratch of each lane of each Herdr session. In the drive's state dir (SC/state), lane gh1's parked worker
+    (2 MiB) in the default session and a lane gh1 of session other, its parked worker (1 MiB) on the same pane id; an
+    agent root no log names (1 MiB). `list` (`list-lanes`) totals each lane apart, the unattributed apart, and the box;
+    then the same roots in a factory dir under /dev/shm, a tmpfs, `memory` (`memory-held`) names the scratch held in
+    memory, its total and each lane's share. Each root closed after, the /dev/shm dir removed: it is memory."""
+    top = sc / "state" / "octo-feather"
+    shm = Path(tempfile.mkdtemp(prefix="of-verify-", dir="/dev/shm"))  # a real tmpfs: memory-held
+    logs = (top / "lanes" / "gh1.handoffs.jsonl", top / "sessions" / "other" / "lanes" / "gh1.handoffs.jsonl")
+    agents = (("v1", logs[0], 2), ("v2", logs[1], 1), ("v3", None, 1))
+    for sid, log, _ in agents:
+        if log is not None:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            line = {"at": "2026-12-25T00:00:00Z", "kind": "parked", "name": f"implementer-{sid}", "role": "implementer",
+                    "pane": "w1:p2", "session": sid}
+            log.write_text(json.dumps(line) + "\n")
+
+    def totals(c: Case) -> list[list[str]]:
+        return [re.split(r" {2,}", x) for x in [*c.out.split("\n\n"), "", ""][1].splitlines()]
+
+    try:
+        for fac in (Path(f.env["OCTO_FEATHER_SCRATCH"]), shm):
+            e = env | {"OCTO_FEATHER_SCRATCH": str(fac)}
+            for sid, _, mib in agents:
+                root = output([f.s.kit, "octo-feather-scratch", "agent", sid, "--pane", "w1:p2"], env=e)[1].strip()
+                (Path(root) / "copy").write_bytes(b"\1" * mib * (1 << 20))
+                output([f.s.kit, "octo-feather-scratch", "park", sid], env=e)
+        f.run("list-lanes", "octo-feather-scratch", "list")
+        f.check("list-lanes", lambda c: c.code == 0 and totals(c)[:4] == [
+            ["SESSION", "LANE", "ROOTS", "SIZE", "PARKED"], ["default", "gh1", "1", "2.0 MB", "2.0 MB"],
+            ["other", "gh1", "1", "1.0 MB", "1.0 MB"], ["-", "(unattributed)", "1", "1.0 MB", "1.0 MB"]]
+            and re.fullmatch(r"box: 3 roots, 4\.0 MB, 4\.0 MB of it parked agents'; factory dir \S+ on \S+ \((disk|memory)\)",
+                             totals(c)[4][0]) is not None)
+        f.env = f.env | {"OCTO_FEATHER_SCRATCH": str(shm)}
+        f.run("memory-held", "octo-feather-scratch", "memory")
+        f.check("memory-held", lambda c: c.code in (0, 74) and any(x.startswith(
+            f"scratch held in memory: 4.0 MB in 3 roots, 4.0 MB of it parked agents' (factory dir {shm} on tmpfs; ")
+            for x in c.out.splitlines())
+            and "     2.0 MB  session default lane gh1: 1 root, 2.0 MB parked" in c.out.splitlines()
+            and "     1.0 MB  session other lane gh1: 1 root, 1.0 MB parked" in c.out.splitlines()
+            and "     1.0 MB  (unattributed): no hand-off log names them: 1 root, 1.0 MB parked" in c.out.splitlines())
+    finally:
+        f.env = f.env | {"OCTO_FEATHER_SCRATCH": str(sc / "factory")}
+        for fac in (sc / "factory", shm):
+            output([f.s.kit, "octo-feather-scratch", "close", "v1", "v2", "v3"], env=env | {"OCTO_FEATHER_SCRATCH": str(fac)})
+        shutil.rmtree(shm, ignore_errors=True)
+        for log in logs:
+            log.unlink(missing_ok=True)
+
+
 def drive_scratch_roots(f: Feature) -> None:
     """The factory's scratch roots (#1511): a run SIGKILLed with its group leaves a stale root; `list` shows it beside a
     live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size. A run's
@@ -9717,9 +9787,13 @@ def drive_scratch_roots(f: Feature) -> None:
                 and "gate.unmarked" not in c.out)
         f.run("sweep", "octo-feather-scratch", "sweep")
         f.obs("sweep", "left", "".join(f"{e.name}\n" for e in sorted(fac.iterdir())))
+        log = sc / "state" / "octo-feather" / "scratch-memory.log"  # the scratch log (--help, Removal log)
+        f.obs("sweep", "log", log.read_text() if log.is_file() else "")
         f.check("sweep", lambda c: c.code == 0
                 and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(dead)} \([0-9.]+ [KMG]?B, gate; stale: .*\)\n", c.err)
-                and sorted(c.o["left"].split()) == sorted(["gate.unmarked", Path(mine).name]))
+                and sorted(c.o["left"].split()) == sorted(["gate.unmarked", Path(mine).name])
+                and re.search(rf"^\S+Z removal: octo-feather-scratch: removes {re.escape(dead)} \([0-9.]+ [KMG]?B, gate; owner "
+                              r".+ \(pid \d+\); stale: .*\) by /\S+/scripts/octo-feather-scratch$", c.o["log"], re.MULTILINE))
     finally:
         os.killpg(live.pid, signal.SIGTERM)
         live.wait()
@@ -9728,7 +9802,12 @@ def drive_scratch_roots(f: Feature) -> None:
                 break
             time.sleep(0.1)
     f.run("after", "octo-feather-scratch", "list")
+    copy = (Path(f.s.repo) / "scripts" / "octo-feather-scratch").resolve()  # a folder of its own: this checkout's
+    f.run("copy", "octo-feather-scratch", "copy")
+    f.check("copy", lambda c: c.code == 0 and c.out == f"{copy}\n"
+            and c.err == f"octo-feather-scratch: scratch by {copy} (a folder of its own) in {fac}\n")
     f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
+    drive_scratch_lanes(f, sc, env)
     f.run("need", "octo-feather-scratch", "need", "gate")
     f.check("need", lambda c: c.code in (0, 75) and c.out.startswith("Filesystem ")
             and re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", c.out, re.MULTILINE)
@@ -9890,7 +9969,8 @@ def drive_admission(f: Feature, sc: Path) -> None:
     finally:
         f.pre = []
     log = state / "scratch-memory.log"
-    f.obs("admit-refused", "log", log.read_text() if log.is_file() else "")
+    lines = log.read_text().splitlines(keepends=True) if log.is_file() else []  # its memory lines (--help, Removal log)
+    f.obs("admit-refused", "log", "".join(ln for ln in lines if " memory: " in ln))
     f.check("admit-refused", lambda c: c.code == 75
             and re.search(r"^octo-feather-scratch: a probe run in \S+ \(pid \d+\): waits for memory in arrival order "
                           r"\(gate-budget.toml memory_wait_seconds 2 s: past it, the director told, on while it could fit "
@@ -9952,6 +10032,55 @@ def drive_agent_roots(f: Feature) -> None:
     finally:
         pi.kill()
         pi.wait()
+    drive_park_roots(f, w, target, afac)
+
+
+def drive_park_roots(f: Feature, w: CommsWorld, target: Path, afac: Path) -> None:
+    """A park's bound and the closed-lane sweep (#1891; octo-feather-scratch --help, park): implementer-gh9 spawned by
+    lane gh7's supervisor, its root holding a 24 MiB copy and a notes file, parked by `herdr-close --park`: the copy
+    named dropped with its size, the notes kept, `list` showing the root parked at its new size; lane gh7 then archived
+    (its record and log moved to lanes/archive/), `sweep` removes the root, naming the lane."""
+    assets = Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets"
+    f.run("park-spawn", str(assets / "herdr-spawn"), "--workspace", "w1", "--name", "implementer-gh9", "--role",
+          "implementer", "--cwd", str(target))
+    line = dict(x.split("=", 1) for x in (f.d / "park-spawn.stdout").read_text().split() if "=" in x)
+    pane, session = line.get("pane", ""), line.get("provider_session_id", "")
+    if not pane:
+        die(f"scratch-roots: herdr-spawn printed no pane: {(f.d / 'park-spawn.stderr').read_text()}")
+    g = w.agents()[pane]
+    tmp = Path(cast("dict[str, str]", g["env"]).get("TMPDIR", ""))
+    f.check("park-spawn", lambda c: c.code == 0 and tmp.parent == afac)
+    (tmp / "repo-copy").mkdir()
+    (tmp / "repo-copy" / "pack").write_bytes(b"\1" * (24 << 20))
+    (tmp / "notes.md").write_text("half done\n")
+    pi = subprocess.Popen(["python3", "-c", "import time; time.sleep(300)", "--session-id", session],
+                          env=case_env(w.base) | {"TMPDIR": str(tmp), "OCTO_FEATHER_SESSION_ID": session,
+                                                  "OCTO_FEATHER_ROLE": "implementer"},
+                          cwd=target, start_new_session=True)
+    try:
+        w.put(w.agents() | {pane: g | {"pi_pid": pi.pid, "agent_status": "idle"}})
+        f.run("park", str(assets / "herdr-close"), "--park", pane)
+        f.obs("park", "root", "\n".join(sorted(x.name for x in tmp.iterdir())) + "\n" if tmp.is_dir() else "gone\n")
+        f.check("park", lambda c: c.code == 0 and f"octo-feather-scratch: parked {tmp} (session {session}): held "
+                in c.err and "dropped repo-copy (24.0 MB); keeps " in c.err
+                and c.o["root"] == ".octo-feather-scratch.json\nnotes.md\n")
+    finally:
+        pi.kill()
+        pi.wait()
+    f.run("park-list", "octo-feather-scratch", "list")
+    f.check("park-list", lambda c: c.code == 0 and any(
+        ln.startswith("agent ") and " KB " in ln and " parked " in ln and ln.endswith(str(tmp))
+        for ln in c.out.splitlines()))
+    lanes = w.state / "lanes"
+    (lanes / "archive").mkdir(exist_ok=True)
+    for name in ("gh7.toml", "gh7.handoffs.jsonl"):
+        (lanes / name).rename(lanes / "archive" / name)
+    say("lane gh7 archived: its record and hand-off log moved to lanes/archive/")
+    f.run("park-swept", "octo-feather-scratch", "sweep")
+    f.obs("park-swept", "root", "present\n" if tmp.exists() else "gone\n")
+    f.check("park-swept", lambda c: c.code == 0 and c.o["root"] == "gone\n" and f"removed {tmp} (" in c.err
+            and f"closed lane gh7 (the closed-lane rule, --help park): parked, session {session} in lane gh7's"
+            " archived hand-off log" in c.err)
 
 
 DRIVES: dict[str, Callable[[Feature], None]] = {
