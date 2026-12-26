@@ -4,12 +4,13 @@ check` in a throwaway git copy of the kit (tests/gate/kit/gate_recipes_first.py'
 octo-feather-slot the kit's own, on the scenario's state folder, never the box's slot files) whose
 one static check is check-probe and whose one test item, tests/a.sh, is careless: it sets no state
 folder and runs `octo-feather-gate full` in a repo of its own and `octo-feather-scratch run`, as
-tests/integrate.sh does. The caller's state folder (XDG_STATE_HOME, the scenario's) holds a check
-log (check-runs.jsonl), a scratch peaks log (scratch-peaks.jsonl) and a scratch memory log
-(scratch-memory.log), each seeded with a line. The run is outside any Herdr agent, as a gate item
+tests/integrate.sh does, then a pytest of its own there, a repo without the kit's plugins. The
+caller's state folder (XDG_STATE_HOME, the scenario's) holds a check log (check-runs.jsonl), a
+scratch peaks log (scratch-peaks.jsonl) and a scratch memory log (scratch-memory.log), each seeded
+with a line. The run is outside any Herdr agent, as a gate item
 is (no HERDR_* or OCTO_FEATHER_* variable: no slot needed).
 
-full: `octo-feather-gate full` in the copy passes; the careless test ran both its commands green;
+full: `octo-feather-gate full` in the copy passes; the careless test ran its three commands green;
 the check log gained one line, the gate run's own (repo the copy, runner octo-feather-gate full);
 the peaks log gained the run's own lines only (cwd the copy, a gate run's among them); no log
 gained a line naming the careless test's repo; each seeded line is kept as it was.
@@ -57,6 +58,9 @@ echo "careless repo $PWD" >> "$PROBE"
 echo "careless gate full ok" >> "$PROBE"
 "$kit/scripts/octo-feather-scratch" run careless -- true
 echo "careless scratch run ok" >> "$PROBE"
+printf 'def test_ok():\n    pass\n' > test_ok.py
+python -m pytest -q -p no:cacheprovider test_ok.py
+echo "careless pytest ok" >> "$PROBE"
 """
 
 
@@ -103,6 +107,17 @@ def again(s: Scratch, k: Path) -> None:
     s.git(k, "commit", "-qam", "changed")
 
 
+def careless(ran: list[str], runs: int, said: str) -> list[str]:
+    """The repos of the careless test's RUNS runs, as PROBE's lines RAN name them, each run's three
+    commands green."""
+    repos = [ln.split(" ", 2)[2] for ln in ran if ln.startswith("careless repo ")]
+    assert len(repos) == runs, f"want the careless test run {runs} times: {said}"
+    assert ran.count("careless gate full ok") == runs, f"the careless test's gate failed: {said}"
+    assert ran.count("careless scratch run ok") == runs, f"its scratch run failed: {said}"
+    assert ran.count("careless pytest ok") == runs, f"its pytest failed: {said}"
+    return repos
+
+
 def logs(state: Path) -> dict[str, list[str]]:
     d = state / "octo-feather"
     return {n: (d / n).read_text().splitlines() if (d / n).exists() else [] for n in LOGS}
@@ -143,11 +158,7 @@ def own_logs(s: Scratch, how: str) -> None:
     show("after", after)
     ran = probe.read_text().splitlines()
     said = f"{' '.join(cmd)} ({how}): exit {p.returncode}\nprobe: {ran}\n{p.stdout}"
-    runs = 2 if how == "again" else 1  # the careless test's runs: again, once more alone
-    repos = [ln.split(" ", 2)[2] for ln in ran if ln.startswith("careless repo ")]
-    assert len(repos) == runs, f"want the careless test run {runs} times: {said}"
-    assert ran.count("careless gate full ok") == runs, f"the careless test's gate failed: {said}"
-    assert ran.count("careless scratch run ok") == runs, f"its scratch run failed: {said}"
+    repos = careless(ran, 2 if how == "again" else 1, said)  # again: once more, alone
     if how == "again":  # over twice: the run fails, naming both CPU times
         assert p.returncode != 0, said
         twice = re.compile(r"^OVER CPU BUDGET: .*a\.sh\].*, alone again ", re.MULTILINE)
