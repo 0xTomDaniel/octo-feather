@@ -46,19 +46,27 @@ jobs:
           fetch-depth: 0 # check-behavior-smoke compares the PR with its base (origin/$GITHUB_BASE_REF)
       # mise at mise-version (the action verifies its signed checksums), then `mise install --locked` (the action adds
       # --locked when mise.lock exists): every tool from mise.lock's URLs, sha256-checked. Cached: mise's downloads, which
-      # it verifies again on use, never installed tool trees (owner ruling, issue #261); the key is mise.lock.
+      # it verifies again on use, never installed tool trees (owner ruling, issue #261); the key is the commits that set
+      # mise.toml or mise.lock, as just mise-history-install installs each one's pins.
       - id: pins
-        run: echo "mise=$(tr -d '[:space:]' < mise-version)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "mise=$(tr -d '[:space:]' < mise-version)" >> "$GITHUB_OUTPUT"
+          echo "history=$(git log --format=%H -- mise.toml mise.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 (no moving tag)
         with:
           path: ~/.local/share/mise/downloads
-          key: mise-downloads-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+          key: mise-downloads-${{ runner.os }}-${{ steps.pins.outputs.history }}
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4 (no moving tag)
         env:
           MISE_ALWAYS_KEEP_DOWNLOAD: "1"
         with:
           version: ${{ steps.pins.outputs.mise }}
           cache: false
+      # The pins of each older kit commit, each from its own mise.lock: the tests start the qc sandbox on older commits,
+      # which installs nothing (justfile, mise-history-install).
+      - run: just mise-history-install
+        env:
+          MISE_ALWAYS_KEEP_DOWNLOAD: "1"
       # tests/qc.sh runs the qc sandbox (`unshare -rm`); Ubuntu 24.04 restricts unprivileged user namespaces.
       - run: if sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
       # A systemd user manager for the runner's user (linger), which the e2e agent-scope tests drive for real
