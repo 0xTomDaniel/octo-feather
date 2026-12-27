@@ -245,10 +245,14 @@ def runs_command(expr: object) -> bool:
 def outside(recipe: object) -> list[str]:
     """Why a dumped recipe of a check run would run something without the marker: no [env] attribute of its own
     setting it (just evaluates that, and so this guard, before any recipe of a run holding it runs, and gives the
-    marker to that recipe's lines, parameter defaults and interpolations), or a command run where just 1.59 gives no
-    recipe's [env]: in a dependency's argument or an [env] attribute's value."""
+    marker to that recipe's lines, parameter defaults and interpolations), an [env] attribute setting the marker to
+    anything but the variable of its name (just 1.59 takes a name's last entry, on one line or two), or a command run
+    where just 1.59 gives no recipe's [env]: in a dependency's argument or an [env] attribute's value."""
     envs = [items(field(a, "env")) for a in items(field(recipe, "attributes"))]
-    why = [] if any(e[:1] == [MARKER] for e in envs) else ["runs without the marker's wiring"]
+    marks = [e[1:] for e in envs if e[:1] == [MARKER]]
+    why = [] if marks else ["runs without the marker's wiring"]
+    if any(m != [["variable", MARKER]] for m in marks):
+        why.append(f"sets the marker to another value than its wiring ({MARKER}, the variable)")
     why += [f"runs a command in its [env] attribute setting {e[0]}, before the marker's wiring applies"
             for e in envs if any(runs_command(x) for x in e[1:])]
     return why + [f"runs a command in its dependency `{field(d, 'recipe')}`'s arguments, before the marker's wiring applies"
