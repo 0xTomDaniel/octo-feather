@@ -62,7 +62,7 @@ def die(msg):
 
 MARKER = "OCTO_FEATHER_CHECK_RUN"
 CHECK_RECIPE = re.compile(r"check(-[A-Za-z0-9_-]+)?")
-RUNNING = re.compile(r"^===> Running recipe `([^`]+)`\.\.\.$", re.M)
+RUNNING = re.compile(r"^===> running recipe `([^`]+)`\.\.\.$", re.M)
 
 
 def just_runs(args, cwd=None):
