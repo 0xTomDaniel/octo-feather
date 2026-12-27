@@ -179,7 +179,7 @@ def type_error(s: Scratch) -> None:
         "git", "commit", "-qm", "a type error", want=None, env={"OCTO_FEATHER_ROLE": "implementer"}
     )
     assert got.rc != 0, f"the commit of a type error went through: {got.out}"
-    assert "Recipe `check-ts` failed" in got.out, f"not refused by the gate's type step: {got.out}"
+    assert "recipe `check-ts` failed" in got.out, f"not refused by the gate's type step: {got.out}"
     line = (
         r"^src/other\.ts\(2,\d+\): error TS2322: Type 'string' is not assignable to type 'number'"
     )
