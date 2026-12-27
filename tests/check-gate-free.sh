@@ -152,6 +152,19 @@ for e in '[env("OCTO_FEATHER_CHECK_RUN", "")]' "$wire"'[env("OCTO_FEATHER_CHECK_
   [[ "$rc" == 1 ]] && grep -qF "sets the marker to another value than its wiring" <<<"$out" \
     || { echo "check-gate-free test: the marker set to another value was not refused: $e" >&2; echo "$out" >&2; exit 1; }
 done
+# The tools wiring (#1919): every recipe of the kit's justfile has [env("PATH", tools_path)] or a place on no_tools.
+# One scan, five faults: check-lint unwired, a PATH entry of another value, a new unlisted recipe, a no_tools name
+# that is no recipe, one that is wired; a listed recipe (shell-files) passes.
+tw=$'[env("PATH", tools_path)]\n'; nt="$(grep -m1 '^no_tools := ' <<<"$orig" || true)"
+f="${orig/"$tw"check-lint:/check-lint:}"; [[ -z "$nt" ]] || f="${f/"$nt"/${nt%\"} zz-none check-format\"}"
+printf '%s\n\n%s\n' "$f" $'[env("PATH", "/usr/bin")]\nzz-other:\n    true\n\nzz-new:\n    shellcheck --version' > "$t.unwired"
+set +e; out="$("$t/scripts/check-gate-free" "$t.unwired" 2>&1)"; rc=$?; set -e
+for want in 'recipe check-lint runs without the tools wiring' 'recipe zz-other sets PATH to another value than its tools wiring' \
+  'recipe zz-new runs without the tools wiring' 'no_tools names zz-none, which is no recipe' \
+  'recipe check-format is named in no_tools but has the tools wiring' 'give it [env("PATH", tools_path)], or'; do
+  [[ "$rc" == 1 ]] && grep -qF "$want" <<<"$out" || { echo "check-gate-free test: the tools wiring unchecked: $want" >&2; echo "$out" >&2; exit 1; }
+done
+! grep -qF 'recipe shell-files' <<<"$out" || { echo "check-gate-free test: a no_tools recipe refused" >&2; echo "$out" >&2; exit 1; }
 # Fails closed at run time (review r3, gate-marker-fail-open): `just -q check` runs check, but just cannot
 # dry-run -q, so it cannot say so; it counts as a check run and the refusal in check's first dependency stops it.
 plant "${c/check:/check: probe}" "$wire"$'probe:\n    @check-gate-free --refuse probe && { touch "'"$t"'.refused-not"; exit 1; }'
