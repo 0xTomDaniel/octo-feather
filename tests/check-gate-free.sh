@@ -12,7 +12,7 @@ shopt -u patsub_replacement 2>/dev/null || true  # bash 5.2: a literal & in ${x/
 [[ -z "${CHECK_GATE_FREE_TEST_COPY:-}" ]] || { echo "check-gate-free test: nested run in a copy (a planted form passed the guard)" >&2; exit 1; }
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 J="$(command -v just)"
-t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.bin" "$t.pi" "$t.after"' EXIT
+t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.bin" "$t.pi" "$t.after" "$t.late"' EXIT
 (cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t"
 g() { git -C "$t" -c user.name=t -c user.email=t@t "$@"; }
 g init -q; g add -A; g commit -qm base
@@ -96,6 +96,9 @@ script_form() {
   ! grep -qE 'qa: run |just check: ok' <<<"$out" && [[ ! -e "$sb/launched" ]] || { echo "check-gate-free test: the stub or judge ran: $probe: script $1" >&2; echo "$out" >&2; exit 1; }
   # The refusal stops the outermost check run: no recipe after probe (zz-after, whose run leaves $t.after) runs.
   [[ ! -e "$t.after" ]] || { rm -f "$t.after"; echo "check-gate-free test: the check run went on after the refusal: $probe: script $1 / ${2:-}" >&2; echo "$out" >&2; exit 1; }
+  # Nor does anything of the run go on once just has returned: a child the probe left running (it leaves $t.late; it
+  # holds the output, so $(...) above waits for it) is stopped with the run.
+  [[ ! -e "$t.late" ]] || { rm -f "$t.late"; echo "check-gate-free test: the check run's processes went on after the refusal: $probe: script $1" >&2; echo "$out" >&2; exit 1; }
 }
 # Body forms: a gate recipe whose body, parameter default or dependency argument runs qa or the judge
 # is refused at run time, where the launch happens (no static word scan, docs/adr/0008, #118).
@@ -146,8 +149,10 @@ script_form "$abs" '"$(dirname "$0")/octo-feather-qc" x 1 a'
 script_form "$rel" 'PATH="$(dirname "$(command -v pi)"):$PATH" octo-feather-qc x 1 a'
 # A script that swallows the refusal still fails the gate.
 # So does a gate recipe line whose failure just ignores (a `-` line): the refusal still stops the check run.
-script_form "-$rel" 'just qa'
-script_form "-$abs" 'octo-feather-qc x 1 a'
+late="(sleep 1; touch '$t.late') &"
+script_form "-$rel" "$late just qa; wait"
+script_form "-$abs" "$late octo-feather-qc x 1 a; wait"
+script_form "$rel" "$late just qa; wait"
 script_form "$abs" 'just qa || true; octo-feather-qc x 1 a || true; exit 0'
 # A nested just asking for a check-* recipe keeps the outer check run's marker: the refusal deep inside fails the outer just check.
 script_form "$rel" 'just check-probe || true' 'just qa || true'
