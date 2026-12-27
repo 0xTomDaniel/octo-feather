@@ -54,13 +54,21 @@ def repo(s: Scratch) -> Path:
 
 def by_hand(s: Scratch) -> None:
     r = repo(s)
+    # A recipe with a script body runs in it: just writes it under its runtime dir, the
+    # caller's (#1921).
+    (r / "justfile").write_text("script:\n    #!/bin/sh\n    echo script ran\n")
+    s.git(r, "add", "-A")
+    s.git(r, "commit", "-qm", "justfile")
+    run_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     cmd = (
         'touch "$HOME/x"; echo "touch $?"; umount "$HOME/.config/herdr"; echo "umount $?"; '
-        'herdr --session default workspace list; echo w > newfile; echo "wrote $?"'
+        'herdr --session default workspace list; echo w > newfile; echo "wrote $?"; '
+        'just script; echo "just $?"'
     )
-    ran = s.run([kit("octo-feather-qc-sandbox"), "--", "sh", "-c", cmd], cwd=r, env=tool_homes())
+    env = tool_homes() | ({"XDG_RUNTIME_DIR": run_dir} if Path(run_dir).is_dir() else {})
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", "sh", "-c", cmd], cwd=r, env=env)
     assert SRT in ran.err, ran.err
-    for want in ("touch 1", "umount 32", "wrote 0"):
+    for want in ("touch 1", "umount 32", "wrote 0", "script ran", "just 0"):
         assert want in ran.out, (want, ran.out)
     assert "FAIL" not in ran.err, ran.err
     assert '{"upper": [["new", "newfile"]]}' in ran.err, ran.err

@@ -147,7 +147,7 @@ def _static_short(root: Path) -> bool:
     except OSError:
         return any((root / n).is_file() for n in ("justfile", "Justfile", ".justfile"))
     if p.returncode:
-        return "No justfile found" not in p.stderr
+        return "no justfile found" not in p.stderr
     declared = json.loads(p.stdout).get("assignments", {}).get("GATE_RECIPES")
     return declared is not None and declared.get("value") != os.environ.get("GATE_RECIPES")
 

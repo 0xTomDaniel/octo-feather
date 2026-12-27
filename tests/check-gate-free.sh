@@ -12,12 +12,17 @@ shopt -u patsub_replacement 2>/dev/null || true  # bash 5.2: a literal & in ${x/
 [[ -z "${CHECK_GATE_FREE_TEST_COPY:-}" ]] || { echo "check-gate-free test: nested run in a copy (a planted form passed the guard)" >&2; exit 1; }
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 J="$(command -v just)"
-t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.bin" "$t.pi"' EXIT
+t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.bin" "$t.pi" "$t.after" "$t.late"' EXIT
 (cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t"
 g() { git -C "$t" -c user.name=t -c user.email=t@t "$@"; }
 g init -q; g add -A; g commit -qm base
 orig="$(cat "$t/justfile")"; checkline="$(grep '^check:' "$t/justfile")"
 msg='just check stays deterministic and free'
+# The words just prints when a recipe it ran fails, asked of this just (a recipe made to fail), never remembered:
+# the "no recipe ran" checks below look for them, and a run whose recipe did run shows them (below).
+f="$t.fail"; mkdir -p "$f"; printf 'zz-fail:\n    @exit 3\n' > "$f/justfile"
+failed="$(cd "$f" && "$J" zz-fail 2>&1 || true)"; rm -rf "$f"; failed="${failed%%zz-fail*}"
+[[ -n "$failed" && "$failed" != *$'\n'* ]] || { echo "check-gate-free test: just named no failed recipe: $failed" >&2; exit 1; }
 # Ordinary runs (outside a check run, so not under this test's own) are unaffected: qa runs (its --help, no case), qc resolves (dry run, no judge).
 # Every just run evaluates the guard first, so these also show the clean copy passes it (allow's check-lane-dispatch, a gate recipe, runs green).
 set +e; out="$(cd "$t" && env -u OCTO_FEATHER_CHECK_RUN just qa --help 2>&1)"; rc=$?; set -e
@@ -32,7 +37,7 @@ expect() {
   printf '%s\n' "$orig" > "$t/justfile"
   [[ "$rc" != 0 ]] || { echo "check-gate-free test: passed just check: $1 / $2" >&2; exit 1; }
   grep -qF "$msg" <<<"$out" || { echo "check-gate-free test: no deterministic-and-free message: $1 / $2" >&2; echo "$out" >&2; exit 1; }
-  ! grep -qE 'qa: run |python: ok|Recipe `' <<<"$out" || { echo "check-gate-free test: a recipe ran before the guard: $1 / $2" >&2; echo "$out" >&2; exit 1; }
+  ! grep -qE 'qa: run |python: ok' <<<"$out" && ! grep -qF "$failed" <<<"$out" || { echo "check-gate-free test: a recipe ran before the guard: $1 / $2" >&2; echo "$out" >&2; exit 1; }
 }
 # allow EXTRA: appending EXTRA (wired into check) keeps the guard green.
 allow() {
@@ -42,6 +47,11 @@ allow() {
   [[ "$rc" == 0 ]] || { echo "check-gate-free test: harmless recipe failed: $1" >&2; echo "$out" >&2; exit 1; }
 }
 c="$checkline"; z="${c/check:/check: check-zz}"
+# The "no recipe ran" check fails when one did: a gate recipe that runs and fails shows just's words.
+plant "${c/check:/check: zz-fail}" $'zz-fail:\n    @exit 3'
+set +e; out="$(cd "$t" && env -u CI CHECK_GATE_FREE_TEST_COPY=1 just check 2>&1)"; set -e
+printf '%s\n' "$orig" > "$t/justfile"
+grep -qF "$failed" <<<"$out" || { echo "check-gate-free test: a recipe that ran and failed did not show: $failed" >&2; echo "$out" >&2; exit 1; }
 # Dependency forms: the QC repro, after &&, with arguments, transitive, a check-* outside check.
 expect "${c/check:/check: qa}" ""
 expect "$c && qa" ""
@@ -78,14 +88,17 @@ script_form() {
     printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/scripts/quality-probe2"; chmod +x "$t/scripts/quality-probe2"
     extra=$'\ncheck-probe:\n    @'"${probe}2"
   fi
-  plant "${c/check:/check: probe}" $'probe:\n    @'"$probe$extra"
+  plant "${c/check:/check: probe zz-after}" $'probe:\n    @'"$probe$extra"$'\nzz-after:\n    @touch "'"$t"'.after"; exit 3'
   set +e; out="$(cd "$t" && env -u CI -u OCTO_FEATHER_CHECK_RUN HOME="$sb/home" PATH="$sp:$PATH" STUB_LAUNCHED="$sb/launched" CHECK_GATE_FREE_TEST_COPY=1 just check 2>&1)"; rc=$?; set -e
   printf '%s\n' "$orig" > "$t/justfile"; rm -f "$t/scripts/quality-probe" "$t/scripts/quality-probe2"
   [[ "$rc" != 0 ]] || { echo "check-gate-free test: passed just check: $probe: script $1" >&2; echo "$out" >&2; exit 1; }
   grep -qF "$msg" <<<"$out" || { echo "check-gate-free test: no deterministic-and-free message: $probe: script $1" >&2; echo "$out" >&2; exit 1; }
   ! grep -qE 'qa: run |just check: ok' <<<"$out" && [[ ! -e "$sb/launched" ]] || { echo "check-gate-free test: the stub or judge ran: $probe: script $1" >&2; echo "$out" >&2; exit 1; }
-  # The refusal stops the outermost check run: no recipe after probe (check-scripts first) runs.
-  ! grep -qF 'python: ok' <<<"$out" || { echo "check-gate-free test: the check run went on after the refusal: $probe: script $1 / ${2:-}" >&2; echo "$out" >&2; exit 1; }
+  # The refusal stops the outermost check run: no recipe after probe (zz-after, whose run leaves $t.after) runs.
+  [[ ! -e "$t.after" ]] || { rm -f "$t.after"; echo "check-gate-free test: the check run went on after the refusal: $probe: script $1 / ${2:-}" >&2; echo "$out" >&2; exit 1; }
+  # Nor does anything of the run go on once just has returned: a child the probe left running (it leaves $t.late; it
+  # holds the output, so $(...) above waits for it) is stopped with the run.
+  [[ ! -e "$t.late" ]] || { rm -f "$t.late"; echo "check-gate-free test: the check run's processes went on after the refusal: $probe: script $1" >&2; echo "$out" >&2; exit 1; }
 }
 # Body forms: a gate recipe whose body, parameter default or dependency argument runs qa or the judge
 # is refused at run time, where the launch happens (no static word scan, docs/adr/0008, #118).
@@ -119,7 +132,7 @@ printf '%s\n' "$orig" > "$t/justfile"
 # no recipe (another wording) is no "runs no recipe"; `just check` counts as a check run and the refusal stops it.
 plant "${c/check:/check: probe}" $'probe:\n    @check-gate-free --refuse probe && { touch "'"$t"'.refused-not"; exit 1; }'
 b="$t.bin"; mkdir -p "$b"
-printf '#!/bin/sh\n[ "$1" = --dry-run ] && { "%s" "$@" 2>&1 | sed s/Running/running/ >&2; exit 0; }\nexec "%s" "$@"\n' "$J" "$J" >"$b/just"; chmod +x "$b/just"
+printf '#!/bin/sh\n[ "$1" = --dry-run ] && { "%s" "$@" >/dev/null 2>&1; exit 0; }\nexec "%s" "$@"\n' "$J" "$J" >"$b/just"; chmod +x "$b/just"
 set +e; out="$(cd "$t" && env -u CI -u OCTO_FEATHER_CHECK_RUN PATH="$b:$PATH" CHECK_GATE_FREE_TEST_COPY=1 "$J" check 2>&1)"; rc=$?; set -e
 printf '%s\n' "$orig" > "$t/justfile"; rm -rf "$b"
 [[ "$rc" != 0 && ! -e "$t.refused-not" ]] && grep -qF 'just cannot say what its command line runs (its dry run named no recipe' <<<"$out" \
@@ -135,6 +148,11 @@ script_form "$rel" 'just --justfile "$(dirname "$0")/../justfile" qa'
 script_form "$abs" '"$(dirname "$0")/octo-feather-qc" x 1 a'
 script_form "$rel" 'PATH="$(dirname "$(command -v pi)"):$PATH" octo-feather-qc x 1 a'
 # A script that swallows the refusal still fails the gate.
+# So does a gate recipe line whose failure just ignores (a `-` line): the refusal still stops the check run.
+late="(sleep 1; touch '$t.late') &"
+script_form "-$rel" "$late just qa; wait"
+script_form "-$abs" "$late octo-feather-qc x 1 a; wait"
+script_form "$rel" "$late just qa; wait"
 script_form "$abs" 'just qa || true; octo-feather-qc x 1 a || true; exit 0'
 # A nested just asking for a check-* recipe keeps the outer check run's marker: the refusal deep inside fails the outer just check.
 script_form "$rel" 'just check-probe || true' 'just qa || true'

@@ -54,7 +54,8 @@ cp "$t/$pj" "$t/.pj-old"; perl -i -pe 's/^(export GATE_RECIPES := ")check-langua
 allow "$pj" 'check: (check-tests "--testmon-noselect")' $'check: check-static (check-tests "--testmon-noselect")\ncheck-static: check-languages'
 mv "$t/.pj-old" "$t/$pj"
 expect templates/python/mise-version "$(cat "$t/mise-version")" '2000.1.1' "templates/python/mise-version is 2000.1.1, the kit's is $(cat "$t/mise-version")"
-expect templates/typescript/mise.toml 'just = "1.21.0"' 'just = "1.20.0"' "templates/typescript/mise.toml pins just 1.20.0, the kit 1.21.0: set just = '1.21.0' there, then mise lock"
+pin="$(sed -n 's/^just = "\(.*\)"$/\1/p' "$t/mise.toml")"   # the kit's just pin
+expect templates/typescript/mise.toml "just = \"$pin\"" 'just = "1.20.0"' "templates/typescript/mise.toml pins just 1.20.0, the kit $pin: set just = '$pin' there, then mise lock"
 mv "$t/templates/python/mise.lock" "$t/.lock-old"
 set +e; out="$(cd "$t" && just check-templates 2>&1)"; rc=$?; set -e
 mv "$t/.lock-old" "$t/templates/python/mise.lock"
