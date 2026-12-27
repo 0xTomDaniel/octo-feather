@@ -4,7 +4,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # Recipe arguments reach the shell as "$@", never as pasted text.
 set positional-arguments
 
-# This repo's tools (mise.toml at mise.lock versions) on PATH for every recipe, from any caller (a shell, the git
+set lazy
+
+# This repo's tools (mise.toml at mise.lock versions) on PATH for a recipe that asks, from any caller (a shell, the git
 # hook, CI, an agent pane): mise's own answer for this repo's config (`mise bin-paths`, the config its shims read),
 # placed just before the caller PATH's first system dir (/usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin
 # /bin; at the end when it has none): mise replaces only what would resolve from the system, and every dir the
@@ -12,14 +14,21 @@ set positional-arguments
 # scripts/own-tool-paths.ts names (its node found through `mise which`, which installs nothing): `mise bin-paths`
 # alone adds the user's global mise tools too (octo-feather #500). From another working directory
 # (`just --working-directory DIR`, where backticks run) the script is not found: none.
-export PATH := `command -v mise >/dev/null || { echo "just: mise is not on PATH, so this repo's tools (mise.toml) are not resolved; install mise $(cat mise-version) (mise-version)" >&2; printf '%s' "$PATH"; exit 0; }; m="$(mise ls --local --missing 2>/dev/null | awk '{print $1 "@" $2}' | paste -sd ' ' -)"; [[ -z "$m" ]] || echo "just: not installed: $m (mise.toml, mise.lock); run: octo-feather-mise-install (the octo-feather kit's scripts/)" >&2; n="$(mise which node 2>/dev/null)" || n=""; add="$([[ -z "$n" ]] || "$n" scripts/own-tool-paths.ts 2>/dev/null)" || add=""; out=""; put=""; IFS=: read -ra ds <<<"$PATH"; for d in "${ds[@]}"; do [[ -n "$d" ]] || continue; case "${d%/}" in /usr/local/sbin|/usr/local/bin|/usr/sbin|/usr/bin|/sbin|/bin) [[ -n "$put" ]] || { out+="${add:+$add:}"; put=1; } ;; esac; out+="$d:"; done; [[ -n "$put" ]] || out+="${add:+$add:}"; printf '%s' "${out%:}"`
+# A recipe asks by the attribute [env("PATH", PATH)], and only those pay for the lookup (`set lazy`; octo-feather
+# #1920): a new recipe that runs a tool of mise.toml, `just`, or a kit script that may, carries it. One without it
+# runs on the caller's PATH, as `just --command` does: the caller's tool, the system's or none, with no error; run
+# from a recipe that has it (`just X`, a GATE_RECIPES step in the gate) it inherits this PATH. Without it, using no
+# tool of mise.toml: shell-files (git only), check (no body; check-tests has it).
+PATH := `command -v mise >/dev/null || { echo "just: mise is not on PATH, so this repo's tools (mise.toml) are not resolved; install mise $(cat mise-version) (mise-version)" >&2; printf '%s' "$PATH"; exit 0; }; m="$(mise ls --local --missing 2>/dev/null | awk '{print $1 "@" $2}' | paste -sd ' ' -)"; [[ -z "$m" ]] || echo "just: not installed: $m (mise.toml, mise.lock); run: octo-feather-mise-install (the octo-feather kit's scripts/)" >&2; n="$(mise which node 2>/dev/null)" || n=""; add="$([[ -z "$n" ]] || "$n" scripts/own-tool-paths.ts 2>/dev/null)" || add=""; out=""; put=""; IFS=: read -ra ds <<<"$PATH"; for d in "${ds[@]}"; do [[ -n "$d" ]] || continue; case "${d%/}" in /usr/local/sbin|/usr/local/bin|/usr/sbin|/usr/bin|/sbin|/bin) [[ -n "$put" ]] || { out+="${add:+$add:}"; put=1; } ;; esac; out+="$d:"; done; [[ -n "$put" ]] || out+="${add:+$add:}"; printf '%s' "${out%:}"`
 
+[env("PATH", PATH)]
 default:
     @just --list
 
 # Install the pinned tools (mise.toml, mise.lock), dependencies and the git hook. The tools: octo-feather-mise-install,
 # the octo-feather kit's one install of a repo's own locked mise tools (why not a bare mise install: its --help), when
 # on PATH (an agent pane's); else mise's own `mise install --locked`, and on its failure the kit command is named.
+[env("PATH", PATH)]
 setup:
     @if command -v octo-feather-mise-install >/dev/null; then octo-feather-mise-install; else mise install --locked || { rc=$?; echo "just setup: mise install --locked failed (exit $rc); if it names tools of your global mise config, install only this repo's: octo-feather-mise-install, in the octo-feather kit's scripts dir (e.g. ~/src/octo-feather/scripts/octo-feather-mise-install)" >&2; exit "$rc"; }; fi
     pnpm install --frozen-lockfile
@@ -34,6 +43,7 @@ export GATE_RECIPES := "check-languages check-scripts check-ts check-arch check-
 check: check-tests
 
 # The static checks just fast runs first, each GATE_RECIPES recipe in order.
+[env("PATH", PATH)]
 check-static:
     for r in $GATE_RECIPES; do just "$r"; done
 
@@ -41,11 +51,13 @@ check-static:
 # picks by their imports of the files changed since the branch left main (vitest --changed), each test named; no
 # end-to-end test (the integration project only: vitest.config.ts); the choice and its run: scripts/fast-select.ts.
 # Extra arguments go to Vitest.
+[env("PATH", PATH)]
 fast *args: check-static
     node scripts/fast-select.ts "$@"
 
 # Every language scc finds in the tracked files has its lint and type step in check; rules and what passes by
 # design: the head of scripts/check-languages.ts.
+[env("PATH", PATH)]
 check-languages:
     node scripts/check-languages.ts
 
@@ -54,6 +66,7 @@ check-languages:
 check_languages := "TypeScript:tsc:check-ts:ts-files TypeScript:eslint:check-ts:eslint-files JavaScript:tsc:check-ts:ts-files JavaScript:eslint:check-ts:eslint-files Shell:shellcheck:check-scripts:shell-files BASH:shellcheck:check-scripts:shell-files"
 
 # tsc's own file list: add a path to tsconfig.json include (a dot path or dotfile by name)
+[env("PATH", PATH)]
 ts-files:
     #!/usr/bin/env node
     // tsc failing, absent (pnpm prints "Command tsc not found" on stdout, exit 254) or answering no JSON fails naming the
@@ -72,6 +85,7 @@ ts-files:
 # The files `eslint .` lints, as check-ts runs it, from eslint's Node API with no rule run and no type information
 # (the same file set; eslint has no list-only flag).
 # The files eslint lints: lint the file in eslint.config.js (out of its ignores)
+[env("PATH", PATH)]
 eslint-files:
     #!/usr/bin/env node
     // eslint absent, or failing (its config crashing), fails naming the step and eslint's error, never a bare stack
@@ -93,27 +107,34 @@ eslint-files:
 shell-files:
     @git ls-files ':(attr:shell)'
 
+[env("PATH", PATH)]
 check-scripts:
     just shell-files | xargs -d '\n' shellcheck -S warning
 
+[env("PATH", PATH)]
 check-ts:
     pnpm exec tsc
     pnpm exec eslint --max-warnings 0 .
 
+[env("PATH", PATH)]
 check-arch:
     pnpm exec depcruise src tests
 
+[env("PATH", PATH)]
 check-dead-code:
     pnpm exec knip
 
 # Every gate step and test, each named with its kind (its Vitest project: vitest.config.ts); extra arguments go to Vitest.
+[env("PATH", PATH)]
 check-tests *args:
     pnpm exec vitest run "$@"
 
 # Integrate worker commits onto the lane of TICKET (12, ENG-123), its branch the lane key (octo-feather kit script on PATH).
+[env("PATH", PATH)]
 integrate issue +refs:
     octo-feather-integrate "$@"
 
 # Product QC on the lane head: passed criteria become built (octo-feather kit script on PATH; never in check).
+[env("PATH", PATH)]
 qc $status $pr +$ids:
     octo-feather-qc "$@"

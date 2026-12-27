@@ -4,8 +4,9 @@
 # installed in a mise tool's dir, and mise's tools win over the system's. The layout CI had on eaeaf95a, rebuilt
 # offline: a copy of mise's installs (links) with a `pi` installed by `npm install -g` under mise's node, and mise's
 # shims rebuilt so they hold it too. Through each public path: the kit's justfile recipes (`just --command`, its
-# exported PATH), a template-created repo's justfile, and a pane's PATH from `pi-role --json` ("path"). A stub pi
-# first on the caller's PATH must run in each; with no stub, mise's node is still the node found (not /usr/bin's).
+# exported PATH), a template-created repo's justfile (`just --evaluate PATH`, its recipes'), and a pane's PATH from
+# `pi-role --json` ("path"). A stub pi first on the caller's PATH must run in each; with no stub, mise's node is still
+# the node found (not /usr/bin's).
 # Run by `just check`.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -43,12 +44,19 @@ mkdir -p "$t/kit"; (cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/
 git -C "$t/kit" init -q
 (cd "$t/work" && PATH="$plain" GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t \
   GIT_COMMITTER_EMAIL=t@t "$just" --justfile "$kit/justfile" new-repo typescript "$t/ts" --no-spec-chat >/dev/null)
+# CMD under the PATH JUSTFILE's recipes get, through JUST: the kit's justfile exports it, so `just --command` runs
+# under it; a template's gives it only to a recipe asking by [env("PATH", PATH)] (#1920): its value, `--evaluate PATH`.
+under() {
+  local j="$1" f="$2" p; shift 2
+  [[ "$f" != "$t/kit/justfile" ]] || { "$j" --justfile "$f" --command "$@"; return; }
+  p="$("$j" --justfile "$f" --evaluate PATH)" && PATH="$p" "$@"
+}
 for repo in "$t/kit" "$t/ts"; do
-  out="$(cd "$repo" && PATH="$caller" "$just" --command pi 2>&1)" || fail "$repo: just --command pi failed"
+  out="$(cd "$repo" && PATH="$caller" under "$just" "$repo/justfile" pi 2>&1)" || fail "$repo: pi under the recipe PATH failed"
   [[ "$out" == "stub pi" ]] || fail "$repo: the justfile's PATH ran $out, not the caller's stub pi"
-  out="$(cd "$repo" && PATH="$plain" "$just" --command pi 2>&1)" || true
+  out="$(cd "$repo" && PATH="$plain" under "$just" "$repo/justfile" pi 2>&1)" || true
   [[ "$out" == "global pi in mise node" ]] || fail "$repo: without a stub, pi is not mise node's global (layout check)"
-  out="$(cd "$repo" && PATH="$caller" "$just" --command sh -c 'command -v node')"
+  out="$(cd "$repo" && PATH="$caller" under "$just" "$repo/justfile" sh -c 'command -v node')"
   [[ "$out" == "$node_dir/bin/node" ]] || fail "$repo: the justfile's node is $out, not mise's $node_dir/bin/node"
   # Every just route a caller takes (the real just, mise's just shim; inside the repo and with --justfile from
   # outside it): the stub first on the caller's PATH beats the pi in ~/.local/bin (owner ruling #261), and in the
@@ -56,8 +64,8 @@ for repo in "$t/kit" "$t/ts"; do
   want="$t/stub/pi"; [[ "$repo" != "$t/kit" ]] || want+=$'\n'"$t/home/.local/bin/herdr"
   for route in "$just" "$t/mise/shims/just"; do
     for at in "$repo" "$t/work"; do
-      out="$(cd "$at" && PATH="$t/stub:$t/mise/shims:$t/mbin:/usr/local/bin:/usr/bin:/bin" "$route" --justfile "$repo/justfile" \
-        --command sh -c 'command -v pi; command -v herdr || true' 2>&1)" || fail "$repo: $route --command from $at failed"
+      out="$(cd "$at" && PATH="$t/stub:$t/mise/shims:$t/mbin:/usr/local/bin:/usr/bin:/bin" under "$route" "$repo/justfile" \
+        sh -c 'command -v pi; command -v herdr || true' 2>&1)" || fail "$repo: $route from $at failed"
       [[ "$out" == "$want" ]] || fail "$repo: $route from $at resolves pi (and the kit's herdr) to $out, want $want"
     done
   done
