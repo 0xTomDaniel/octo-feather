@@ -28,7 +28,8 @@ failed="$(cd "$f" && "$J" zz-fail 2>&1 || true)"; rm -rf "$f"; failed="${failed%
 set +e; out="$(cd "$t" && env -u OCTO_FEATHER_CHECK_RUN just qa --help 2>&1)"; rc=$?; set -e
 [[ "$rc" == 0 ]] && grep -qF 'octo-feather-qa [--suite NAME]' <<<"$out" || { echo "check-gate-free test: plain just qa changed" >&2; echo "$out" >&2; exit 1; }
 out="$(cd "$t" && just --dry-run qc x 1 a 2>&1)" && grep -qF 'octo-feather-qc' <<<"$out" || { echo "check-gate-free test: plain just qc blocked" >&2; echo "$out" >&2; exit 1; }
-# The guard's wiring a planted recipe needs to run in a check run (the justfile's guard comment).
+# The guard's wiring a planted recipe needs to run in a check run (the justfile's guard comment). Planted recipes
+# run no pinned tool: plant puts them on no_tools (the justfile's tools wiring comment), so no run asks mise.
 wire=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n'
 # plant NEWCHECK EXTRA: the justfile with its check line replaced by NEWCHECK and EXTRA appended. A planted recipe
 # given the wiring is planted only once the same form without it is refused: the guard's scan of that justfile
@@ -36,6 +37,7 @@ wire=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n'
 # recipes, their dependencies and attributes, never a recipe line: a form whose lines but its recipe lines (indented)
 # match one already scanned has its answer.
 declare -A scanned=()
+header='^([a-z][a-z0-9_-]*)( [^:]*)?:([^=]|$)'  # a planted recipe's header line, its name captured
 plant() {
   local key; key="$1"$'\n'"$(grep -v '^ ' <<<"$2" || true)"
   if [[ "$2" == *"$wire"* && -z "${scanned[$key]:-}" ]]; then
@@ -45,7 +47,9 @@ plant() {
     [[ "$rc" == 1 ]] && grep -qF "runs without the marker's wiring" <<<"$out" && grep -qF "$msg" <<<"$out" \
       || { echo "check-gate-free test: the form without its wiring was not refused: $1 / ${2//"$wire"/}" >&2; echo "$out" >&2; exit 1; }
   fi
-  printf '%s\n\n%s\n' "${orig/"$checkline"/$1}" "$2" > "$t/justfile"
+  local j="${orig/"$checkline"/$1}" names="" ln
+  while IFS= read -r ln; do [[ "$ln" =~ $header ]] && names+="${BASH_REMATCH[1]} "; done <<<"$2"
+  printf '%s\n\n%s\n' "${j/no_tools := \"/no_tools := \"$names}" "$2" > "$t/justfile"
 }
 # expect NEWCHECK EXTRA WHY: `just check` fails with the message and the guard's reason WHY, before any recipe runs.
 expect() {
@@ -146,12 +150,26 @@ body_form check-zz "$wire"$'[env("ZZ", `just qa`)]\ncheck-zz:\n    echo "$ZZ"' '
 body_form check-yy "$wire"$'check-zz:\n    echo quality aqua\n'"$wire"$'check-yy:\n    just qa'
 # The marker's wiring set to another value (review of c90c49785, guard-value-unchecked): empty, or the wiring then
 # a second entry, which just 1.59 takes on one line or two: refused statically.
-for e in '[env("OCTO_FEATHER_CHECK_RUN", "")]' "$wire"'[env("OCTO_FEATHER_CHECK_RUN", "")]' "${wire%$']\n'}"', env("OCTO_FEATHER_CHECK_RUN", "")]'; do
+m="${wire%%$'\n'*}"
+for e in '[env("OCTO_FEATHER_CHECK_RUN", "")]' "$m"$'\n[env("OCTO_FEATHER_CHECK_RUN", "")]' "${m%]}"', env("OCTO_FEATHER_CHECK_RUN", "")]'; do
   printf '%s\n\n%s\n' "${orig/"$checkline"/$z}" "$e"$'\ncheck-zz:\n    echo zz' > "$t.unwired"
   set +e; out="$("$t/scripts/check-gate-free" "$t.unwired" 2>&1)"; rc=$?; set -e
   [[ "$rc" == 1 ]] && grep -qF "sets the marker to another value than its wiring" <<<"$out" \
     || { echo "check-gate-free test: the marker set to another value was not refused: $e" >&2; echo "$out" >&2; exit 1; }
 done
+# The tools wiring (#1919): every recipe of the kit's justfile has [env("PATH", tools_path)] or a place on no_tools.
+# One scan, five faults: check-lint unwired, a PATH entry of another value, a new unlisted recipe, a no_tools name
+# that is no recipe, one that is wired; a listed recipe (shell-files) passes.
+tw=$'[env("PATH", tools_path)]\n'; nt="$(grep -m1 '^no_tools := ' <<<"$orig" || true)"
+f="${orig/"$tw"check-lint:/check-lint:}"; [[ -z "$nt" ]] || f="${f/"$nt"/${nt%\"} zz-none check-format\"}"
+printf '%s\n\n%s\n' "$f" $'[env("PATH", "/usr/bin")]\nzz-other:\n    true\n\nzz-new:\n    shellcheck --version' > "$t.unwired"
+set +e; out="$("$t/scripts/check-gate-free" "$t.unwired" 2>&1)"; rc=$?; set -e
+for want in 'recipe check-lint runs without the tools wiring' 'recipe zz-other sets PATH to another value than its tools wiring' \
+  'recipe zz-new runs without the tools wiring' 'no_tools names zz-none, which is no recipe' \
+  'recipe check-format is named in no_tools but has the tools wiring' 'give it [env("PATH", tools_path)], or'; do
+  [[ "$rc" == 1 ]] && grep -qF "$want" <<<"$out" || { echo "check-gate-free test: the tools wiring unchecked: $want" >&2; echo "$out" >&2; exit 1; }
+done
+! grep -qF 'recipe shell-files' <<<"$out" || { echo "check-gate-free test: a no_tools recipe refused" >&2; echo "$out" >&2; exit 1; }
 # Fails closed at run time (review r3, gate-marker-fail-open): `just -q check` runs check, but just cannot
 # dry-run -q, so it cannot say so; it counts as a check run and the refusal in check's first dependency stops it.
 plant "${c/check:/check: probe}" "$wire"$'probe:\n    @check-gate-free --refuse probe && { touch "'"$t"'.refused-not"; exit 1; }'

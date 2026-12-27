@@ -12,7 +12,9 @@ everything they reach through just's own dependency edges (before and after
 attribute (its lines would run without the marker, so an unwired check-*
 recipe fails every guarded run: closed), or a dependency argument or [env]
 attribute value holding a backtick or shell() call (just 1.59 runs those with
-no recipe's [env]). What a recipe body, parameter default or dependency argument runs (a
+no recipe's [env]). In the kit's justfile (one defining tools_path) it also fails on any recipe,
+in that closure or not, without [env("PATH", tools_path)] (or with another PATH) and not on no_tools, and on a
+no_tools name that is no recipe or is wired (tools()). What a recipe body, parameter default or dependency argument runs (a
 nested `just qa`, octo-feather-qc, a repo script) is caught at run time by the
 marker below, where the launch itself happens; no word or token in the text
 stands in for it (a proxy for reachability, docs/adr/0008, #118).
@@ -60,13 +62,13 @@ that does not; a test harness that runs qa or the judge clears it at its own
 boundary, visibly.
 """
 import json, os, re, signal, subprocess, sys
-from typing import cast
+from typing import NoReturn, cast
 
 FORBIDDEN_RECIPES = ("qa", "qc")
 FIX = "just check stays deterministic and free: the gate never runs the product judge or the factory evals (docs/future.md)"
 
 
-def die(msg):
+def die(msg) -> NoReturn:
     print(f"check-gate-free: error: {msg}; the gate cannot pass", file=sys.stderr)
     sys.exit(2)
 
@@ -259,6 +261,35 @@ def outside(recipe: object) -> list[str]:
                   for d in items(field(recipe, "dependencies")) if any(runs_command(a) for a in items(field(d, "arguments")))]
 
 
+def tools(name: str, recipe: object, listed: list[str]) -> list[str]:
+    """Why a recipe of the kit's justfile (one defining tools_path) would run the caller's own version of a pinned tool:
+    a PATH [env] entry other than the variable tools_path, or none and no place on no_tools; or, on it, wired."""
+    envs = [items(field(a, "env")) for a in items(field(recipe, "attributes"))]
+    paths = [e[1:] for e in envs if e[:1] == ["PATH"]]
+    if any(p != [["variable", "tools_path"]] for p in paths):
+        return [f"recipe {name} sets PATH to another value than its tools wiring"]
+    if paths and name in listed:
+        return [f"recipe {name} is named in no_tools but has the tools wiring"]
+    return [] if paths or name in listed else [f"recipe {name} runs without the tools wiring"]
+
+
+def tools_refused(dump: object, recipes: dict[str, object]) -> bool:
+    """Print each tools() refusal of the kit's justfile, and each no_tools name that is no recipe, with the fix;
+    True when there is one. Any other justfile (no tools_path): none."""
+    assigned = field(dump, "assignments")
+    if field(assigned, "tools_path") is None:
+        return False
+    listed = field(field(assigned, "no_tools"), "value")
+    listed = listed.split() if isinstance(listed, str) else []
+    why = [w for n, r in recipes.items() for w in tools(n, r, listed)]
+    why += [f"no_tools names {n}, which is no recipe" for n in listed if n not in recipes]
+    for w in why:
+        print(f"check-gate-free: {w}", file=sys.stderr)
+    if why:
+        print('check-gate-free: each recipe above would run the caller\'s own version of a pinned tool: give it [env("PATH", tools_path)], or, when it runs no mise.toml tool, put it on no_tools; no_tools holds only recipes without that line (the justfile\'s tools wiring comment)', file=sys.stderr)
+    return bool(why)
+
+
 def parent_justfile():
     """The --justfile/-f of the just that ran this backtick, when /proc shows it; else None."""
     ppid = os.getppid()
@@ -334,7 +365,7 @@ def main():
             print(f"check-gate-free: {b}", file=sys.stderr)
         print(f"check-gate-free: the gate recipes above reach the product judge or factory evals; {FIX}", file=sys.stderr)
         sys.exit(1)
-    if unwired:
+    if tools_refused(dump, recipes) or unwired:
         sys.exit(1)
     print("gate-free: ok")
     if guard_and_run:

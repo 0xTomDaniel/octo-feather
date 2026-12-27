@@ -106,8 +106,9 @@ def kit_copy(s: Scratch, leave: str = "") -> Path:
         count=1,
         flags=re.MULTILINE,
     )
-    # wired as every check-* recipe is, else the guard refuses it (the justfile's guard comment)
-    wire = '[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n'
+    # wired as every check-* recipe is, else the guard refuses it (the justfile's guard and tools
+    # wiring comments)
+    wire = '[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n[env("PATH", tools_path)]\n'
     jf.write_text(text + f'\n{wire}check-probe:\n    @echo check-probe >> "$PROBE"\n')
     for n in SCRIPTS:
         e2e = "# gate: e2e\n" if n == "a" else ""

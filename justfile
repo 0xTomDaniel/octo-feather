@@ -45,12 +45,14 @@ export MISE_NOT_FOUND_AUTO_INSTALL := "0"
 mac_path := if os() == "macos" { "/opt/homebrew/opt/coreutils/libexec/gnubin:/usr/local/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/util-linux/bin:/usr/local/opt/util-linux/bin:/opt/homebrew/bin" } else { "" }
 caller_path := if replace(invocation_directory() + "/", root + "/", "") == invocation_directory() + "/" { env_var('PATH') } else { `command -v mise >/dev/null || { echo "just: mise is not on PATH, so this repo's tools (mise.toml) are not resolved; install mise $(cat mise-version) (mise-version)" >&2; printf '%s' "$PATH"; exit 0; }; m="$(mise ls --local --missing 2>/dev/null | awk '{print $1 "@" $2}' | paste -sd ' ' -)"; [[ -z "$m" ]] || echo "just: not installed: $m (mise.toml, mise.lock); run: $PWD/scripts/octo-feather-mise-install $PWD" >&2; add="$(mise bin-paths 2>/dev/null | paste -sd : -)"; [[ "$(uname -s)" != Darwin ]] || add="${add:+$add:}/opt/homebrew/opt/coreutils/libexec/gnubin:/usr/local/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/util-linux/bin:/usr/local/opt/util-linux/bin:/opt/homebrew/bin"; out=""; put=""; IFS=: read -ra ds <<<"$PATH"; for d in "${ds[@]}"; do [[ -n "$d" ]] || continue; case "${d%/}" in /usr/local/sbin|/usr/local/bin|/usr/sbin|/usr/bin|/sbin|/bin) [[ -n "$put" ]] || { out+="${add:+$add:}"; put=1; } ;; esac; out+="$d:"; done; [[ -n "$put" ]] || out+="${add:+$add:}"; printf '%s' "${out%:}"` }
 # A tools recipe (one using a kit tool) carries its tools wiring, worked out for it alone: [env("PATH", tools_path)].
-# A recipe without it (shell-files, setup, state, check) runs no pinned tool: it gets the cheap PATH below. One whose
+# A recipe without it (no_tools below) runs no pinned tool: it gets the cheap PATH below. One whose
 # run moves HOME or starts an agent (check-tests, check-user-mise, qc-real-herdr, qc, qa, shape, start, supervise) has
 # mise's dirs too, the mise dirs wiring: every other recipe's run asks mise only under the caller's HOME, where mise
 # finds the same dirs itself, and reads no MISE_*_DIR (#1919).
 # [env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 tools_path := root + "/scripts:" + root + "/.agents/skills/herdr-comms/assets:" + (if caller_path == env_var('PATH') { if mac_path == "" { "" } else { mac_path + ":" } } else { "" }) + caller_path + ":" + env_var('HOME') + "/.local/bin:" + parent_directory(just_executable())
+# The recipes that run no mise.toml tool, so carry no tools wiring: check-gate-free refuses any other without it.
+no_tools := "check mise-history-install setup shell-files state"
 # Every other run's PATH (a recipe without the tools wiring, `just --command`): tools_path with the caller's PATH in
 # caller_path's place, no mise asked.
 export PATH := root + "/scripts:" + root + "/.agents/skills/herdr-comms/assets:" + (if mac_path == "" { "" } else { mac_path + ":" }) + env_var('PATH') + ":" + env_var('HOME') + "/.local/bin:" + parent_directory(just_executable())
