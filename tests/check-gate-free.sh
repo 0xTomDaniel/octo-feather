@@ -28,8 +28,9 @@ failed="$(cd "$f" && "$J" zz-fail 2>&1 || true)"; rm -rf "$f"; failed="${failed%
 set +e; out="$(cd "$t" && env -u OCTO_FEATHER_CHECK_RUN just qa --help 2>&1)"; rc=$?; set -e
 [[ "$rc" == 0 ]] && grep -qF 'octo-feather-qa [--suite NAME]' <<<"$out" || { echo "check-gate-free test: plain just qa changed" >&2; echo "$out" >&2; exit 1; }
 out="$(cd "$t" && just --dry-run qc x 1 a 2>&1)" && grep -qF 'octo-feather-qc' <<<"$out" || { echo "check-gate-free test: plain just qc blocked" >&2; echo "$out" >&2; exit 1; }
-# The guard's wiring a planted recipe needs to run in a check run (the justfile's guard comment).
-wire=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n'
+# The guard's wiring a planted recipe needs to run in a check run, and its tools wiring (the justfile's guard and
+# tools wiring comments).
+wire=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n[env("PATH", tools_path)]\n'
 # plant NEWCHECK EXTRA: the justfile with its check line replaced by NEWCHECK and EXTRA appended. A planted recipe
 # given the wiring is planted only once the same form without it is refused: the guard's scan of that justfile
 # (check-gate-free JUSTFILE, as `just check` runs it) names a recipe run without the wiring. The scan reads the
@@ -146,7 +147,8 @@ body_form check-zz "$wire"$'[env("ZZ", `just qa`)]\ncheck-zz:\n    echo "$ZZ"' '
 body_form check-yy "$wire"$'check-zz:\n    echo quality aqua\n'"$wire"$'check-yy:\n    just qa'
 # The marker's wiring set to another value (review of c90c49785, guard-value-unchecked): empty, or the wiring then
 # a second entry, which just 1.59 takes on one line or two: refused statically.
-for e in '[env("OCTO_FEATHER_CHECK_RUN", "")]' "$wire"'[env("OCTO_FEATHER_CHECK_RUN", "")]' "${wire%$']\n'}"', env("OCTO_FEATHER_CHECK_RUN", "")]'; do
+m="${wire%%$'\n'*}"
+for e in '[env("OCTO_FEATHER_CHECK_RUN", "")]' "$m"$'\n[env("OCTO_FEATHER_CHECK_RUN", "")]' "${m%]}"', env("OCTO_FEATHER_CHECK_RUN", "")]'; do
   printf '%s\n\n%s\n' "${orig/"$checkline"/$z}" "$e"$'\ncheck-zz:\n    echo zz' > "$t.unwired"
   set +e; out="$("$t/scripts/check-gate-free" "$t.unwired" 2>&1)"; rc=$?; set -e
   [[ "$rc" == 1 ]] && grep -qF "sets the marker to another value than its wiring" <<<"$out" \
