@@ -3,8 +3,10 @@
 # Integration test for where mise's tools sit on PATH (#261): a dir the caller put first on PATH wins over a tool
 # installed in a mise tool's dir, and mise's tools win over the system's. The layout CI had on eaeaf95a, rebuilt
 # offline: a copy of mise's installs (links) with a `pi` installed by `npm install -g` under mise's node, and mise's
-# shims rebuilt so they hold it too. Through each public path: the kit's justfile recipes (`just --command`, its
-# exported PATH), a template-created repo's justfile, and a pane's PATH from `pi-role --json` ("path"). A stub pi
+# shims rebuilt so they hold it too. Through each public path: the kit's justfile recipes using its tools (the PATH
+# their wiring gives them, `just --evaluate tools_path`; `just --command`, its exported PATH, asks no mise), a
+# template-created repo's justfile (`just --command`, its exported PATH), and a pane's PATH from `pi-role --json`
+# ("path"). A stub pi
 # first on the caller's PATH must run in each; with no stub, mise's node is still the node found (not /usr/bin's).
 # Run by `just check`.
 set -euo pipefail
@@ -43,12 +45,16 @@ mkdir -p "$t/kit"; (cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/
 git -C "$t/kit" init -q
 (cd "$t/work" && PATH="$plain" GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t \
   GIT_COMMITTER_EMAIL=t@t "$just" --justfile "$kit/justfile" new-repo typescript "$t/ts" --no-spec-chat >/dev/null)
+# via REPO CALLER_PATH COMMAND...: COMMAND on the PATH REPO's justfile gives a recipe using its tools.
+via() { local repo="$1" caller="$2"; shift 2
+  if [[ "$repo" != "$t/kit" ]]; then (cd "$repo" && PATH="$caller" "$just" --command "$@"); return; fi
+  local p; p="$(cd "$repo" && PATH="$caller" "$just" --evaluate tools_path 2>/dev/null)" && PATH="$p" "$@"; }
 for repo in "$t/kit" "$t/ts"; do
-  out="$(cd "$repo" && PATH="$caller" "$just" --command pi 2>&1)" || fail "$repo: just --command pi failed"
+  out="$(via "$repo" "$caller" pi 2>&1)" || fail "$repo: just --command pi failed"
   [[ "$out" == "stub pi" ]] || fail "$repo: the justfile's PATH ran $out, not the caller's stub pi"
-  out="$(cd "$repo" && PATH="$plain" "$just" --command pi 2>&1)" || true
+  out="$(via "$repo" "$plain" pi 2>&1)" || true
   [[ "$out" == "global pi in mise node" ]] || fail "$repo: without a stub, pi is not mise node's global (layout check)"
-  out="$(cd "$repo" && PATH="$caller" "$just" --command sh -c 'command -v node')"
+  out="$(via "$repo" "$caller" sh -c 'command -v node')"
   [[ "$out" == "$node_dir/bin/node" ]] || fail "$repo: the justfile's node is $out, not mise's $node_dir/bin/node"
   # Every just route a caller takes (the real just, mise's just shim; inside the repo and with --justfile from
   # outside it): the stub first on the caller's PATH beats the pi in ~/.local/bin (owner ruling #261), and in the
