@@ -744,7 +744,7 @@ def just_recipes(s: Scratch) -> None:
     ds += [
         (
             jd("just nosuch"),
-            ["(`just nosuch`: just answers: error: Justfile does not contain recipe `nosuch`.)"],
+            ["(`just nosuch`: just answers: error: justfile does not contain recipe `nosuch`)"],
             [],
         ),
         (jd("just c"), [f"(`just c`: just c runs check, {gate})"], []),
@@ -758,25 +758,17 @@ def just_recipes(s: Scratch) -> None:
         (jd("just sub inner"), [OK], []),
         (jd("just sub check"), [f"(`just sub check`: just sub check runs check, {gate})"], []),
         (jd("just sub c"), [f"(`just sub c`: just sub c runs check, {gate})"], []),
-        (
-            jd("just sub::inner"),
-            [
-                (
-                    "(`just sub::inner`: just answers: error: Justfile does not contain recipe "
-                    "`sub::inner`.)"
-                )
-            ],
-            [],
-        ),
+        (jd("just sub::inner"), [OK], []),
+        (jd("just sub::check"), [f"(`just sub::check`: just sub::check runs check, {gate})"], []),
     ]
     lt.batch(mods, cwd=j, env={"JUST_UNSTABLE": "1"})
     (j / "justfile").write_text(jf)
-    # A just whose dry run exits 0 naming no recipe (another wording).
+    # A just whose dry run exits 0 naming no recipe (another wording: it prints none).
     drift = s.root / "drift"
     drift.mkdir()
     sj = lt.sys / "just"
     (drift / "just").write_text(
-        f'#!/bin/sh\n[ "$1" = --dry-run ] && {{ "{sj}" "$@" 2>&1 | sed s/Running/running/ >&2; '
+        f'#!/bin/sh\n[ "$1" = --dry-run ] && {{ "{sj}" "$@" >/dev/null 2>&1; '
         f'exit 0; }}\nexec "{sj}" "$@"\n'
     )
     (drift / "just").chmod(0o755)
@@ -984,7 +976,7 @@ def creates(s: Scratch) -> None:
                 (
                     "class: layer-only-ticket: demo runs no surface the repo declares "
                     "(`just fresh`: "
-                    "just answers: error: Justfile does not contain recipe `fresh`.)"
+                    "just answers: error: justfile does not contain recipe `fresh`)"
                 )
             ],
             [],
@@ -1040,7 +1032,7 @@ def just_demos(s: Scratch) -> None:
         (
             cr("", "just -q new"),
             [
-                "(`just -q new`: just answers: error: The argument '--",
+                "(`just -q new`: just answers: error: the argument '--",
                 "' cannot be used with '--",
                 "'--quiet'",
                 "'--dry-run'",

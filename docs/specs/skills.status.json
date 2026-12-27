@@ -70,8 +70,8 @@
     "acceptance-tracker-scripts": {
       "status": "built",
       "pr": 1697,
-      "record": "20261224T223148Z-d4e40b79",
-      "commit": "560568004e2177b435bbc7b88347b6c934266a02",
+      "record": "20261227T190813Z-681f7163",
+      "commit": "e370b5aa42f4a1838d01eb9aa2a2b225db52194f",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]

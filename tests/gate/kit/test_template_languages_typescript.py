@@ -18,6 +18,7 @@ from template_languages_typescript import (
     starter_verify,
     state_dir,
     type_error,
+    unwired_tools,
 )
 
 Case = Callable[..., None]
@@ -73,3 +74,8 @@ def test_layer_break(case: Case) -> None:
 @pytest.mark.criterion("templates#acceptance-starter-verify", source=SOURCE)
 def test_starter_verify(case: Case) -> None:
     case(starter_verify)
+
+
+@pytest.mark.criterion("templates#acceptance-fresh-green", source=SOURCE)
+def test_unwired_tools(case: Case) -> None:
+    case(unwired_tools)

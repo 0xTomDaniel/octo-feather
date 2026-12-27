@@ -14,7 +14,9 @@ full_gate, the e2e item: the real tools (scc, ruff, basedpyright, shellcheck, im
 passing a fresh repo. Its gate refusing a planted type error at `git commit` (templates spec
 #acceptance-type-error) and a planted layer break at `just check` (#acceptance-layer-break):
 type_error, layer_break. Its verify skill run end to end on the starter feature (templates spec
-#acceptance-starter-verify): starter_verify.
+#acceptance-starter-verify): starter_verify. A recipe added with no attribute, and
+`just --command`, finding the pinned tools (templates spec #acceptance-fresh-green, octo-feather
+#1920): unwired_tools.
 """
 
 from __future__ import annotations
@@ -136,6 +138,23 @@ def starter_verify(s: Scratch) -> None:
     Repo(s, "python").starter_verify(env={"UV_OFFLINE": "1"})
 
 
+def unwired(r: Repo) -> None:
+    """In R, from a caller PATH with no shellcheck on it, a recipe added with no attribute, run
+    directly, and `just --command` each find the pinned shellcheck (`mise which shellcheck`): a
+    target's recipe needs nothing to get the repo's tools (octo-feather #1920)."""
+    want = r.run("mise", "which", "shellcheck").out
+    r.s.without("shellcheck")
+    r.write("justfile", (r.dir / "justfile").read_text() + "\nprobe:\n    @command -v shellcheck\n")
+    got = r.run("just", "probe", want=None)
+    assert got.out == want, f"an unwired recipe found shellcheck at {got.out!r}, not {want}"
+    got = r.run("just", "--command", "sh", "-c", "command -v shellcheck", want=None)
+    assert got.out == want, f"just --command found shellcheck at {got.out!r}, not {want}"
+
+
+def unwired_tools(s: Scratch) -> None:
+    unwired(Repo(s, "python"))
+
+
 def one_file(r: Repo) -> None:
     r.write("src/app/other.py", (r.dir / "src/app/other.py").read_text().replace("n * 2", "n + n"))
 
@@ -177,4 +196,14 @@ def fast(s: Scratch, which: str) -> None:
 
 
 if __name__ == "__main__":
-    main(full_gate, rules, claims_gate, refusals, fast, type_error, layer_break, starter_verify)
+    main(
+        full_gate,
+        rules,
+        claims_gate,
+        refusals,
+        fast,
+        type_error,
+        layer_break,
+        starter_verify,
+        unwired_tools,
+    )

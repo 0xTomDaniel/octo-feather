@@ -2,12 +2,19 @@
 """The gate never reaches the product judge (qc, octo-feather-qc, Jev) or the
 factory evals (qa): quality spec #acceptance-gate-no-model.
 
-Run by the justfile's top-level guard assignment, which just evaluates before
-any recipe runs, so a gate that would reach them fails before running one.
-Reads the parsed justfile (`just --dump --dump-format json`), takes every
-recipe named check or check-* plus everything they reach through just's own
-dependency edges (before and after `&&`), and fails when that closure holds qa
-or qc. What a recipe body, parameter default or dependency argument runs (a
+Run by the justfile's guard assignment, which every check and check-* recipe
+uses through its [env] attribute setting the marker below, and which just
+evaluates before any recipe of such a run runs, so a gate that would reach them
+fails before running one. Reads the parsed justfile (`just --dump
+--dump-format json`), takes every recipe named check or check-* plus
+everything they reach through just's own dependency edges (before and after
+`&&`), and fails when that closure holds qa or qc, a recipe without that
+attribute (its lines would run without the marker, so an unwired check-*
+recipe fails every guarded run: closed), or a dependency argument or [env]
+attribute value holding a backtick or shell() call (just 1.59 runs those with
+no recipe's [env]). In the kit's justfile (one defining tools_path) it also fails on any recipe,
+in that closure or not, without [env("PATH", tools_path)] (or with another PATH) and not on no_tools, and on a
+no_tools name that is no recipe or is wired (tools()). What a recipe body, parameter default or dependency argument runs (a
 nested `just qa`, octo-feather-qc, a repo script) is caught at run time by the
 marker below, where the launch itself happens; no word or token in the text
 stands in for it (a proxy for reachability, docs/adr/0008, #118).
@@ -24,8 +31,8 @@ The static scan cannot see what a repo script a gate recipe runs does, so a
 check run also carries a runtime marker:
 
   check-gate-free --run   prints OCTO_FEATHER_CHECK_RUN for this just run,
-      which the justfile exports to every recipe (and so to any nested just,
-      script or tool they start): an inherited marker naming a live just is
+      which the justfile gives every recipe of a check run (and so any nested
+      just, script or tool they start): an inherited marker naming a live just is
       kept, so the outermost check run owns it however deep a nested just asks
       for check-*; else, when the just that ran this backtick runs a check or
       check-* recipe (dependencies included, as just itself answers: just_runs
@@ -38,9 +45,14 @@ check run also carries a runtime marker:
       justfile backticks, so a just run starts one Python, not two (#1181).
   check-gate-free --refuse WHAT   run where qa or the judge would start:
       outside a check run prints `gate-free: ok`; inside one, whatever it would
-      launch, names WHAT on stderr, stops the outermost check run (SIGTERM to
-      its just, so a script that swallows the refusal still fails the gate) and
-      exits 1. A caller treats anything but the ok line as refusal. The qc capture of tagged tests
+      launch, names WHAT on stderr, stops the outermost check run and exits 1:
+      its just and every process under it but this one are stopped (SIGSTOP,
+      the just first, so it starts nothing more), then killed (SIGKILL, the
+      just last), so no later recipe runs whatever the line's prefix and nothing
+      of the run goes on once that just has returned; a script that swallows
+      the refusal still fails the gate. (just 1.59 passes a SIGTERM on to the
+      running line and, on a `-` line, ignores it and runs the next recipe,
+      exit 0; a killed just leaves its running `#!` recipe's temporary dir.) A caller treats anything but the ok line as refusal. The qc capture of tagged tests
       (octo-feather-qc --capture-case-in, --capture-case, --capture-store) runs inside the full gate by design and never
       asks: it calls no model and decides nothing (quality spec #qc-capture); the marker stays set.
 
@@ -50,19 +62,20 @@ that does not; a test harness that runs qa or the judge clears it at its own
 boundary, visibly.
 """
 import json, os, re, signal, subprocess, sys
+from typing import NoReturn, cast
 
 FORBIDDEN_RECIPES = ("qa", "qc")
 FIX = "just check stays deterministic and free: the gate never runs the product judge or the factory evals (docs/future.md)"
 
 
-def die(msg):
+def die(msg) -> NoReturn:
     print(f"check-gate-free: error: {msg}; the gate cannot pass", file=sys.stderr)
     sys.exit(2)
 
 
 MARKER = "OCTO_FEATHER_CHECK_RUN"
 CHECK_RECIPE = re.compile(r"check(-[A-Za-z0-9_-]+)?")
-RUNNING = re.compile(r"^===> Running recipe `([^`]+)`\.\.\.$", re.M)
+RUNNING = re.compile(r"^===> running recipe `([^`]+)`\.\.\.$", re.M)
 
 
 def just_runs(args, cwd=None):
@@ -73,7 +86,8 @@ def just_runs(args, cwd=None):
     just first parses ARGS beside --completions, which reads no justfile, and only when its one objection is
     the recipe words and overrides themselves (`--completions` used with unexpected ...), so no subcommand
     such as --show, --list or --command is among them, dry-runs ARGS with --verbose: just resolves recipes
-    and their parameters, names each recipe it would run, and evaluates no backtick. Anything else, an
+    and their parameters, names each recipe it would run, and evaluates no backtick; a module's recipe by its
+    own name (just 1.59 names it by path, `sub::check`: check, as 1.21 named it). Anything else, an
     option that conflicts with --dry-run (-q) included, is just's reason, never a guess."""
     def just(*a):
         p = subprocess.run(["just", *a, *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
@@ -85,7 +99,7 @@ def just_runs(args, cwd=None):
     rc, err, line = just("--dry-run", "--verbose")
     if rc:
         return None, line
-    names = RUNNING.findall(err)
+    names = [n.rsplit("::", 1)[-1] for n in RUNNING.findall(err)]
     return (names, "") if names else (None, "its dry run named no recipe it runs (mise.toml pins the just whose answer this reads)")
 
 
@@ -163,11 +177,117 @@ def refuse(args):
         print(f"check-gate-free: just pid {root} counts as a check run: just cannot say what its command line runs ({why})", file=sys.stderr)
     print(f"check-gate-free: a check run (just pid {root}) reached {what}; {FIX}", file=sys.stderr)
     if root and is_just(argv_of(root)):
+        stop_run(root)
+    sys.exit(1)
+
+
+def parents() -> dict[int, int]:
+    """{pid: ppid} of every process: /proc where there is one, else ps (macOS)."""
+    if os.path.isdir("/proc/self"):
+        out: dict[int, int] = {}
+        for d in os.scandir("/proc"):
+            if d.name.isdigit():
+                try:
+                    stat = open(f"/proc/{d.name}/stat", "rb").read().decode(errors="replace")
+                except OSError:
+                    continue   # gone meanwhile
+                out[int(d.name)] = int(stat.rpartition(")")[2].split()[1])
+        return out
+    p = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True)
+    return {int(a): int(b) for a, b in (ln.split() for ln in p.stdout.splitlines() if ln.strip())}
+
+
+def stop_run(root: int) -> None:
+    """Stop just ROOT's run: ROOT and each process under it, this one aside, stopped (until a pass finds none new,
+    so none forks past it), then killed, ROOT last."""
+    def sig(pid: int, s: signal.Signals) -> None:
         try:
-            os.kill(root, signal.SIGTERM)   # just finishes the running recipe, then exits non-zero
+            os.kill(pid, s)
         except OSError:
             pass
-    sys.exit(1)
+    me, held = os.getpid(), [root]
+    sig(root, signal.SIGSTOP)
+    try:
+        while True:
+            kids: dict[int, list[int]] = {}
+            for pid, ppid in parents().items():
+                kids.setdefault(ppid, []).append(pid)
+            seen, todo = {root}, [root]
+            while todo:
+                for k in kids.get(todo.pop(), []):
+                    if k not in seen and k != me:   # nor what this one starts (ps, a fresh pid each pass)
+                        seen.add(k); todo.append(k)
+            new = [p for p in seen if p not in held]
+            if not new:
+                break
+            for p in new:
+                sig(p, signal.SIGSTOP)
+            held += new
+    finally:
+        for p in reversed(held):   # ROOT last: nothing of its run outlives it
+            sig(p, signal.SIGKILL)
+
+
+# The dump read field by field, a missing or odd one read as absent (so a recipe without the marker): isinstance checks,
+# not a Pydantic model, as this script stays stdlib-only (AGENTS.md Rules: kit scripts).
+def items(x: object) -> list[object]:
+    return cast("list[object]", x) if isinstance(x, list) else []
+
+
+def field(x: object, key: str) -> object:
+    return cast("dict[str, object]", x).get(key) if isinstance(x, dict) else None
+
+
+def runs_command(expr: object) -> bool:
+    """True when a dumped just expression holds a backtick or a shell() call."""
+    node = items(expr)
+    return node[:1] == ["evaluate"] or node[:2] == ["call", "shell"] or any(runs_command(e) for e in node)
+
+
+def outside(recipe: object) -> list[str]:
+    """Why a dumped recipe of a check run would run something without the marker: no [env] attribute of its own
+    setting it (just evaluates that, and so this guard, before any recipe of a run holding it runs, and gives the
+    marker to that recipe's lines, parameter defaults and interpolations), an [env] attribute setting the marker to
+    anything but the variable of its name (just 1.59 takes a name's last entry, on one line or two), or a command run
+    where just 1.59 gives no recipe's [env]: in a dependency's argument or an [env] attribute's value."""
+    envs = [items(field(a, "env")) for a in items(field(recipe, "attributes"))]
+    marks = [e[1:] for e in envs if e[:1] == [MARKER]]
+    why = [] if marks else ["runs without the marker's wiring"]
+    if any(m != [["variable", MARKER]] for m in marks):
+        why.append(f"sets the marker to another value than its wiring ({MARKER}, the variable)")
+    why += [f"runs a command in its [env] attribute setting {e[0]}, before the marker's wiring applies"
+            for e in envs if any(runs_command(x) for x in e[1:])]
+    return why + [f"runs a command in its dependency `{field(d, 'recipe')}`'s arguments, before the marker's wiring applies"
+                  for d in items(field(recipe, "dependencies")) if any(runs_command(a) for a in items(field(d, "arguments")))]
+
+
+def tools(name: str, recipe: object, listed: list[str]) -> list[str]:
+    """Why a recipe of the kit's justfile (one defining tools_path) would run the caller's own version of a pinned tool:
+    a PATH [env] entry other than the variable tools_path, or none and no place on no_tools; or, on it, wired."""
+    envs = [items(field(a, "env")) for a in items(field(recipe, "attributes"))]
+    paths = [e[1:] for e in envs if e[:1] == ["PATH"]]
+    if any(p != [["variable", "tools_path"]] for p in paths):
+        return [f"recipe {name} sets PATH to another value than its tools wiring"]
+    if paths and name in listed:
+        return [f"recipe {name} is named in no_tools but has the tools wiring"]
+    return [] if paths or name in listed else [f"recipe {name} runs without the tools wiring"]
+
+
+def tools_refused(dump: object, recipes: dict[str, object]) -> bool:
+    """Print each tools() refusal of the kit's justfile, and each no_tools name that is no recipe, with the fix;
+    True when there is one. Any other justfile (no tools_path): none."""
+    assigned = field(dump, "assignments")
+    if field(assigned, "tools_path") is None:
+        return False
+    listed = field(field(assigned, "no_tools"), "value")
+    listed = listed.split() if isinstance(listed, str) else []
+    why = [w for n, r in recipes.items() for w in tools(n, r, listed)]
+    why += [f"no_tools names {n}, which is no recipe" for n in listed if n not in recipes]
+    for w in why:
+        print(f"check-gate-free: {w}", file=sys.stderr)
+    if why:
+        print('check-gate-free: each recipe above would run the caller\'s own version of a pinned tool: give it [env("PATH", tools_path)], or, when it runs no mise.toml tool, put it on no_tools; no_tools holds only recipes without that line (the justfile\'s tools wiring comment)', file=sys.stderr)
+    return bool(why)
 
 
 def parent_justfile():
@@ -208,10 +328,12 @@ def main():
     if p.returncode != 0:
         sys.stderr.write(p.stderr)
         die(f"just --dump exited {p.returncode}")
+    unmarked: dict[str, list[str]] = {}
     try:
         dump = json.loads(p.stdout)
         recipes = dump["recipes"]
         edges = {name: [d["recipe"] for d in r["dependencies"]] for name, r in recipes.items()}
+        unmarked = {name: outside(r) for name, r in recipes.items()}
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         die(f"unexpected just --dump JSON ({type(e).__name__}: {e})")
 
@@ -227,14 +349,23 @@ def main():
                 via[m] = via[n] + [m]
                 queue.append(m)
     bad = []
+    unwired: list[str] = []
     for n in sorted(via):
         chain = " -> ".join(via[n])
         if n in FORBIDDEN_RECIPES:
             bad.append(f"recipe {chain} reaches `{n}`")
+        else:
+            unwired += [f"recipe {chain} {why}" for why in unmarked.get(n, [])]
+    for u in unwired:
+        print(f"check-gate-free: {u}", file=sys.stderr)
+    if unwired:
+        print(f"check-gate-free: the gate recipes above would start outside the check run, where qa and the judge are not refused; give each the line [env(\"{MARKER}\", {MARKER})] (the justfile's guard comment); {FIX}", file=sys.stderr)
     if bad:
         for b in dict.fromkeys(bad):
             print(f"check-gate-free: {b}", file=sys.stderr)
         print(f"check-gate-free: the gate recipes above reach the product judge or factory evals; {FIX}", file=sys.stderr)
+        sys.exit(1)
+    if tools_refused(dump, recipes) or unwired:
         sys.exit(1)
     print("gate-free: ok")
     if guard_and_run:

@@ -16,6 +16,7 @@ from template_languages import (
     rules,
     starter_verify,
     type_error,
+    unwired_tools,
 )
 
 Case = Callable[..., None]
@@ -62,3 +63,8 @@ def test_starter_verify(case: Case) -> None:
 @pytest.mark.parametrize("which", sorted(CHANGES))
 def test_fast(case: Case, which: str) -> None:
     case(fast, which)
+
+
+@pytest.mark.criterion("templates#acceptance-fresh-green", source=SOURCE)
+def test_unwired_tools(case: Case) -> None:
+    case(unwired_tools)

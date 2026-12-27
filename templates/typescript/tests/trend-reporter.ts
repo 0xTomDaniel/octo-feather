@@ -48,7 +48,7 @@ function staticShort(root: string): boolean {
     dump = execFileSync("just", ["--dump", "--dump-format", "json"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) {
     const stderr = (e as { stderr?: unknown }).stderr;
-    if (typeof stderr === "string" && stderr.includes("No justfile found")) return false;
+    if (typeof stderr === "string" && stderr.includes("no justfile found")) return false;
     return (e as { code?: unknown }).code !== "ENOENT" || ["justfile", "Justfile", ".justfile"].some((n) => existsSync(join(root, n)));
   }
   const declared = (JSON.parse(dump) as { assignments?: Record<string, { value?: unknown }> }).assignments?.["GATE_RECIPES"];

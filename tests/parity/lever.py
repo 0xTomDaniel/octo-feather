@@ -64,13 +64,24 @@ for the lever's listed repairs, each an exact byte string swapped for another (n
 judging meaning), applied after git restores the file and its mode is checked, to the restored old
 test and its `needs` only, every occurrence of the old bytes in that file; the file is otherwise
 byte for byte as at old_at. One line per file and repair applied, before the runs:
-`lever: repair: FILE: NAME: `OLD` -> `NEW` (REASON)`. The one repair:
+`lever: repair: FILE: NAME: `OLD` -> `NEW` (REASON)`. The repairs:
   xargs-kit-copy     `git ls-files -z | xargs -0 tar -cf -` -> `git ls-files -z | tar --null -T -
                      -cf -`: the recorded kit-copy line of old tests; since PR #1622 the kit's file
                      list is over xargs' 131,072-byte buffer, so xargs runs tar twice, the
                      extracting tar stops at the first archive's end, the second dies of SIGPIPE
                      and the old test exits 125 on a clean tree (#1875); the live tests' line
                      since #1828.
+  just-dry-run-stub  `"%s" "$@" 2>&1 | sed s/Running/running/ >&2; exit 0;` -> `"%s" "$@"
+                     >/dev/null 2>&1; exit 0;`: the stub just of old tests whose dry run names
+                     no recipe; since the just 1.59.0 pin (#1918) the dry run already says
+                     "running", so the sed changes nothing and the old test fails on a clean
+                     tree; the live tests' stub since #1918.
+  wired-plant        the planting function of old tests that append recipes to the kit justfile
+                     (`plant() { ... "$2" > "$t/justfile"; }`) -> the same with each planted recipe
+                     header given the guard's and the tools wiring lines first: since #1919 the
+                     guard refuses a recipe without them, so every planted form failed on its
+                     wiring, not its own fault, and the old test fails on a clean tree; the live
+                     tests plant it.
 
 Restoring (#1361, #953): the old test and every file of its `needs` come out of old_at by git
 itself (`git checkout OLD_AT -- PATH...` in the copy, which holds old_at through refs/kit/head),
@@ -241,6 +252,24 @@ REPAIRS = (
         b"git ls-files -z | tar --null -T - -cf -",
         "#1875: the kit's file list is over xargs' buffer since PR #1622, so xargs runs tar "
         "twice and the copy dies; the live tests' line since #1828",
+    ),
+    Repair(
+        "just-dry-run-stub",
+        b'"%s" "$@" 2>&1 | sed s/Running/running/ >&2; exit 0;',
+        b'"%s" "$@" >/dev/null 2>&1; exit 0;',
+        "#1918: since the just 1.59.0 pin the dry run already says running, so the stub's sed "
+        "changes nothing and its dry run still names recipes; the live tests' stub since #1918",
+    ),
+    Repair(
+        "wired-plant",
+        b"""plant() { printf '%s\\n\\n%s\\n' "${orig/"$checkline"/$1}" "$2" > "$t/justfile"; }""",
+        b"""plant() { printf '%s\\n\\n%s\\n' "${orig/"$checkline"/$1}" "$(sed -E """
+        b"""'s/^[a-z][a-z0-9_-]*( [^:]*)?:([^=]|$)/"""
+        b"""[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\\n"""
+        b"""[env("PATH", tools_path)]\\n&/' """
+        b"""<<<"$2")" > "$t/justfile"; }""",
+        "#1919: the guard refuses a gate recipe without the marker's wiring, so each planted "
+        "form failed on that, not its own fault; the live tests wire what they plant",
     ),
 )
 

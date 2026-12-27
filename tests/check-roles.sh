@@ -39,7 +39,7 @@ for bad in missing.ts ../extensions/results-on-wake.ts; do
 done
 cp "$kit/agents/supervisor.md" "$t/kit/agents/supervisor.md"
 # The gate's check-roles recipe on the fixture kit: the kit's justfile (its root the fixture kit), and the gate-free
-# guard every just run evaluates first; called from outside that root (no mise lookup: the justfile's caller_path).
+# guard every check-* run evaluates first; called from outside that root (no mise lookup: the justfile's caller_path).
 ln -s "$kit/justfile" "$t/kit/justfile"; ln -s "$kit/scripts/check-gate-free" "$t/kit/scripts/check-gate-free"
 # fault ROLE SED WANT: ROLE's file changed by SED fails `just check-roles`, its message WANT naming the file and the
 # fault; the file is restored after.

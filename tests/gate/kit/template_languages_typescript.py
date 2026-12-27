@@ -17,7 +17,8 @@ with the recording Python stubs first on PATH: none is called (the repo needs no
 gate refusing a planted type error at `git commit` (templates spec #acceptance-type-error) and a
 planted layer break at `just check` (#acceptance-layer-break): type_error, layer_break. Its
 verify skill run end to end on the starter feature (templates spec #acceptance-starter-verify):
-starter_verify.
+starter_verify. A recipe added with no attribute, and `just --command`, finding the
+pinned tools (templates spec #acceptance-fresh-green, octo-feather #1920): unwired_tools.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import re
 from typing import TYPE_CHECKING
 
 from lane_report import brake_env
+from template_languages import unwired
 from testkit import ROOT, Scratch, main
 from testkit.template import Repo, plant_rules
 
@@ -179,7 +181,7 @@ def type_error(s: Scratch) -> None:
         "git", "commit", "-qm", "a type error", want=None, env={"OCTO_FEATHER_ROLE": "implementer"}
     )
     assert got.rc != 0, f"the commit of a type error went through: {got.out}"
-    assert "Recipe `check-ts` failed" in got.out, f"not refused by the gate's type step: {got.out}"
+    assert "recipe `check-ts` failed" in got.out, f"not refused by the gate's type step: {got.out}"
     line = (
         r"^src/other\.ts\(2,\d+\): error TS2322: Type 'string' is not assignable to type 'number'"
     )
@@ -299,6 +301,12 @@ def starter_verify(s: Scratch) -> None:
     r.no_python()
 
 
+def unwired_tools(s: Scratch) -> None:
+    r = Repo(s, "typescript")
+    unwired(r)
+    r.no_python()
+
+
 if __name__ == "__main__":
     main(
         full_gate,
@@ -311,4 +319,5 @@ if __name__ == "__main__":
         type_error,
         layer_break,
         starter_verify,
+        unwired_tools,
     )
