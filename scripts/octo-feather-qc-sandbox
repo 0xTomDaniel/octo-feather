@@ -1629,6 +1629,9 @@ def setup(judge: list[str]) -> NoReturn:
         GH_CONFIG_DIR=f"{SCR}/gh",
         GIT_TERMINAL_PROMPT="0",
         TMPDIR="/tmp",
+        # just (1.59) writes a script recipe under $XDG_RUNTIME_DIR/just, read-only here: the private /tmp instead,
+        # just's own setting (--tempdir); other programs keep their view of XDG_RUNTIME_DIR (#1921).
+        JUST_TEMPDIR="/tmp",
         MISE_OFFLINE="1",
         MISE_AUTO_INSTALL="0",
         MISE_NOT_FOUND_AUTO_INSTALL="0",
