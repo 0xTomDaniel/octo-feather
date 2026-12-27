@@ -78,9 +78,10 @@ byte for byte as at old_at. One line per file and repair applied, before the run
                      tree; the live tests' stub since #1918.
   wired-plant        the planting function of old tests that append recipes to the kit justfile
                      (`plant() { ... "$2" > "$t/justfile"; }`) -> the same with each planted recipe
-                     header given the guard's wiring line first: since #1919 the guard refuses a
-                     gate recipe without it, so every planted form failed on its wiring, not its
-                     own fault, and the old test fails on a clean tree; the live tests plant it.
+                     header given the guard's and the tools wiring lines first: since #1919 the
+                     guard refuses a recipe without them, so every planted form failed on its
+                     wiring, not its own fault, and the old test fails on a clean tree; the live
+                     tests plant it.
 
 Restoring (#1361, #953): the old test and every file of its `needs` come out of old_at by git
 itself (`git checkout OLD_AT -- PATH...` in the copy, which holds old_at through refs/kit/head),
@@ -264,7 +265,8 @@ REPAIRS = (
         b"""plant() { printf '%s\\n\\n%s\\n' "${orig/"$checkline"/$1}" "$2" > "$t/justfile"; }""",
         b"""plant() { printf '%s\\n\\n%s\\n' "${orig/"$checkline"/$1}" "$(sed -E """
         b"""'s/^[a-z][a-z0-9_-]*( [^:]*)?:([^=]|$)/"""
-        b"""[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\\n&/' """
+        b"""[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\\n"""
+        b"""[env("PATH", tools_path)]\\n&/' """
         b"""<<<"$2")" > "$t/justfile"; }""",
         "#1919: the guard refuses a gate recipe without the marker's wiring, so each planted "
         "form failed on that, not its own fault; the live tests wire what they plant",
