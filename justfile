@@ -465,6 +465,16 @@ check-vendored:
 vendored-fetch:
     @python3 "{{root}}/scripts/check-vendored" --fetch
 
+# Install the locked mise tools of each mise.toml and mise.lock in the kit's history, each by its own commit's lock (network; never inside `just check`): the kit's tests start the qc sandbox on older kit commits, which judges each on its own pins and installs nothing. Kit-only: the kit's tests replay its own history.
+mise-history-install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
+    for c in $(git -C "$root" log --format=%H -- mise.toml mise.lock); do
+      rm -rf "${d:?}"/*; git -C "$root" archive "$c" $(git -C "$root" ls-tree --name-only "$c" mise.toml mise.lock) | tar -x -C "$d"
+      env -u MISE_OFFLINE "$root/scripts/octo-feather-mise-install" "$d"
+    done
+
 # Owner shaping chat in the target repo: the shaper role (agents/shaper.md) through pi-role, outside the factory (docs/adr/0021).
 [no-cd]
 [env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]

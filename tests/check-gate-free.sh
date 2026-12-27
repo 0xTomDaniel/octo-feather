@@ -144,6 +144,14 @@ body_form check-zz "$wire"$'check-zz: (helper-zz `just qa`)\n'"$wire"$'helper-zz
 body_form check-zz "$wire"$'check-zz: (helper-zz shell("just qa"))\n'"$wire"$'helper-zz b:\n    echo {{b}}' 'runs a command in its dependency `helper-zz`'"'"'s arguments'
 body_form check-zz "$wire"$'[env("ZZ", `just qa`)]\ncheck-zz:\n    echo "$ZZ"' 'runs a command in its [env] attribute setting ZZ'
 body_form check-yy "$wire"$'check-zz:\n    echo quality aqua\n'"$wire"$'check-yy:\n    just qa'
+# The marker's wiring set to another value (review of c90c49785, guard-value-unchecked): empty, or the wiring then
+# a second entry, which just 1.59 takes on one line or two: refused statically.
+for e in '[env("OCTO_FEATHER_CHECK_RUN", "")]' "$wire"'[env("OCTO_FEATHER_CHECK_RUN", "")]' "${wire%$']\n'}"', env("OCTO_FEATHER_CHECK_RUN", "")]'; do
+  printf '%s\n\n%s\n' "${orig/"$checkline"/$z}" "$e"$'\ncheck-zz:\n    echo zz' > "$t.unwired"
+  set +e; out="$("$t/scripts/check-gate-free" "$t.unwired" 2>&1)"; rc=$?; set -e
+  [[ "$rc" == 1 ]] && grep -qF "sets the marker to another value than its wiring" <<<"$out" \
+    || { echo "check-gate-free test: the marker set to another value was not refused: $e" >&2; echo "$out" >&2; exit 1; }
+done
 # Fails closed at run time (review r3, gate-marker-fail-open): `just -q check` runs check, but just cannot
 # dry-run -q, so it cannot say so; it counts as a check run and the refusal in check's first dependency stops it.
 plant "${c/check:/check: probe}" "$wire"$'probe:\n    @check-gate-free --refuse probe && { touch "'"$t"'.refused-not"; exit 1; }'
