@@ -173,26 +173,26 @@ def refuse(args):
     sys.exit(1)
 
 
-def parents():
+def parents() -> dict[int, int]:
     """{pid: ppid} of every process: /proc where there is one, else ps (macOS)."""
     if os.path.isdir("/proc/self"):
-        out = {}
-        for d in os.listdir("/proc"):
-            if d.isdigit():
+        out: dict[int, int] = {}
+        for d in os.scandir("/proc"):
+            if d.name.isdigit():
                 try:
-                    stat = open(f"/proc/{d}/stat", "rb").read().decode(errors="replace")
+                    stat = open(f"/proc/{d.name}/stat", "rb").read().decode(errors="replace")
                 except OSError:
                     continue   # gone meanwhile
-                out[int(d)] = int(stat.rpartition(")")[2].split()[1])
+                out[int(d.name)] = int(stat.rpartition(")")[2].split()[1])
         return out
     p = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True)
     return {int(a): int(b) for a, b in (ln.split() for ln in p.stdout.splitlines() if ln.strip())}
 
 
-def stop_run(root):
+def stop_run(root: int) -> None:
     """Stop just ROOT's run: ROOT and each process under it, this one aside, stopped (until a pass finds none new,
     so none forks past it), then killed, ROOT last."""
-    def sig(pid, s):
+    def sig(pid: int, s: signal.Signals) -> None:
         try:
             os.kill(pid, s)
         except OSError:
@@ -201,7 +201,7 @@ def stop_run(root):
     sig(root, signal.SIGSTOP)
     try:
         while True:
-            kids = {}
+            kids: dict[int, list[int]] = {}
             for pid, ppid in parents().items():
                 kids.setdefault(ppid, []).append(pid)
             seen, todo = {root}, [root]

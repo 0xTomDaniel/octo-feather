@@ -54,7 +54,8 @@ def repo(s: Scratch) -> Path:
 
 def by_hand(s: Scratch) -> None:
     r = repo(s)
-    # A recipe with a script body runs in it: just writes it under its runtime dir, the caller's (#1921).
+    # A recipe with a script body runs in it: just writes it under its runtime dir, the
+    # caller's (#1921).
     (r / "justfile").write_text("script:\n    #!/bin/sh\n    echo script ran\n")
     s.git(r, "add", "-A")
     s.git(r, "commit", "-qm", "justfile")
