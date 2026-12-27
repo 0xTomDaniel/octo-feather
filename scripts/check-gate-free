@@ -207,9 +207,9 @@ def stop_run(root: int) -> None:
             seen, todo = {root}, [root]
             while todo:
                 for k in kids.get(todo.pop(), []):
-                    if k not in seen:
+                    if k not in seen and k != me:   # nor what this one starts (ps, a fresh pid each pass)
                         seen.add(k); todo.append(k)
-            new = [p for p in seen if p not in held and p != me]
+            new = [p for p in seen if p not in held]
             if not new:
                 break
             for p in new:
