@@ -14,15 +14,14 @@ full_gate, the e2e item: the real tools (scc, ruff, basedpyright, shellcheck, im
 passing a fresh repo. Its gate refusing a planted type error at `git commit` (templates spec
 #acceptance-type-error) and a planted layer break at `just check` (#acceptance-layer-break):
 type_error, layer_break. Its verify skill run end to end on the starter feature (templates spec
-#acceptance-starter-verify): starter_verify. A recipe using no pinned tool making no mise call
-(templates spec #acceptance-fresh-green, octo-feather #1920): no_mise_call.
+#acceptance-starter-verify): starter_verify. A recipe added with no attribute, and
+`just --command`, finding the pinned tools (templates spec #acceptance-fresh-green, octo-feather
+#1920): unwired_tools.
 """
 
 from __future__ import annotations
 
-import os
 import re
-import shutil
 from typing import TYPE_CHECKING
 
 from testkit import Scratch, main
@@ -139,29 +138,21 @@ def starter_verify(s: Scratch) -> None:
     Repo(s, "python").starter_verify(env={"UV_OFFLINE": "1"})
 
 
-def lazy_path(r: Repo, *files: str) -> None:
-    """In R, `just shell-files`, a recipe using no pinned tool, lists FILES and makes no mise call
-    (each call logged by a stand-in mise first on PATH, which runs the real one); then
-    `just check-scripts`, a recipe running a pinned tool (shellcheck), from a caller PATH with no
-    shellcheck on it, passes, the lookup's mise calls logged: the stand-in sees them."""
-    s = r.s
-    real = shutil.which("mise", path=s.env["PATH"])
-    assert real, "no mise: this case needs it"
-    log, d = s.root / "mise-calls", s.root / "mise-logged"
-    d.mkdir()
-    (d / "mise").write_text(f'#!/bin/sh\necho "mise $*" >>"{log}"\nexec "{real}" "$@"\n')
-    (d / "mise").chmod(0o755)
-    s.without("shellcheck")
-    s.env["PATH"] = f"{d}{os.pathsep}{s.env['PATH']}"
-    got = r.run("just", "shell-files")
-    assert got.out.splitlines() == list(files), f"just shell-files listed: {got.out}"
-    assert not log.exists(), f"just shell-files called mise:\n{log.read_text()}"
-    r.run("just", "check-scripts")
-    assert log.exists(), "just check-scripts called no mise: the stand-in sees nothing"
+def unwired(r: Repo) -> None:
+    """In R, from a caller PATH with no shellcheck on it, a recipe added with no attribute, run
+    directly, and `just --command` each find the pinned shellcheck (`mise which shellcheck`): a
+    target's recipe needs nothing to get the repo's tools (octo-feather #1920)."""
+    want = r.run("mise", "which", "shellcheck").out
+    r.s.without("shellcheck")
+    r.write("justfile", (r.dir / "justfile").read_text() + "\nprobe:\n    @command -v shellcheck\n")
+    got = r.run("just", "probe", want=None)
+    assert got.out == want, f"an unwired recipe found shellcheck at {got.out!r}, not {want}"
+    got = r.run("just", "--command", "sh", "-c", "command -v shellcheck", want=None)
+    assert got.out == want, f"just --command found shellcheck at {got.out!r}, not {want}"
 
 
-def no_mise_call(s: Scratch) -> None:
-    lazy_path(Repo(s, "python"), ".githooks/pre-commit")
+def unwired_tools(s: Scratch) -> None:
+    unwired(Repo(s, "python"))
 
 
 def one_file(r: Repo) -> None:
@@ -214,5 +205,5 @@ if __name__ == "__main__":
         type_error,
         layer_break,
         starter_verify,
-        no_mise_call,
+        unwired_tools,
     )

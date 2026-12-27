@@ -4,30 +4,21 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # Recipe arguments reach the shell as "$@", never as pasted text.
 set positional-arguments
 
-set lazy
-
-# This repo's tools (mise.toml at mise.lock versions) on PATH for a recipe that asks, from any caller (a shell, the git
+# This repo's tools (mise.toml at mise.lock versions) on PATH for every recipe, from any caller (a shell, the git
 # hook, CI, an agent pane): mise's own answer for this repo's config (`mise bin-paths`, the config its shims read),
 # placed just before the caller PATH's first system dir (/usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin
 # /bin; at the end when it has none): mise replaces only what would resolve from the system, and every dir the
 # caller put earlier still wins. A tool not installed is named on stderr with the fix. Only this repo's tools, which
 # scripts/own-tool-paths names: `mise bin-paths` alone adds the user's global mise tools too (octo-feather #500).
 # From another working directory (`just --working-directory DIR`, where backticks run) the script is not found: none.
-# A recipe asks by the attribute [env("PATH", PATH)], and only those pay for the lookup (`set lazy`; octo-feather
-# #1920): a new recipe that runs a tool of mise.toml, `just`, or a kit script that may, carries it. One without it
-# runs on the caller's PATH, as `just --command` does: the caller's tool, the system's or none, with no error; run
-# from a recipe that has it (`just X`, a GATE_RECIPES step in the gate) it inherits this PATH. Without it, using no
-# tool of mise.toml: shell-files (git only), check (no body; check-tests has it).
-PATH := `command -v mise >/dev/null || { echo "just: mise is not on PATH, so this repo's tools (mise.toml) are not resolved; install mise $(cat mise-version) (mise-version)" >&2; printf '%s' "$PATH"; exit 0; }; m="$(mise ls --local --missing 2>/dev/null | awk '{print $1 "@" $2}' | paste -sd ' ' -)"; [[ -z "$m" ]] || echo "just: not installed: $m (mise.toml, mise.lock); run: octo-feather-mise-install (the octo-feather kit's scripts/)" >&2; add="$(python3 scripts/own-tool-paths 2>/dev/null)" || add=""; out=""; put=""; IFS=: read -ra ds <<<"$PATH"; for d in "${ds[@]}"; do [[ -n "$d" ]] || continue; case "${d%/}" in /usr/local/sbin|/usr/local/bin|/usr/sbin|/usr/bin|/sbin|/bin) [[ -n "$put" ]] || { out+="${add:+$add:}"; put=1; } ;; esac; out+="$d:"; done; [[ -n "$put" ]] || out+="${add:+$add:}"; printf '%s' "${out%:}"`
+export PATH := `command -v mise >/dev/null || { echo "just: mise is not on PATH, so this repo's tools (mise.toml) are not resolved; install mise $(cat mise-version) (mise-version)" >&2; printf '%s' "$PATH"; exit 0; }; m="$(mise ls --local --missing 2>/dev/null | awk '{print $1 "@" $2}' | paste -sd ' ' -)"; [[ -z "$m" ]] || echo "just: not installed: $m (mise.toml, mise.lock); run: octo-feather-mise-install (the octo-feather kit's scripts/)" >&2; add="$(python3 scripts/own-tool-paths 2>/dev/null)" || add=""; out=""; put=""; IFS=: read -ra ds <<<"$PATH"; for d in "${ds[@]}"; do [[ -n "$d" ]] || continue; case "${d%/}" in /usr/local/sbin|/usr/local/bin|/usr/sbin|/usr/bin|/sbin|/bin) [[ -n "$put" ]] || { out+="${add:+$add:}"; put=1; } ;; esac; out+="$d:"; done; [[ -n "$put" ]] || out+="${add:+$add:}"; printf '%s' "${out%:}"`
 
-[env("PATH", PATH)]
 default:
     @just --list
 
 # Install the pinned tools (mise.toml, mise.lock), dependencies and the git hook. The tools: octo-feather-mise-install,
 # the octo-feather kit's one install of a repo's own locked mise tools (why not a bare mise install: its --help), when
 # on PATH (an agent pane's); else mise's own `mise install --locked`, and on its failure the kit command is named.
-[env("PATH", PATH)]
 setup:
     @if command -v octo-feather-mise-install >/dev/null; then octo-feather-mise-install; else mise install --locked || { rc=$?; echo "just setup: mise install --locked failed (exit $rc); if it names tools of your global mise config, install only this repo's: octo-feather-mise-install, in the octo-feather kit's scripts dir (e.g. ~/src/octo-feather/scripts/octo-feather-mise-install)" >&2; exit "$rc"; }; fi
     uv sync --locked
@@ -46,14 +37,12 @@ check: (check-tests "--testmon-noselect")
 # no end-to-end test; the choice and its run: scripts/fast-select.
 # The caller's GATE_RECIPES (a `just --set GATE_RECIPES ...` too), which a new just would reset from this file.
 # Extra arguments go to pytest, both runs.
-[env("PATH", PATH)]
 fast *args:
     just --set GATE_RECIPES "$GATE_RECIPES" check-tests tests/test_gate.py "$@"
     python3 scripts/fast-select "$@"
 
 # Every language scc finds in the tracked files has its lint and type step here; rules and what passes by design:
 # the head of scripts/check-languages (the octo-feather kit's, a byte copy).
-[env("PATH", PATH)]
 check-languages:
     uv run --locked scripts/check-languages
 
@@ -62,14 +51,12 @@ check-languages:
 check_languages := "Python:ruff:check-lint:ruff-files Python:basedpyright:check-types:pyright-files Shell:shellcheck:check-scripts:shell-files BASH:shellcheck:check-scripts:shell-files"
 
 # ruff's own file list: name an extensionless script in pyproject.toml [tool.ruff] extend-include
-[env("PATH", PATH)]
 ruff-files:
     @uv run --locked ruff check --show-files
 
 # Its --verbose --stats listing, both projects (check-types); an empty typeshed and no interpreter leave it no import
 # to resolve, so the check after the listing is near free (pyright has no list-only mode).
 # basedpyright's analyzed files: add a path to [tool.basedpyright] include (under .agents/: .agents/pyrightconfig.json)
-[env("PATH", PATH)]
 pyright-files:
     @t="$(mktemp -d)"; a=(--verbose --stats --typeshedpath "$t" --pythonpath "$t/none"); { uv run --locked basedpyright "${a[@]}" || true; uv run --locked basedpyright -p .agents "${a[@]}" || true; } | sed -n 's|^[0-9]*ms: file://||p'; rmdir "$t"
 
@@ -77,31 +64,25 @@ pyright-files:
 shell-files:
     @git ls-files ':(attr:shell)'
 
-[env("PATH", PATH)]
 check-scripts:
     just shell-files | xargs -d '\n' shellcheck -S warning
 
-[env("PATH", PATH)]
 check-lint:
     uv run --locked ruff check .
 
-[env("PATH", PATH)]
 check-format:
     uv run --locked ruff format --check .
 
 # Two projects: basedpyright's CLI skips dot directories, so .agents/ has its own (.agents/pyrightconfig.json).
-[env("PATH", PATH)]
 check-types:
     uv run --locked basedpyright
     uv run --locked basedpyright -p .agents
 
-[env("PATH", PATH)]
 check-imports:
     uv run --locked lint-imports
 
 # A gate run inside another gate's item (GATE_NESTED set) is sequential and stops at its first failure
 # (-n 0 -x). Extra arguments go to pytest.
-[env("PATH", PATH)]
 check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -110,16 +91,13 @@ check-tests *args:
     GATE_NESTED=1 COVERAGE_CORE=ctrace exec uv run --locked pytest "$@"
 
 # The gate's pytest items, all or a subset by pytest arguments (`just test -k check-types`, `just test --lf`).
-[env("PATH", PATH)]
 test *args:
     @just check-tests "$@"
 
 # Integrate worker commits onto the lane of TICKET (12, ENG-123), its branch the lane key (octo-feather kit script on PATH).
-[env("PATH", PATH)]
 integrate issue +refs:
     octo-feather-integrate "$@"
 
 # Product QC on the lane head: passed criteria become built (octo-feather kit script on PATH; never in check).
-[env("PATH", PATH)]
 qc $status $pr +$ids:
     octo-feather-qc "$@"

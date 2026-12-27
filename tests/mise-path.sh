@@ -4,9 +4,9 @@
 # installed in a mise tool's dir, and mise's tools win over the system's. The layout CI had on eaeaf95a, rebuilt
 # offline: a copy of mise's installs (links) with a `pi` installed by `npm install -g` under mise's node, and mise's
 # shims rebuilt so they hold it too. Through each public path: the kit's justfile recipes using its tools
-# (`just --evaluate tools_path`, the PATH their wiring gives them), a template-created repo's justfile (`just
-# --evaluate PATH`, its recipes'), and a pane's PATH from `pi-role --json` ("path"). A stub pi first on the caller's
-# PATH must run in each; with no stub, mise's node is still the node found (not /usr/bin's).
+# (`just --evaluate tools_path`, the PATH their wiring gives them), a template-created repo's justfile
+# (`just --command`, its exported PATH), and a pane's PATH from `pi-role --json` ("path"). A stub pi first on the
+# caller's PATH must run in each; with no stub, mise's node is still the node found (not /usr/bin's).
 # Run by `just check`.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -44,12 +44,13 @@ mkdir -p "$t/kit"; (cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/
 git -C "$t/kit" init -q
 (cd "$t/work" && PATH="$plain" GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t \
   GIT_COMMITTER_EMAIL=t@t "$just" --justfile "$kit/justfile" new-repo typescript "$t/ts" --no-spec-chat >/dev/null)
-# CMD under the PATH JUSTFILE's recipes using its tools get, through JUST: each asks for it by its own
-# [env("PATH", ...)] (#1919, #1920), the kit's tools_path, a template's PATH: its value, `--evaluate`.
+# CMD under the PATH JUSTFILE's recipes using its tools get, through JUST: the kit's recipes ask for it by
+# [env("PATH", tools_path)] (#1919), its value `--evaluate tools_path`; a template's justfile exports it to every
+# recipe, so `just --command` runs under it (#1920).
 under() {
-  local j="$1" f="$2" v=PATH p; shift 2
-  [[ "$f" != "$t/kit/justfile" ]] || v=tools_path
-  p="$("$j" --justfile "$f" --evaluate "$v")" && PATH="$p" "$@"
+  local j="$1" f="$2" p; shift 2
+  [[ "$f" == "$t/kit/justfile" ]] || { "$j" --justfile "$f" --command "$@"; return; }
+  p="$("$j" --justfile "$f" --evaluate tools_path)" && PATH="$p" "$@"
 }
 for repo in "$t/kit" "$t/ts"; do
   out="$(cd "$repo" && PATH="$caller" under "$just" "$repo/justfile" pi 2>&1)" || fail "$repo: pi under the recipe PATH failed"
