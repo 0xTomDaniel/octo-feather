@@ -13,12 +13,12 @@ from template_languages_typescript import (
     fast,
     full_gate,
     layer_break,
-    no_mise_call,
     refusals,
     rules,
     starter_verify,
     state_dir,
     type_error,
+    unwired_tools,
 )
 
 Case = Callable[..., None]
@@ -77,5 +77,5 @@ def test_starter_verify(case: Case) -> None:
 
 
 @pytest.mark.criterion("templates#acceptance-fresh-green", source=SOURCE)
-def test_no_mise_call(case: Case) -> None:
-    case(no_mise_call)
+def test_unwired_tools(case: Case) -> None:
+    case(unwired_tools)
