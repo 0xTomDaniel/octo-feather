@@ -13,6 +13,7 @@ from template_languages_typescript import (
     fast,
     full_gate,
     layer_break,
+    no_mise_call,
     refusals,
     rules,
     starter_verify,
@@ -73,3 +74,8 @@ def test_layer_break(case: Case) -> None:
 @pytest.mark.criterion("templates#acceptance-starter-verify", source=SOURCE)
 def test_starter_verify(case: Case) -> None:
     case(starter_verify)
+
+
+@pytest.mark.criterion("templates#acceptance-fresh-green", source=SOURCE)
+def test_no_mise_call(case: Case) -> None:
+    case(no_mise_call)

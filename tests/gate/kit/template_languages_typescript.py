@@ -17,7 +17,8 @@ with the recording Python stubs first on PATH: none is called (the repo needs no
 gate refusing a planted type error at `git commit` (templates spec #acceptance-type-error) and a
 planted layer break at `just check` (#acceptance-layer-break): type_error, layer_break. Its
 verify skill run end to end on the starter feature (templates spec #acceptance-starter-verify):
-starter_verify.
+starter_verify. A recipe using no pinned tool making no mise call (templates spec
+#acceptance-fresh-green, octo-feather #1920): no_mise_call.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import re
 from typing import TYPE_CHECKING
 
 from lane_report import brake_env
+from template_languages import lazy_path
 from testkit import ROOT, Scratch, main
 from testkit.template import Repo, plant_rules
 
@@ -299,6 +301,12 @@ def starter_verify(s: Scratch) -> None:
     r.no_python()
 
 
+def no_mise_call(s: Scratch) -> None:
+    r = Repo(s, "typescript")
+    lazy_path(r, ".agents/skills/verify-app/scripts/verify-app", ".githooks/pre-commit")
+    r.no_python()
+
+
 if __name__ == "__main__":
     main(
         full_gate,
@@ -311,4 +319,5 @@ if __name__ == "__main__":
         type_error,
         layer_break,
         starter_verify,
+        no_mise_call,
     )
