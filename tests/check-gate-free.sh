@@ -28,15 +28,16 @@ failed="$(cd "$f" && "$J" zz-fail 2>&1 || true)"; rm -rf "$f"; failed="${failed%
 set +e; out="$(cd "$t" && env -u OCTO_FEATHER_CHECK_RUN just qa --help 2>&1)"; rc=$?; set -e
 [[ "$rc" == 0 ]] && grep -qF 'octo-feather-qa [--suite NAME]' <<<"$out" || { echo "check-gate-free test: plain just qa changed" >&2; echo "$out" >&2; exit 1; }
 out="$(cd "$t" && just --dry-run qc x 1 a 2>&1)" && grep -qF 'octo-feather-qc' <<<"$out" || { echo "check-gate-free test: plain just qc blocked" >&2; echo "$out" >&2; exit 1; }
-# The guard's wiring a planted recipe needs to run in a check run, and its tools wiring (the justfile's guard and
-# tools wiring comments).
-wire=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n[env("PATH", tools_path)]\n'
+# The guard's wiring a planted recipe needs to run in a check run (the justfile's guard comment). Planted recipes
+# run no pinned tool: plant puts them on no_tools (the justfile's tools wiring comment), so no run asks mise.
+wire=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n'
 # plant NEWCHECK EXTRA: the justfile with its check line replaced by NEWCHECK and EXTRA appended. A planted recipe
 # given the wiring is planted only once the same form without it is refused: the guard's scan of that justfile
 # (check-gate-free JUSTFILE, as `just check` runs it) names a recipe run without the wiring. The scan reads the
 # recipes, their dependencies and attributes, never a recipe line: a form whose lines but its recipe lines (indented)
 # match one already scanned has its answer.
 declare -A scanned=()
+header='^([a-z][a-z0-9_-]*)( [^:]*)?:([^=]|$)'  # a planted recipe's header line, its name captured
 plant() {
   local key; key="$1"$'\n'"$(grep -v '^ ' <<<"$2" || true)"
   if [[ "$2" == *"$wire"* && -z "${scanned[$key]:-}" ]]; then
@@ -46,7 +47,9 @@ plant() {
     [[ "$rc" == 1 ]] && grep -qF "runs without the marker's wiring" <<<"$out" && grep -qF "$msg" <<<"$out" \
       || { echo "check-gate-free test: the form without its wiring was not refused: $1 / ${2//"$wire"/}" >&2; echo "$out" >&2; exit 1; }
   fi
-  printf '%s\n\n%s\n' "${orig/"$checkline"/$1}" "$2" > "$t/justfile"
+  local j="${orig/"$checkline"/$1}" names="" ln
+  while IFS= read -r ln; do [[ "$ln" =~ $header ]] && names+="${BASH_REMATCH[1]} "; done <<<"$2"
+  printf '%s\n\n%s\n' "${j/no_tools := \"/no_tools := \"$names}" "$2" > "$t/justfile"
 }
 # expect NEWCHECK EXTRA WHY: `just check` fails with the message and the guard's reason WHY, before any recipe runs.
 expect() {
