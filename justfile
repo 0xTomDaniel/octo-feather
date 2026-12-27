@@ -6,16 +6,21 @@
 set shell := ["env", "MISE_OFFLINE=1", "MISE_AUTO_INSTALL=0", "MISE_EXEC_AUTO_INSTALL=0", "MISE_NOT_FOUND_AUTO_INSTALL=0", "bash", "-euo", "pipefail", "-c"]
 # Recipe arguments reach the shell as "$@"/"$1", never as pasted text (#61).
 set positional-arguments
+# A value is worked out only when a run uses it (#1919): the costly ones (mise's dirs, tools_path, the guard's
+# OCTO_FEATHER_CHECK_RUN) reach a recipe only through its own [env] attributes, which just evaluates for the recipes a run runs,
+# before any of them runs. An exported value is worked out on every run, used or not: each export here is cheap.
+set lazy
 
 # Exported so recipes use "$root" as data, never pasted text (#61).
 export root := justfile_directory()
-# mise's own dirs, as mise reports them, pinned for every recipe and test, so a test that points HOME elsewhere
+# mise's own dirs, as mise reports them, pinned for each recipe whose run moves HOME (its tests, the qc sandbox's run) or
+# starts an agent (the mise dirs wiring, below), so a test that points HOME elsewhere
 # leaves nothing of mise's there and still finds its installs. Asked only when unset (a nested run inherits them):
 # asking mise with HOME redirected is itself what wrote its cache under that HOME (#261 gate run 983e89dc).
-export MISE_DATA_DIR := if env_var_or_default('MISE_DATA_DIR', '') != '' { env_var('MISE_DATA_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["data"])' || true` }
-export MISE_CACHE_DIR := if env_var_or_default('MISE_CACHE_DIR', '') != '' { env_var('MISE_CACHE_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["cache"])' || true` }
-export MISE_STATE_DIR := if env_var_or_default('MISE_STATE_DIR', '') != '' { env_var('MISE_STATE_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["state"])' || true` }
-export MISE_CONFIG_DIR := if env_var_or_default('MISE_CONFIG_DIR', '') != '' { env_var('MISE_CONFIG_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["config"])' || true` }
+MISE_DATA_DIR := if env_var_or_default('MISE_DATA_DIR', '') != '' { env_var('MISE_DATA_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["data"])' || true` }
+MISE_CACHE_DIR := if env_var_or_default('MISE_CACHE_DIR', '') != '' { env_var('MISE_CACHE_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["cache"])' || true` }
+MISE_STATE_DIR := if env_var_or_default('MISE_STATE_DIR', '') != '' { env_var('MISE_STATE_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["state"])' || true` }
+MISE_CONFIG_DIR := if env_var_or_default('MISE_CONFIG_DIR', '') != '' { env_var('MISE_CONFIG_DIR') } else { `command -v mise >/dev/null && mise doctor --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["dirs"]["config"])' || true` }
 # Offline: a tool missing from mise's installs fails, never downloads (the gate calls no network service, quality
 # #boundary-gate); `mise install --locked` fills them, outside the gate.
 export MISE_OFFLINE := "1"
@@ -24,7 +29,7 @@ export MISE_OFFLINE := "1"
 export MISE_AUTO_INSTALL := "0"
 export MISE_EXEC_AUTO_INSTALL := "0"
 export MISE_NOT_FOUND_AUTO_INSTALL := "0"
-# The kit's tools (mise.toml at mise.lock versions) on PATH for every recipe, from any caller (a shell, a git hook,
+# The kit's tools (mise.toml at mise.lock versions) on PATH for every tools recipe, from any caller (a shell, a git hook,
 # CI, an agent pane): mise's own answer for this repo's config (`mise bin-paths`, the config its shims read for
 # panes, scripts/pi-role), placed just before the caller PATH's first system dir (/usr/local/sbin /usr/local/bin
 # /usr/sbin /usr/bin /sbin /bin; at the end when it has none, pi-role's with_mise rule): mise replaces only what
@@ -39,20 +44,37 @@ export MISE_NOT_FOUND_AUTO_INSTALL := "0"
 # Which version it finds is install-check's to guard.
 mac_path := if os() == "macos" { "/opt/homebrew/opt/coreutils/libexec/gnubin:/usr/local/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/util-linux/bin:/usr/local/opt/util-linux/bin:/opt/homebrew/bin" } else { "" }
 caller_path := if replace(invocation_directory() + "/", root + "/", "") == invocation_directory() + "/" { env_var('PATH') } else { `command -v mise >/dev/null || { echo "just: mise is not on PATH, so this repo's tools (mise.toml) are not resolved; install mise $(cat mise-version) (mise-version)" >&2; printf '%s' "$PATH"; exit 0; }; m="$(mise ls --local --missing 2>/dev/null | awk '{print $1 "@" $2}' | paste -sd ' ' -)"; [[ -z "$m" ]] || echo "just: not installed: $m (mise.toml, mise.lock); run: $PWD/scripts/octo-feather-mise-install $PWD" >&2; add="$(mise bin-paths 2>/dev/null | paste -sd : -)"; [[ "$(uname -s)" != Darwin ]] || add="${add:+$add:}/opt/homebrew/opt/coreutils/libexec/gnubin:/usr/local/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/util-linux/bin:/usr/local/opt/util-linux/bin:/opt/homebrew/bin"; out=""; put=""; IFS=: read -ra ds <<<"$PATH"; for d in "${ds[@]}"; do [[ -n "$d" ]] || continue; case "${d%/}" in /usr/local/sbin|/usr/local/bin|/usr/sbin|/usr/bin|/sbin|/bin) [[ -n "$put" ]] || { out+="${add:+$add:}"; put=1; } ;; esac; out+="$d:"; done; [[ -n "$put" ]] || out+="${add:+$add:}"; printf '%s' "${out%:}"` }
-export PATH := root + "/scripts:" + root + "/.agents/skills/herdr-comms/assets:" + (if caller_path == env_var('PATH') { if mac_path == "" { "" } else { mac_path + ":" } } else { "" }) + caller_path + ":" + env_var('HOME') + "/.local/bin:" + parent_directory(just_executable())
-# The gate never reaches the product judge or factory evals (quality #acceptance-gate-no-model). just evaluates
-# this before any recipe runs, so a check or check-* recipe depending on the qa or qc recipe, directly or transitively, fails
+# A tools recipe (one using a kit tool) carries its tools wiring, worked out for it alone: [env("PATH", tools_path)].
+# A recipe without it (shell-files, setup, state, check) runs no pinned tool: it gets the cheap PATH below. One whose
+# run moves HOME or starts an agent (check-tests, check-user-mise, qc-real-herdr, qc, qa, shape, start, supervise) has
+# mise's dirs too, the mise dirs wiring: every other recipe's run asks mise only under the caller's HOME, where mise
+# finds the same dirs itself, and reads no MISE_*_DIR (#1919).
+# [env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
+tools_path := root + "/scripts:" + root + "/.agents/skills/herdr-comms/assets:" + (if caller_path == env_var('PATH') { if mac_path == "" { "" } else { mac_path + ":" } } else { "" }) + caller_path + ":" + env_var('HOME') + "/.local/bin:" + parent_directory(just_executable())
+# Every other run's PATH (a recipe without the tools wiring, `just --command`): tools_path with the caller's PATH in
+# caller_path's place, no mise asked.
+export PATH := root + "/scripts:" + root + "/.agents/skills/herdr-comms/assets:" + (if mac_path == "" { "" } else { mac_path + ":" }) + env_var('PATH') + ":" + env_var('HOME') + "/.local/bin:" + parent_directory(just_executable())
+# The gate never reaches the product judge or factory evals (quality #acceptance-gate-no-model). The check recipe and
+# every check-* recipe carry the guard's wiring, the marker line below; just evaluates it before any recipe of the run
+# runs, so a check or check-* recipe depending on the qa or qc recipe, directly or transitively, fails
 # every run before one starts. Anything but the script's exact ok line fails closed; the one other value is the
 # backtick's own text, which `just --dry-run` substitutes without running it (or any recipe).
 # Backticks run in --working-directory when given: there the guard is the published command on PATH.
 # One backtick answers the scan and the marker below: check-gate-free --guard-and-run.
 gate_free_both := `f=scripts/check-gate-free; [[ -x "$f" ]] || f=check-gate-free; exec "$f" --guard-and-run`
 gate_free_out := replace_regex(gate_free_both, '\n[^\n]*$', '')
-# The scan cannot see into the repo scripts a recipe runs: a check run also exports a marker (the outermost check
+# The scan cannot see into the repo scripts a recipe runs: a check run also sets a marker (the outermost check
 # run's just pid) that nested just runs and tools inherit; qa and octo-feather-qc refuse under it (check-gate-free --refuse).
-export OCTO_FEATHER_CHECK_RUN := replace_regex(gate_free_both, '^[^\n]*\n?', '')
+# A recipe the run runs without the wiring would start outside it: the scan refuses check and check-* recipes, and all
+# they depend on, without it, so a check-* recipe added unwired fails every guarded run. A just running no wired
+# recipe leaves an inherited marker as it found it.
+# Named for the variable it sets: just 1.59 works out a run's values in name order (upper case first), so the guard
+# runs before caller_path asks mise, and a run the guard refuses asks mise nothing (#1919).
+# [env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+OCTO_FEATHER_CHECK_RUN := if gate_free == "ok" { replace_regex(gate_free_both, '^[^\n]*\n?', '') } else { "" }
 gate_free := if gate_free_out == "gate-free: ok" { "ok" } else if gate_free_both == "`f=scripts/check-gate-free; [[ -x \"$f\" ]] || f=check-gate-free; exec \"$f\" --guard-and-run`" { "dry run" } else { error("check-gate-free did not pass (message above); just check stays deterministic and free") }
 
+[env("PATH", tools_path)]
 default:
     @just --list
 
@@ -62,10 +84,13 @@ export GATE_RECIPES := "check-languages check-scripts check-refs check-anchors c
 
 # Every GATE_RECIPES recipe and every tests/*.sh, through check-tests (#201, #224).
 # The gate: every tracked language gated, script syntax, Pi-only references, no dashes, skill frontmatter, decision logs, vendored skills, eval case shape, kit Python lint, format and types, kit tests.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
 check: check-tests
 
 # Every language scc finds in the tracked files has its lint and type step here; two pnpm pins fail (rules and
 # what passes by design: the head of scripts/check-languages).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-languages:
     @python3 "$root/scripts/check-languages"
 
@@ -74,10 +99,12 @@ check-languages:
 check_languages := "Python:ruff:check-lint:python-files Python:basedpyright:check-types:python-files Shell:shellcheck:check-scripts:shell-files BASH:shellcheck:check-scripts:shell-files TypeScript:tsc:check-ts:ts-files TypeScript:eslint:check-ts:ts-files JavaScript:tsc:check-ts:ts-files JavaScript:eslint:check-ts:ts-files"
 
 # ruff's own file list, which basedpyright gets whole: name an extensionless script in pyproject.toml extend-include
+[env("PATH", tools_path)]
 python-files:
     @uv run --locked --offline --no-sync octo-feather-lint files
 
 # tsc's own file list, which eslint gets whole (check-ts): add a path to tsconfig.json include (dot paths by name)
+[env("PATH", tools_path)]
 ts-files:
     #!/usr/bin/env python3
     # tsc failing, absent (pnpm prints "Command tsc not found" on stdout, exit 254) or answering no JSON fails naming
@@ -103,6 +130,8 @@ shell-files:
 # ShellCheck (mise.toml pin) over shell-files, never a bash -n fallback (#361); every Python file of the kit's
 # set (octo-feather-lint files: ruff's own list) byte-compiles: compile(), not ast.parse, refuses what parses but
 # cannot run (top-level return, break, yield; #121 D1); scripts/, the herdr-comms assets and tests/ hold executables.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-scripts:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -155,36 +184,52 @@ check-scripts:
 
 # Pi-only references: no Claude/Codex projections, retired words, lane branch defaults, Skill tool,
 # octo-lite product names; scopes and exemptions: check_refs in scripts/check_rules.py.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-refs:
     @python3 "$root/scripts/check-refs"
 
 # Every spec anchor the kit cites (roles, local skills, scripts, specs' links) still exists (#1827); the rule: check_anchors in
 # scripts/check_rules.py.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-anchors:
     @python3 "$root/scripts/check-anchors"
 
 # No absolute home path in tracked files (#237); exemptions and the placeholders: check_home_paths in
 # scripts/check_rules.py.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-home-paths:
     @python3 "$root/scripts/check-home-paths"
 
 # Dash rule and its upstream carve-outs: #121 D7 (check_dashes in scripts/check_rules.py).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-dashes:
     @python3 "$root/scripts/check-dashes"
 
 # The lazy dispatcher rule: owner ruling 2026-11-28 #1274 (check_lane_dispatch in scripts/check_rules.py).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-lane-dispatch:
     @python3 "$root/scripts/check-lane-dispatch"
 
 # The freeze on the fake gh's store (owner-fakes-ratchet, #1252): scripts/check-fake-gh, its header.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-fake-gh:
     @python3 "$root/scripts/check-fake-gh"
 
 # The gate's side of skills spec #loading-refuse (scripts/check-skills); every role file exists.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-skills:
     @python3 "$root/scripts/check-skills"
 
 # Every tracked decisions.jsonl, anywhere in the repo: each line one JSON object matching schemas/decision-log.schema.json (quality #decision-log, docs/adr/0010).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-decision-log:
     @python3 "$root/scripts/check-decision-log"
 
@@ -193,12 +238,18 @@ check-decision-log:
 # exclusion and why). Today's violations sit in each tool's own baseline, which only shrinks: pyproject.toml
 # [tool.ruff.lint.extend-per-file-ignores] and [tool.ruff.format] exclude, .basedpyright/baseline.json
 # (scripts/octo-feather-lint --help). Pinned in pyproject.toml and uv.lock, run offline from the uv cache.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-lint:
     @uv run --locked --offline --no-sync octo-feather-lint lint
 
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-format:
     @uv run --locked --offline --no-sync octo-feather-lint format
 
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-types:
     @uv run --locked --offline --no-sync octo-feather-lint types
 
@@ -214,6 +265,8 @@ check-types:
 # Installs only when pnpm's own check (verify-deps-before-run, which writes nothing) says node_modules is not current:
 # even an up-to-date pnpm install unlinks and rewrites node_modules/.bin/tsc, so under the gate, where check-tests
 # installed first, an install here made a concurrent check-languages' pnpm exec tsc find no tsc (#548, #663).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-ts:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -234,6 +287,8 @@ check-ts:
 # scripts/check-templates): AGENTS.md with a `Repo skills:` line, check, integrate and qc recipes, check-languages
 # in the gate, a git hook that runs `just check` (the hook is run against a recording just), mise.toml, mise.lock
 # and the kit's mise-version. Each template's own `just check` runs in its repo (no network here).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-templates:
     @python3 "$root/scripts/check-templates" "$root"
 
@@ -253,6 +308,8 @@ check-templates:
 # selection, so integrate wraps it in no run (its header).
 gate_owns_run := "true"
 
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -325,6 +382,7 @@ setup:
 # The fast tier (quality #recipe-fast; when it suffices: issue-lifecycle #lanes-checkpoints): the gate items
 # scripts/octo-feather-gate select chooses, each named with why, through check-tests on fast_workers workers
 # (gate-budget.toml; its heavy slot: quality #recipes-static-first, tests/gate/heavy_slot.py).
+[env("PATH", tools_path)]
 fast:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -335,6 +393,7 @@ fast:
     GATE_ITEMS="${#ids[@]}" GATE_WORKERS="$cap" just check-tests "${ids[@]}"
 
 # The dry run of just fast: the items it would select, each with why, and the count; runs none.
+[env("PATH", tools_path)]
 fast-list:
     @python3 "$root/scripts/octo-feather-gate" select 2>&1 >/dev/null
 
@@ -349,6 +408,7 @@ fast-list:
 # check or CI. `just fast-map --since-newest` (the post-merge routine's job, octo-feather-lane --help, post-merge):
 # only the test items changed since the newest map's head (octo-feather-gate changed --since-map), the map written
 # that map with their entries replaced (map --onto-newest); none changed, no run, that map for HEAD.
+[env("PATH", tools_path)]
 fast-map *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -372,6 +432,7 @@ fast-map *args:
     exit "$rc"
 
 # The gate's pytest items, all or a subset by pytest arguments (`just test -k check-dashes`, `just test --lf`): check-tests.
+[env("PATH", tools_path)]
 test *args:
     @just check-tests "$@"
 
@@ -379,56 +440,76 @@ test *args:
 # fixture user (global mise tools absent from the kit lock, python3 a mise shim, stale shims), in a named Herdr
 # session's pane, or outside Herdr with USER_MISE_HERDR=none; the caller's GATE_WORKERS (default 1); not a gate item (the gate runs tests/user-mise.sh's own assertions), never in CI.
 # The gate, or chosen items, inside tests/user-mise.sh's fixture HOME (#493 AC1); extra arguments go to pytest.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 check-user-mise *args:
     @"$root/tests/user-mise.sh" --gate "$@"
 
 # Every docs/specs/*.status.json names exactly its spec's criterion ids, each with a status the check accepts (its rows'
 # rules: scripts/octo-feather-spec-status, its docstring), and every spec change
 # since its accepted_commit is named by a call in <slug>.calls.jsonl (docs/adr/0021, issue-lifecycle #gates-spec-calls).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-spec-status:
     @python3 "$root/scripts/octo-feather-spec-status" check "$root/docs/specs"
 
 # Each vendored skill folder equals upstream at its Skillfile pin plus its patches (skills spec #acceptance-patch-only).
 # No network: reads the authenticated pin-SHA cache `just vendored-fetch` fills; a missing cache fails naming it.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-vendored:
     @python3 "{{root}}/scripts/check-vendored"
 
 # Fill the check-vendored cache: pinned skillfile binary, each Skillfile pin commit (fetch-only Spec Chat included, #96), every call time-bounded. Never inside `just check`.
+[env("PATH", tools_path)]
 vendored-fetch:
     @python3 "{{root}}/scripts/check-vendored" --fetch
 
 # Owner shaping chat in the target repo: the shaper role (agents/shaper.md) through pi-role, outside the factory (docs/adr/0021).
 [no-cd]
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 shape *args:
     octo-feather-shape "$@"
 
 # Spec Chat's skills into REPO/.agents/skills as git-ignored links into $SPEC_CHAT_CLONE (default ~/src/spec-chat); no provider links (docs/adr/0001).
 [no-cd]
+[env("PATH", tools_path)]
 spec-chat repo:
     octo-feather-spec-chat "$1"
 
 # Integrate worker commits onto the lane's branch (its lane key: gh12, eng-123 for ENG-123), then its `just fast`, or `just check` at a checkpoint (--full forces it); non-zero on any conflict or red gate (docs/adr/0017).
 [no-cd]
+[env("PATH", tools_path)]
 integrate issue +refs:
     octo-feather-integrate "$@"
 
 # Every eval case's shape (rules: .agents/skills/eval-cases/references/schema.md; quality #acceptance-qa-cases-checked).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-evals:
     @python3 "$root/scripts/check-evals"
 
 # Every tests/parity/*/*.patch still applies, so each parity case stays rerunnable; a stale one: re-anchor it (tests/parity/lever.py --help, Re-anchoring; #1154).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-parity:
     @python3 "$root/scripts/check-parity"
 
 # Role files: only fields pi-role honours, skills resolve, allowed models (docs/adr/0013).
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-roles:
     @python3 "$root/scripts/check-roles"
 
 # A role path changed on this branch needs evidence/*.md and docs/owed-evals/*.md in the same diff, or Behaviour-neutral commits (docs/adr/0008, correction lane #26). Base: origin/main or the CI PR base; none: skips locally, fails in CI.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-behavior-smoke:
     @python3 "$root/scripts/check-behavior-smoke"
 
 # The Owner-field check of docs/adr/0008; which commits it reads: scripts/check-owner-field --help.
+[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]
+[env("PATH", tools_path)]
 check-owner-field:
     @python3 "$root/scripts/check-owner-field"
 
@@ -442,6 +523,7 @@ check-owner-field:
 # service (else its installer run), the one manual step, and one line naming just install-check-models (no model call).
 # Every gap line names its fix (#461). CALLER_MISE: the caller's own mise auto-install settings from its environment,
 # which this justfile's exports (off, for the gate) hide from the recipe.
+[env("PATH", tools_path)]
 install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER_MISE=("MISE_AUTO_INSTALL=" + env_var_or_default('MISE_AUTO_INSTALL', '') + " MISE_EXEC_AUTO_INSTALL=" + env_var_or_default('MISE_EXEC_AUTO_INSTALL', '') + " MISE_NOT_FOUND_AUTO_INSTALL=" + env_var_or_default('MISE_NOT_FOUND_AUTO_INSTALL', '')):
     #!/usr/bin/env bash
     set -uo pipefail
@@ -848,6 +930,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
 # the qc sandbox); each model ok, its key REJECTED or the proxy UNREACHABLE, with its users and the fix. Pi reads the
 # key from its own provider config or environment: the key never goes on a command line and no line prints it (an
 # error body that may echo it is dropped).
+[env("PATH", tools_path)]
 install-check-models:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -944,10 +1027,12 @@ install-check-models:
     sys.exit(bad)' "$root"
 
 # Start the director in Herdr workspace `director` (docs/adr/0011).
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 start cwd=invocation_directory():
     octo-feather-start --director --cwd "$1"
 
 # Start one supervisor for a ticket as the tracker writes it (12, ENG-123) in workspace named by its lane key (gh12, eng-123), tab `supervisor`.
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 supervise issue cwd=invocation_directory():
     octo-feather-start --issue "$1" --cwd "$2"
 
@@ -956,10 +1041,12 @@ supervise issue cwd=invocation_directory():
 # Under octo-feather-scratch run qc (its --help, Space): refused at once below a qc run's measured need; its scratch
 # in one root, its peak recorded (#694, #1513).
 [no-cd]
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 qc $status $pr *ids:
     octo-feather-scratch run qc -- octo-feather-qc "$@"
 
 # Factory QA: each eval case (evals/) runs its role headless in the qc sandbox; PASS/FAIL per case from transcript facts (octo-feather-qa --help). Never inside `just check`.
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 qa *args:
     @[[ "$(check-gate-free --refuse 'just qa (factory evals)')" == "gate-free: ok" ]]
     octo-feather-qa "$@"
@@ -971,11 +1058,13 @@ state:
 # New target repo at DEST from templates/LANG: tracked files, one commit on main, Spec Chat links unless --no-spec-chat; never `just setup` or GitHub (#21).
 # Arguments reach bash as "$@" and exported variables, never as interpolated source (#61).
 [no-cd]
+[env("PATH", tools_path)]
 new-repo $lang $dest *$flags:
     octo-feather-new-repo "$@"
 
 # Opt-in, never part of `just check`: tests/qc-namespace.sh with the box's real herdr (QC_TEST_HERDR=real) for the
 # sandbox pane proof: a judge's pane runs in its PID namespace, reaches no live session and dies with the run.
 # Offline like the gate; a throwaway HOME with its own "live" session, the box's sessions untouched. Needs herdr on PATH.
+[env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
 qc-real-herdr:
     QC_TEST_HERDR=real "$root/tests/qc-namespace.sh"

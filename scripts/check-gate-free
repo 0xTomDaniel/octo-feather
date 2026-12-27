@@ -2,12 +2,17 @@
 """The gate never reaches the product judge (qc, octo-feather-qc, Jev) or the
 factory evals (qa): quality spec #acceptance-gate-no-model.
 
-Run by the justfile's top-level guard assignment, which just evaluates before
-any recipe runs, so a gate that would reach them fails before running one.
-Reads the parsed justfile (`just --dump --dump-format json`), takes every
-recipe named check or check-* plus everything they reach through just's own
-dependency edges (before and after `&&`), and fails when that closure holds qa
-or qc. What a recipe body, parameter default or dependency argument runs (a
+Run by the justfile's guard assignment, which every check and check-* recipe
+uses through its [env] attribute setting the marker below, and which just
+evaluates before any recipe of such a run runs, so a gate that would reach them
+fails before running one. Reads the parsed justfile (`just --dump
+--dump-format json`), takes every recipe named check or check-* plus
+everything they reach through just's own dependency edges (before and after
+`&&`), and fails when that closure holds qa or qc, a recipe without that
+attribute (its lines would run without the marker, so an unwired check-*
+recipe fails every guarded run: closed), or a dependency argument or [env]
+attribute value holding a backtick or shell() call (just 1.59 runs those with
+no recipe's [env]). What a recipe body, parameter default or dependency argument runs (a
 nested `just qa`, octo-feather-qc, a repo script) is caught at run time by the
 marker below, where the launch itself happens; no word or token in the text
 stands in for it (a proxy for reachability, docs/adr/0008, #118).
@@ -24,8 +29,8 @@ The static scan cannot see what a repo script a gate recipe runs does, so a
 check run also carries a runtime marker:
 
   check-gate-free --run   prints OCTO_FEATHER_CHECK_RUN for this just run,
-      which the justfile exports to every recipe (and so to any nested just,
-      script or tool they start): an inherited marker naming a live just is
+      which the justfile gives every recipe of a check run (and so any nested
+      just, script or tool they start): an inherited marker naming a live just is
       kept, so the outermost check run owns it however deep a nested just asks
       for check-*; else, when the just that ran this backtick runs a check or
       check-* recipe (dependencies included, as just itself answers: just_runs
@@ -55,6 +60,7 @@ that does not; a test harness that runs qa or the judge clears it at its own
 boundary, visibly.
 """
 import json, os, re, signal, subprocess, sys
+from typing import cast
 
 FORBIDDEN_RECIPES = ("qa", "qc")
 FIX = "just check stays deterministic and free: the gate never runs the product judge or the factory evals (docs/future.md)"
@@ -220,6 +226,35 @@ def stop_run(root: int) -> None:
             sig(p, signal.SIGKILL)
 
 
+# The dump read field by field, a missing or odd one read as absent (so a recipe without the marker): isinstance checks,
+# not a Pydantic model, as this script stays stdlib-only (AGENTS.md Rules: kit scripts).
+def items(x: object) -> list[object]:
+    return cast("list[object]", x) if isinstance(x, list) else []
+
+
+def field(x: object, key: str) -> object:
+    return cast("dict[str, object]", x).get(key) if isinstance(x, dict) else None
+
+
+def runs_command(expr: object) -> bool:
+    """True when a dumped just expression holds a backtick or a shell() call."""
+    node = items(expr)
+    return node[:1] == ["evaluate"] or node[:2] == ["call", "shell"] or any(runs_command(e) for e in node)
+
+
+def outside(recipe: object) -> list[str]:
+    """Why a dumped recipe of a check run would run something without the marker: no [env] attribute of its own
+    setting it (just evaluates that, and so this guard, before any recipe of a run holding it runs, and gives the
+    marker to that recipe's lines, parameter defaults and interpolations), or a command run where just 1.59 gives no
+    recipe's [env]: in a dependency's argument or an [env] attribute's value."""
+    envs = [items(field(a, "env")) for a in items(field(recipe, "attributes"))]
+    why = [] if any(e[:1] == [MARKER] for e in envs) else ["runs without the marker's wiring"]
+    why += [f"runs a command in its [env] attribute setting {e[0]}, before the marker's wiring applies"
+            for e in envs if any(runs_command(x) for x in e[1:])]
+    return why + [f"runs a command in its dependency `{field(d, 'recipe')}`'s arguments, before the marker's wiring applies"
+                  for d in items(field(recipe, "dependencies")) if any(runs_command(a) for a in items(field(d, "arguments")))]
+
+
 def parent_justfile():
     """The --justfile/-f of the just that ran this backtick, when /proc shows it; else None."""
     ppid = os.getppid()
@@ -258,10 +293,12 @@ def main():
     if p.returncode != 0:
         sys.stderr.write(p.stderr)
         die(f"just --dump exited {p.returncode}")
+    unmarked: dict[str, list[str]] = {}
     try:
         dump = json.loads(p.stdout)
         recipes = dump["recipes"]
         edges = {name: [d["recipe"] for d in r["dependencies"]] for name, r in recipes.items()}
+        unmarked = {name: outside(r) for name, r in recipes.items()}
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         die(f"unexpected just --dump JSON ({type(e).__name__}: {e})")
 
@@ -277,14 +314,23 @@ def main():
                 via[m] = via[n] + [m]
                 queue.append(m)
     bad = []
+    unwired: list[str] = []
     for n in sorted(via):
         chain = " -> ".join(via[n])
         if n in FORBIDDEN_RECIPES:
             bad.append(f"recipe {chain} reaches `{n}`")
+        else:
+            unwired += [f"recipe {chain} {why}" for why in unmarked.get(n, [])]
+    for u in unwired:
+        print(f"check-gate-free: {u}", file=sys.stderr)
+    if unwired:
+        print(f"check-gate-free: the gate recipes above would start outside the check run, where qa and the judge are not refused; give each the line [env(\"{MARKER}\", {MARKER})] (the justfile's guard comment); {FIX}", file=sys.stderr)
     if bad:
         for b in dict.fromkeys(bad):
             print(f"check-gate-free: {b}", file=sys.stderr)
         print(f"check-gate-free: the gate recipes above reach the product judge or factory evals; {FIX}", file=sys.stderr)
+        sys.exit(1)
+    if unwired:
         sys.exit(1)
     print("gate-free: ok")
     if guard_and_run:
