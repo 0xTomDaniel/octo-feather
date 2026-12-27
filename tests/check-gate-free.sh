@@ -29,7 +29,7 @@ set +e; out="$(cd "$t" && env -u OCTO_FEATHER_CHECK_RUN just qa --help 2>&1)"; r
 [[ "$rc" == 0 ]] && grep -qF 'octo-feather-qa [--suite NAME]' <<<"$out" || { echo "check-gate-free test: plain just qa changed" >&2; echo "$out" >&2; exit 1; }
 out="$(cd "$t" && just --dry-run qc x 1 a 2>&1)" && grep -qF 'octo-feather-qc' <<<"$out" || { echo "check-gate-free test: plain just qc blocked" >&2; echo "$out" >&2; exit 1; }
 # The guard's wiring a planted recipe needs to run in a check run (the justfile's guard comment).
-wire=$'[env("OCTO_FEATHER_CHECK_RUN", check_run)]\n'
+wire=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n'
 # plant NEWCHECK EXTRA: the justfile with its check line replaced by NEWCHECK and EXTRA appended. A planted recipe
 # given the wiring is planted only once the same form without it is refused: the guard's scan of that justfile
 # (check-gate-free JUSTFILE, as `just check` runs it) names a recipe run without the wiring. The scan reads the

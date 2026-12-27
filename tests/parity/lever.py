@@ -264,7 +264,8 @@ REPAIRS = (
         b"""plant() { printf '%s\\n\\n%s\\n' "${orig/"$checkline"/$1}" "$2" > "$t/justfile"; }""",
         b"""plant() { printf '%s\\n\\n%s\\n' "${orig/"$checkline"/$1}" "$(sed -E """
         b"""'s/^[a-z][a-z0-9_-]*( [^:]*)?:([^=]|$)/"""
-        b"""[env("OCTO_FEATHER_CHECK_RUN", check_run)]\\n&/' <<<"$2")" > "$t/justfile"; }""",
+        b"""[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\\n&/' """
+        b"""<<<"$2")" > "$t/justfile"; }""",
         "#1919: the guard refuses a gate recipe without the marker's wiring, so each planted "
         "form failed on that, not its own fault; the live tests wire what they plant",
     ),

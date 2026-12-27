@@ -2,9 +2,9 @@ Seeded defect: just new-repo re-splits its arguments (an unquoted $@): a DEST wi
 diff --git a/justfile b/justfile
 --- a/justfile
 +++ b/justfile
-@@ -1054,7 +1054,7 @@
+@@ -1058,7 +1058,7 @@
  [no-cd]
- [env("PATH", tools_path), env("MISE_DATA_DIR", MISE_DATA_DIR), env("MISE_CACHE_DIR", MISE_CACHE_DIR), env("MISE_STATE_DIR", MISE_STATE_DIR), env("MISE_CONFIG_DIR", MISE_CONFIG_DIR)]
+ [env("PATH", tools_path)]
  new-repo $lang $dest *$flags:
 -    octo-feather-new-repo "$@"
 +    octo-feather-new-repo $@

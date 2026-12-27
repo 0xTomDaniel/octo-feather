@@ -20,7 +20,7 @@ printf '%s\n' "$orig" > "$t/justfile"
 out="$(cd "$t" && just --evaluate gate_free 2>&1)" && [[ "$out" == ok ]] \
   || { echo "gate-no-model test: the clean justfile did not pass the guard" >&2; echo "$out" >&2; exit 1; }
 # The guard's wiring a planted recipe needs to run in a check run (the justfile's guard comment).
-w=$'[env("OCTO_FEATHER_CHECK_RUN", check_run)]\n'
+w=$'[env("OCTO_FEATHER_CHECK_RUN", OCTO_FEATHER_CHECK_RUN)]\n'
 # expect NEWCHECK EXTRA WHY: the justfile with its check line replaced by NEWCHECK and EXTRA appended makes `just check`
 # fail with the message and the guard's reason WHY, and no recipe runs.
 expect() {

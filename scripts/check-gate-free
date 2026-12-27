@@ -226,6 +226,8 @@ def stop_run(root: int) -> None:
             sig(p, signal.SIGKILL)
 
 
+# The dump read field by field, a missing or odd one read as absent (so a recipe without the marker): isinstance checks,
+# not a Pydantic model, as this script stays stdlib-only (AGENTS.md Rules: kit scripts).
 def items(x: object) -> list[object]:
     return cast("list[object]", x) if isinstance(x, list) else []
 
@@ -322,7 +324,7 @@ def main():
     for u in unwired:
         print(f"check-gate-free: {u}", file=sys.stderr)
     if unwired:
-        print(f"check-gate-free: the gate recipes above would start outside the check run, where qa and the judge are not refused; give each the line [env(\"{MARKER}\", check_run)] (the justfile's guard comment); {FIX}", file=sys.stderr)
+        print(f"check-gate-free: the gate recipes above would start outside the check run, where qa and the judge are not refused; give each the line [env(\"{MARKER}\", {MARKER})] (the justfile's guard comment); {FIX}", file=sys.stderr)
     if bad:
         for b in dict.fromkeys(bad):
             print(f"check-gate-free: {b}", file=sys.stderr)
